@@ -1,0 +1,7 @@
+Phantom Blade Zero — independent cheat 1.0.4
+
+Trainer 0.1.7 supports Steam build 26936481 (game version 1.0304629). The update replaces the old executable fingerprint and corrects how the loader finds the object array after the game patch. It keeps all 11 controls, the shared menu and existing shortcuts.
+
+Close Phantom Blade Zero. In HappyCheats 0.3.69 or later, select Update beside Library Sort, then update Phantom Blade Zero. This installs the trainer in one step and leaves the client EXE and other games unchanged.
+
+We checked the installed executable and reflected fields offline and tested upgrading a copy of the older trainer. Live startup and combat effects remain unverified. Damage guard can still be bypassed by scripted or ability damage.

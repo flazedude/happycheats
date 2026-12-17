@@ -1,17 +1,17 @@
--- Build 26367565 only; native caller at RVA 0x164b8f6 resolves GUObjectArray
--- RVA 0xde28c50 and calls AllocateUObjectIndex at RVA 0x164d080.
+-- Build 26936481 only; native caller at RVA 0x164e0b6 resolves GUObjectArray
+-- RVA 0xde22c50 and calls AllocateUObjectIndex at RVA 0x164f840.
 -- All 31 bytes occur exactly once in the inspected executable. RIP-relative
 -- displacements are unchanged by ASLR. A different build must be re-inspected.
 function Register()
-    return "48 8D 0D 53 D3 7D 0C 48 89 44 24 28 44 8B CE 8B 44 24 60 48 8B D7 89 44 24 20 E8 6B 17 00 00"
+    return "48 8D 0D 93 4B 7D 0C 48 89 44 24 28 44 8B CE 8B 44 24 60 48 8B D7 89 44 24 20 E8 6B 17 00 00"
 end
 
 function OnMatchFound(MatchAddress)
     if math.type(MatchAddress) ~= "integer" or MatchAddress < 0x10000
-        or MatchAddress > 0x7FFFFFFFFFFF - 0x0C7DD35A then return nil end
+        or MatchAddress > 0x7FFFFFFFFFFF - 0x0C7D4B9A then return nil end
     local ok_lea, displacement = pcall(DerefToInt32, MatchAddress + 3)
     local ok_call, call_displacement = pcall(DerefToInt32, MatchAddress + 0x1B)
-    if not ok_lea or displacement ~= 0x0C7DD353
+    if not ok_lea or displacement ~= 0x0C7D4B93
         or not ok_call or call_displacement ~= 0x176B then return nil end
     return MatchAddress + 7 + displacement
 end

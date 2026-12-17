@@ -1,8 +1,8 @@
 # Phantom Blade Zero loader profile
 
-Current independent package **1.0.3** / trainer **0.1.6** targets Steam **26367565**. Its exact caller is `0x164B8F6`, object array `0xDE28C50`, allocation `0x164D080`, SHA-256 `4415933ce33476f14c837abb61a1b60af8b78cd81783896501913a7aac69e423`. See the [current static review](compatibility-20261109.md) and [0.1.5 expansion evidence](phantom-blade-expansion.md). Earlier build numbers, addresses and live observations below are retained historical evidence, not current-build gameplay validation.
+Independent package **1.0.4** ships trainer **0.1.7** for Steam build **26936481**. See the [current loader and binding checks](phantom-blade-26936481.md). The sections below document earlier builds.
 
-This profile is for Steam build **26266538**, `platform/steam/PBZ.exe`, SHA-256 `7b4fcd286a350780faf0824d73aa150b21cbf1bccde883e6a96386cbe09973b4`. The executable identifies Unreal Engine 5.7.4. Other executable hashes are rejected by the client.
+The original profile targeted Steam build **26266538**, `platform/steam/PBZ.exe`, SHA-256 `7b4fcd286a350780faf0824d73aa150b21cbf1bccde883e6a96386cbe09973b4`. The executable identifies Unreal Engine 5.7.4. Other executable hashes are rejected by the client.
 
 The pinned UE4SS dependency is **3.0.1-1133-gb4cefa18**, embedded binary source commit `2bfa839fe2945f9230204145646b5be4ae84fde8`, archive SHA-256 `89b7eed47c37d6ff6eaa144a41311a75098279a3454777f4edd2446cea1ea7a8`. The archive filename retains the `1133-gb4cefa18` version label, but its distributed DLL reports `2bfa839f` and has SHA-256 `03c9d35f6a55666839565358edea09f5f11c7929440fe5c809e457d6d527c71f`; the source references here follow that actual binary identity. Its Unreal dependency is pinned at `671c7aad5515f919cbcbbbf971944ce7ae227530`. The public [5.7 member-layout template](https://github.com/UE4SS-RE/RE-UE4SS/blob/2bfa839fe2945f9230204145646b5be4ae84fde8/assets/MemberVarLayoutTemplates/MemberVariableLayout_5_07_Template.ini#L141) and generated setters establish the supported configuration keys; this review did not require access to the private Unreal dependency source.
 
@@ -103,4 +103,4 @@ failed in a separate `K2_GetPawn` function lookup; see
 
 Both loader profile files are required, hashed members of the Phantom Blade package. Installation preserves foreign or modified profiles and removal follows the shared-loader ownership rules. Offline fixtures check relocated signature results, rejected candidates, the exact verified layout, required payload files and ownership behavior.
 
-The 31 October sessions establish successful UE4SS/trainer startup and subsequent 0.1.2 player readiness with this profile. They do not establish successful 0.1.3 health recovery, shared-menu rendering over the game or physical-controller operation.
+On 31 October, UE4SS and the trainer started on the earlier game build, and 0.1.2 detected the player. The user later confirmed health recovery with 0.1.3. Startup, recovery, shared-menu rendering and physical controller input remain unverified on build 26936481.

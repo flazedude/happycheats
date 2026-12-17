@@ -1,4 +1,4 @@
--- Original reflected bindings inspected in build 26266538; retained for build 26367565 after static review.
+-- Original reflected bindings inspected in build 26266538; retained for build 26936481 after static review.
 -- See docs/phantom-blade-bindings.md. All calls run on the UE4SS game thread.
 local M, T = {}, {}
 T.__index = T

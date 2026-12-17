@@ -13,7 +13,9 @@ internal static class PhantomBladeTests
         Run("Phantom Blade identifies the inspected executable and eleven evidenced controls", () => {
             var module = new PhantomBladeModule("."); var definition = module.Definition;
             Assert(definition.Id == "phantom-blade-zero" && definition.AppId == "4115450");
-            Assert(PhantomBladeModule.SupportedSteamBuild == "26367565");
+            Assert(PhantomBladeModule.SupportedSteamBuild == "26936481");
+            Assert(PhantomBladeModule.TrainerVersion == "0.1.7");
+            Assert(PhantomBladeModule.SupportedExecutableHash == "044F0C0436EA59B09C542A06CF7EFDA6D79513C6694E8718C5DFFF57745D4BF7");
             Assert(module.GameExecutables.SequenceEqual(new[] { "platform/steam/PBZ.exe" }));
             Assert(definition.Features.Select(f => f.Id).SequenceEqual(new[] { "pbz_health", "pbz_stamina", "pbz_damage", "pbz_guard", "pbz_heal", "pbz_refill_shachi", "pbz_speed", "pbz_regen", "pbz_walk", "pbz_jump", "pbz_gravity" }));
             Assert(definition.Features.Select(f => f.Id).SequenceEqual(PhantomBladeModule.FeatureIds));
@@ -42,6 +44,20 @@ internal static class PhantomBladeTests
             PhantomBladeInstaller.Remove(f.Game, () => { });
             Assert(!PhantomBladeInstaller.Installed(f.Game));
             Assert(!File.Exists(SafePath(f.Game, PhantomBladeInstaller.NativeLoader)));
+        });
+        Run("Phantom Blade upgrades an owned loader signature and Lua trainer together", () => {
+            using var f = new Fixture();
+            PhantomBladeInstaller.Install(f.Package, f.Game, () => { });
+            foreach (var path in new[] { PhantomBladeInstaller.ObjectArraySignature, PhantomBladeInstaller.MainScript })
+                File.WriteAllText(SafePath(f.Package, path), "new build " + path);
+            f.Manifest(PhantomBladeInstaller.RequiredFiles);
+            Assert(!PhantomBladeInstaller.MatchesPackage(f.Package, f.Game));
+            PhantomBladeInstaller.Install(f.Package, f.Game, () => { });
+            Assert(PhantomBladeInstaller.MatchesPackage(f.Package, f.Game));
+            PhantomBladeInstaller.Install(f.Package, f.Game, () => { });
+            PhantomBladeInstaller.Remove(f.Game, () => { });
+            Assert(!File.Exists(SafePath(f.Game, PhantomBladeInstaller.ObjectArraySignature)));
+            Assert(!File.Exists(SafePath(f.Game, PhantomBladeInstaller.MainScript)));
         });
         Run("Phantom Blade preserves foreign loaders before any write", () => {
             using var f = new Fixture(); f.GameFile(PhantomBladeInstaller.NativeLoader, "foreign loader");
@@ -116,7 +132,7 @@ internal static class PhantomBladeTests
             Assert(Parse(Status()).Status.Ready);
             Assert(Parse(Status(pid: 0)).Status.Ready);
             Assert(!Parse(Status(pid: 99)).Status.Connected);
-            Assert(!Parse(Status(version: "old")).Status.Connected);
+            Assert(!Parse(Status(version: "0.1.6")).Status.Connected);
             Assert(!Parse(Status(schema: 2)).Status.Connected);
             Assert(!Parse(Status(session: "bad\naction=pbz_health")).Status.Connected);
             var now = DateTime.UtcNow;

@@ -1,6 +1,6 @@
 # Phantom Blade Zero
 
-Current independent package **1.0.3** / trainer **0.1.6** targets Steam **26367565** and requires HappyCheats **0.3.69+**. This independent update does not change the client version or EXE. Eleven controls use the existing shared menu and module command paths. See the [expansion evidence](phantom-blade-expansion.md) and [release notes](cheats/phantom-blade-zero/1.0.3.en.txt). Its exact caller is `0x164B8F6`, object array `0xDE28C50`, allocation `0x164D080`, SHA-256 `4415933ce33476f14c837abb61a1b60af8b78cd81783896501913a7aac69e423`. See the [current loader static review](compatibility-20261109.md). Earlier build numbers, addresses and live observations below are retained historical evidence, not current-build gameplay validation.
+Independent package **1.0.4** ships trainer **0.1.7** for Steam build **26936481**. See the [current loader and binding checks](phantom-blade-26936481.md). All 11 controls use the existing shared menu. HappyCheats **0.3.69+** is required. The client EXE stays unchanged. [English release notes](cheats/phantom-blade-zero/1.0.4.en.txt) · [中文更新说明](cheats/phantom-blade-zero/1.0.4.zh.txt)
 
 AppID **4115450** uses Unreal Engine **5.7.4**. The module pins the actual `platform/steam/PBZ.exe` SHA-256; the small `steam/PBZ.exe` is a launcher and is not a menu or trainer target. Different executable hashes require a compatibility review.
 
@@ -39,16 +39,16 @@ Use the existing [shared menu](in-game-menu.md): **Ctrl+Del**, or enable **Xbox 
 
 ## Validation
 
-Health uses a reflected native function with the validated player passed explicitly. Sha-Chi, attack and regeneration use reflected current-value writes while preserving their base values, as documented in [binding evidence](phantom-blade-bindings.md) and [expansion evidence](phantom-blade-expansion.md). Other added controls use reflected properties on the owned pawn or movement component, with readback and conditional restoration. Lua contains no hard-coded game offsets or save-file editor. Offline tests cover command/session gates, installation ownership, recovery failures, resource/player checks, numeric controls and shared-menu/controller routing. No game was launched or attached and no save was changed for 1.0.3; actual effects remain unverified.
+Health uses a reflected native function with the validated player passed explicitly. Sha-Chi, attack and regeneration use reflected current-value writes while preserving their base values, as documented in [binding evidence](phantom-blade-bindings.md) and [expansion evidence](phantom-blade-expansion.md). Other added controls use reflected properties on the owned pawn or movement component, with readback and conditional restoration. Lua contains no hard-coded game offsets or save-file editor. Offline tests cover command/session gates, installation ownership, recovery failures, resource/player checks, numeric controls and shared-menu/controller routing. No game was launched or attached and no save was changed for 1.0.4. Live effects remain unverified on this build.
 
-On 31 October 2026, the 0.1.1 log and fresh heartbeat confirmed loader/Lua startup; a retained traceback identified `K2_GetPawn` member lookup failing before invocation. The 0.1.2 property path subsequently reached readiness in the user's running game. The user then reported ineffective health recovery despite enabled/full-health telemetry. Static analysis confirms the old direct write bypassed the game's attribute base, aggregation and notifications. The revised 0.1.3 health path has native-code and offline fixture evidence; live recovery still needs confirmation after restart. Physical-controller input and display over real gameplay remain unverified. These historical observations do not establish 0.1.6 gameplay validation.
+On 31 October 2026, the 0.1.1 log and fresh heartbeat confirmed loader/Lua startup; a retained traceback identified `K2_GetPawn` member lookup failing before invocation. The 0.1.2 property path subsequently reached readiness in the user's running game. The user then reported ineffective health recovery despite enabled/full-health telemetry. Static analysis confirms the old direct write bypassed the game's attribute base, aggregation and notifications. The user confirmed health recovery after restarting with trainer 0.1.3 on the earlier build. Physical-controller input and display over real gameplay remain unverified. Trainer 0.1.7 still needs in-game confirmation.
 
 ## 中文
 
-独立包 **1.0.2** / 修改器 **0.1.5**，面向 Steam 构建 **26367565**，需要 HappyCheats **0.3.69+**；当前 **0.3.71** 客户端及 EXE 不变。保留持续恢复生命、持续恢复杀气和 1–20 倍攻击力；新增玩家伤害防护、单次恢复生命/杀气、玩家动作速度、杀气恢复倍率、移动速度上限、跳跃初速度和降低重力，共 11 项。玩家动作/移动/跳跃及重力控制范围为 1–5 倍，杀气恢复为 1–10 倍；动作速度不改变世界速度。
+独立包 **1.0.4** / 修改器 **0.1.7** 适配 Steam 构建 **26936481**，需要 HappyCheats **0.3.69+**。本次更新修正了加载器的对象数组定位，客户端及 EXE 保持不变。保留持续恢复生命、持续恢复杀气和 1–20 倍攻击力，以及玩家伤害防护、单次恢复生命/杀气、玩家动作速度、杀气恢复倍率、移动速度上限、跳跃初速度和降低重力，共 11 项。玩家动作/移动/跳跃及重力控制范围为 1–5 倍，杀气恢复为 1–10 倍；动作速度不改变世界速度。
 
 伤害防护并非完全无敌，游戏脚本或技能可能绕过；移动逻辑及动画也可能绕过移动设置。属性重算可能取消攻击力或杀气恢复倍率。设为 1 或“关闭全部”（F10）会请求恢复仍由修改器持有的原值。开关请求可通过现有客户端路径在载入后的新会话就绪时恢复；明确关闭或“关闭全部”会取消待恢复请求，单次恢复操作不会重放。
 
 关闭游戏后，在游戏库排序旁选择“更新”，一次完成下载、校验及安装。Ctrl+Del 或按住 Menu 350 毫秒后点按 RB 可开关统一菜单；菜单使用鼠标与键盘操作，支持窗口 / 无边框模式。控件始终可点击，不可用时显示具体操作错误；新启动的客户端不会记住上次请求。本次仅进行静态/元数据及离线模拟验证，未启动或连接游戏、未改存档；实际效果及实体手柄操作仍未验证。
 
-0.1.2 直接读取已验证的本地玩家控制关系，移除重复的原生函数检查及最多 16 个控制器的任意限制。已观察到 0.1.2 成功识别玩家，但用户报告生命并未真正恢复。0.1.3 改为调用游戏自身的生命恢复函数，同时检查结果和恢复后的数值；失败时关闭该开关并显示原因。被拒绝或无法确认的恢复需先选择“关闭全部”再重试。杀气和攻击倍率行为保持不变；新版实际恢复效果仍待重启后验证。
+0.1.2 直接读取已验证的本地玩家控制关系，移除重复的原生函数检查及最多 16 个控制器的任意限制。已观察到 0.1.2 成功识别玩家，但用户报告生命并未真正恢复。0.1.3 改为调用游戏自身的生命恢复函数，同时检查结果和恢复后的数值；失败时关闭该开关并显示原因。被拒绝或无法确认的恢复需先选择“关闭全部”再重试。杀气和攻击倍率行为保持不变；用户已在旧版游戏中确认 0.1.3 能够恢复生命。当前构建下的实际效果仍待验证。

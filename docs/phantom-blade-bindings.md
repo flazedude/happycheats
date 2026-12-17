@@ -1,6 +1,6 @@
 # Phantom Blade Zero binding evidence
 
-Current independent package **1.0.3** / trainer **0.1.6** targets Steam **26367565**. Its exact caller is `0x164B8F6`, object array `0xDE28C50`, allocation `0x164D080`, SHA-256 `4415933ce33476f14c837abb61a1b60af8b78cd81783896501913a7aac69e423`. See the [current static review](compatibility-20261109.md) and [0.1.5 expansion evidence](phantom-blade-expansion.md). Earlier build numbers, addresses and live observations below are retained historical evidence, not current-build gameplay validation.
+Independent package **1.0.4** ships trainer **0.1.7** for Steam build **26936481**. See the [current loader and binding checks](phantom-blade-26936481.md). The sections below document earlier builds.
 
 The first profile targets Steam application **4115450**, build **26266538**, with
 the installation-relative game process **`platform/steam/PBZ.exe`**. The small
@@ -292,10 +292,9 @@ availability, write/readback handling and restoration behavior against mocks.
 The read-only live check additionally confirms the loaded schemas, player
 ownership and sampled resource values described above.
 
-The observed 0.1.1 heartbeat establishes loader startup on this executable, and
-the later 0.1.2 heartbeat establishes player readiness. Trainer 0.1.3 native
-health recovery, actual combat effects, controller operation and rendering over
-the running game remain unverified. Those require separate live evidence after
-updating and restarting.
+The 0.1.1 heartbeat confirmed startup on the original build, and 0.1.2
+confirmed player readiness. The user reported successful health recovery
+after restarting with 0.1.3. Combat effects, controller input and menu
+rendering remain unverified on build 26936481.
 The default state has all controls off and multiplier 1. No progression or
 save-editing command is implemented by this profile.
