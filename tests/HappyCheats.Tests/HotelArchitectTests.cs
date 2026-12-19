@@ -10,6 +10,33 @@ internal static class HotelArchitectTests
     public static int RunAll()
     {
         passed = failed = 0;
+        Run("HotelArchitect exact builds select matching aging targets", () => {
+            var current = HotelArchitectBuild.ForHash("cbd910a1222e4d6f4c430749c903f15b88037665b937b9e2f21be121bcda79a2");
+            var previous = HotelArchitectBuild.ForHash("E0B6E24E2D0D3CA466B9DD08ED83BC989594B6B17C31CDC3B63F543355621AE8");
+            Assert(current is { SteamBuild: "27441834", TargetRva: 0x9D06CF1, ImageSize: 179499008, ImageTimestamp: 353763162 });
+            Assert(previous is { SteamBuild: "25340122", TargetRva: 0x9323F21, ImageSize: 168026112, ImageTimestamp: 2252431335 });
+            foreach (var build in new[] { HotelArchitectBuild.Current, HotelArchitectBuild.Previous }) {
+                var getter = Convert.FromHexString(build.GetterBytes);
+                var gate = Convert.FromHexString(build.GateBytes);
+                Assert(build.GetterRva + 7 + BitConverter.ToInt32(getter, 3) + 1 == build.TargetRva);
+                Assert(build.GateRva + 7 + BitConverter.ToInt32(gate, 2) == build.TargetRva);
+            }
+            Assert(HotelArchitectBuild.ForHash(HotelArchitectModule.SupportedExecutableHash[..^1] + "3") == null);
+            Assert(HotelArchitectBuild.ForHash("27441834") == null && HotelArchitectBuild.ForHash(null) == null);
+        });
+        Run("HotelArchitect changes only the owned settings between Unreal versions", () => {
+            using var fixture = new Fixture();
+            using var module = new HotelArchitectModule(fixture.BaseDirectory);
+            HotelArchitectInstaller.Install(fixture.Package, fixture.Game, () => { }, legacy: true);
+            Assert(module.MatchesPackageForDiscovery(fixture.Game, legacy: true));
+            Assert(!module.MatchesPackageForDiscovery(fixture.Game));
+            HotelArchitectInstaller.Install(fixture.Package, fixture.Game, () => { });
+            Assert(module.MatchesPackageForDiscovery(fixture.Game));
+            Assert(!module.MatchesPackageForDiscovery(fixture.Game, legacy: true));
+            File.AppendAllText(SafePath(fixture.Package, HotelArchitectInstaller.LegacySettings), "changed");
+            Fails(() => HotelArchitectInstaller.Install(fixture.Package, fixture.Game, () => { }, legacy: true));
+            Assert(HotelArchitectInstaller.MatchesPackage(fixture.Package, fixture.Game));
+        });
         Run("HotelArchitect verified installation and owned removal", () => {
             using var fixture = new Fixture();
             HotelArchitectInstaller.Install(fixture.Package, fixture.Game, () => { });
@@ -271,7 +298,7 @@ internal static class HotelArchitectTests
             Assert(!HotelArchitectModule.ParseSnapshot(Status(pid: 99), now.AddSeconds(2), started, 42, now).Status.Connected);
         });
         Run("HotelArchitect rejects invalid schema version and injectable session", () => {
-            Assert(!Parse(Status(version: "0.1.1")).Status.Connected);
+            Assert(!Parse(Status(version: "0.1.0")).Status.Connected);
             Assert(!Parse(Status(schema: 2)).Status.Connected);
             Assert(!Parse(Status(session: "session-123456\naction=ha_health")).Status.Connected);
             Assert(!Parse(Status(session: "")).Status.Connected);
@@ -563,12 +590,13 @@ internal static class HotelArchitectTests
         {
             Directory.CreateDirectory(Game);
             foreach (var path in HotelArchitectInstaller.RequiredFiles) PayloadFile(path, "fixture " + path);
+            Put(Package, HotelArchitectInstaller.LegacySettings, "fixture 5.7");
             Manifest();
         }
         public void PayloadFile(string path, string content) { paths.Add(path); Put(Package, path, content); }
         public void GameFile(string path, string content) => Put(Game, path, content);
         private static void Put(string root, string path, string content) { var target = SafePath(root, path); Directory.CreateDirectory(Path.GetDirectoryName(target)!); File.WriteAllText(target, content); }
-        public void Manifest() => WriteJson(Path.Combine(Package, "package.json"), new { schema_version = 1, game_id = "hotel-architect", version = HotelArchitectModule.TrainerVersion, game_executable_sha256 = HotelArchitectModule.SupportedExecutableHash, files = paths.Select(path => new { path, sha256 = Hash(Path.Combine(Package, path)) }) });
+        public void Manifest() => WriteJson(Path.Combine(Package, "package.json"), new { schema_version = 1, game_id = "hotel-architect", version = HotelArchitectModule.TrainerVersion, game_executable_sha256 = HotelArchitectModule.SupportedExecutableHash, ue57_settings_sha256 = Hash(SafePath(Package, HotelArchitectInstaller.LegacySettings)), files = paths.Select(path => new { path, sha256 = Hash(Path.Combine(Package, path)) }) });
         public void Dispose()
         {
             var temporary = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;

@@ -97,16 +97,16 @@ int main() {
     assert(image); g_game=reinterpret_cast<uintptr_t>(image);
     assert(VirtualAlloc(image+(crimson_logic::StatusRegistryRva&~uintptr_t{0xFFF}),4096,MEM_COMMIT,PAGE_READWRITE));
     Block registry;
-    struct Row { std::uint64_t header{}; std::uint32_t key{},padding{}; };
+    struct Row { std::uint32_t key{},index{},flags{}; };
     std::array<Row,128> rows{};
-    std::array<std::array<uintptr_t,3>,128> rowEntries{};
+    std::array<std::array<uintptr_t,6>,128> rowEntries{};
     auto bind=[&](std::uint16_t reference,std::uint32_t key) {
-        rows[reference].key=key; rowEntries[reference][1]=reinterpret_cast<uintptr_t>(&rows[reference]);
+        rows[reference].key=key; rowEntries[reference][4]=reinterpret_cast<uintptr_t>(&rows[reference]);
     };
     bind(HealthReference,1000000); bind(StaminaReference,1000026); bind(SpiritReference,1000027);
     bind(22,1000026); bind(23,1000027); bind(24,1000078); bind(25,1000019); bind(26,1000058);
     bind(0,1000078); bind(99,2000000); // Ordinal zero is deliberately not HP in this synthetic reordered table.
-    registry.Put(0x28,std::uint32_t{128}); registry.Put(0x20,reinterpret_cast<uintptr_t>(rowEntries.data()));
+    registry.Put(0x20,std::uint32_t{128}); registry.Put(0x18,reinterpret_cast<uintptr_t>(rowEntries.data()));
     assert(Write(g_game+crimson_logic::StatusRegistryRva,registry.Address()));
     Body playerBody,clientBody,npcBody,replacementBody;
     Block clientRoot,clientService;

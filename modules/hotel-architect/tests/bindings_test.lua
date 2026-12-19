@@ -75,11 +75,20 @@ local function fixture(options)
         [0x48bb240]=hex("4885c9741b8b41080fbae01e72128b816c07000089028b8168070000418900c333c08902418900c3"),
         [0x4a139e0]=hex("0f28c1f30f11899c040000f30f5905a5ca6e03f30f1189a0040000f30f118194040000f30f118198040000c3"),
     }
+    if options.patch58 then
+        if not options.mixed_header then
+            data[128]="PE\0\0"..string.pack("<I2I2I4",0x8664,6,353763162)..string.rep("\0",12)..string.pack("<I2",0x20b)..string.rep("\0",54)..string.pack("<I4",179499008)
+        end
+        data[0x4ce7c71]=hex("a9000020107515418b81dc070000418902418b81d8070000418900c3")
+        data[0x4ec5950]=hex("0f28c1f30f118994040000f30f5905ed15b803f30f118998040000f30f11818c040000f30f118190040000c3")
+        if options.bad_staff then data[0x4ce7c71]=nil end
+        if options.bad_clock then data[0x4ec5950]=data[0x4a139e0] end
+    end
     local fake_io={open=function(path,mode)
         eq(mode,"rb"); eq(path:find("HotelArchitect%-Win64%-Shipping.exe$")~=nil,true)
         if options.absent then return nil end
         local file={at=0}
-        function file:seek(whence,offset) if whence=="end" then return options.bad_size and 123 or 164258816 end; self.at=offset; return offset end
+        function file:seek(whence,offset) if whence=="end" then return options.bad_size and 123 or (options.patch58 and 175395328 or 164258816) end; self.at=offset; return offset end
         function file:read(count) local result=data[self.at]; if options.bad_sentinel and self.at==0x4a139e0 then result=string.rep("\0",count) end; return result and result:sub(1,count) end
         function file:close() return true end
         return file
@@ -108,7 +117,8 @@ local function ready(f) local ok,_,values,available=f.trainer:refresh(); eq(ok,t
 local function test(name,body) body(); print("PASS Hotel Architect: "..name) end
 
 test("exact executable fingerprint gates custom registration and all discovery",function()
-    for _,options in ipairs({{absent=true},{bad_size=true},{bad_sentinel=true}}) do
+    for _,options in ipairs({{absent=true},{bad_size=true},{bad_sentinel=true},
+        {patch58=true,mixed_header=true},{patch58=true,bad_staff=true},{patch58=true,bad_clock=true}}) do
         local f=fixture(options); eq(f.trainer:refresh(),false); eq(#f.registered,0); eq(f.scans,0)
         eq(f.trainer:apply("ha_money",false,1000),false); eq(#f.writes,0)
     end
@@ -122,6 +132,17 @@ test("exact executable fingerprint gates custom registration and all discovery",
     eq(values.ha_restroom_need,70); eq(values.ha_total_hours,78.5)
     for _=1,5 do f.trainer:tick() end
     eq(#f.writes,0,"Default-off polling is read-only"); eq(#f.calls,0); eq(#f.registered,4)
+end)
+
+test("UE 5.8 layout selects the new staff and clock fields",function()
+    local f=fixture({patch58=true}); ready(f)
+    eq(#f.registered,4)
+    for i,offset in ipairs({0x7d8,0x7dc,0x490,0x498}) do eq(f.registered[i].OffsetInternal,offset) end
+    eq(f.trainer:apply("ha_level",false,6),true)
+    eq(f.trainer:apply("ha_xp",false,543),true)
+    eq(f.trainer:apply("ha_total_hours",false,166.5),true)
+    eq(f.person.HC_Level,6); eq(f.person.HC_CurrentXP,543)
+    eq(f.state.HC_TimeOfDaySeconds,22.5*3600); eq(f.state.HC_PreviousHours,22.5)
 end)
 
 test("all numeric editors use precise targets, percentages, setters and bounded values",function()

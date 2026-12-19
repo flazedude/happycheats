@@ -10,10 +10,11 @@ public sealed class HotelArchitectModule : IGameModule, IFeatureValueModule, IDi
 {
     public IReadOnlyList<string> GameExecutables { get; } = [Executable];
     public const string Executable = "HotelArchitect/Binaries/Win64/HotelArchitect-Win64-Shipping.exe";
-    public const string SupportedExecutableHash = "E0B6E24E2D0D3CA466B9DD08ED83BC989594B6B17C31CDC3B63F543355621AE8";
-    public const string SupportedSteamBuild = "25340122";
+    public const string SupportedExecutableHash = "CBD910A1222E4D6F4C430749C903F15B88037665B937B9E2F21BE121BCDA79A2";
+    internal const string PreviousExecutableHash = "E0B6E24E2D0D3CA466B9DD08ED83BC989594B6B17C31CDC3B63F543355621AE8";
+    public const string SupportedSteamBuild = "27441834";
     public const string BridgeRoot = "HotelArchitect/Binaries/Win64/ue4ss/Mods/HappyCheatsHotelArchitect/bridge/";
-    public const string TrainerVersion = "0.1.0";
+    public const string TrainerVersion = "0.1.1";
     private readonly string package;
     private readonly HotelArchitectAging aging;
     public HotelArchitectModule(string baseDirectory)
@@ -23,7 +24,7 @@ public sealed class HotelArchitectModule : IGameModule, IFeatureValueModule, IDi
     }
     private readonly SemaphoreSlim commandLock = new(1, 1);
     private readonly object inspectionLock = new();
-    private (string Path, long Length, DateTime Modified, bool Compatible)? inspected;
+    private (string Path, long Length, DateTime Modified, HotelArchitectBuild? Build)? inspected;
     private readonly object packageInspectionLock = new();
     private (PackageFileStamp[] Files, bool Matching)? inspectedPackage;
 
@@ -58,29 +59,29 @@ public sealed class HotelArchitectModule : IGameModule, IFeatureValueModule, IDi
     public GameDefinition Definition { get; } = new("hotel-architect", "Hotel Architect", "HOTEL SIMULATION", "1602000", "HA",
         "Manage your hotel, people, time and furniture with 24 controls. Experimental Steam module; game startup and gameplay validation are pending.", Features);
 
-    private bool Compatible(string directory, bool force = false)
+    private HotelArchitectBuild? InspectBuild(string directory, bool force = false)
     {
         var path = SafePath(directory, Executable);
         var file = new FileInfo(path);
-        if (!file.Exists) return false;
+        if (!file.Exists) return null;
         lock (inspectionLock)
         {
             if (!force && inspected is { } previous && previous.Path == path && previous.Length == file.Length && previous.Modified == file.LastWriteTimeUtc)
-                return previous.Compatible;
-            var compatible = string.Equals(Hash(path), SupportedExecutableHash, StringComparison.OrdinalIgnoreCase);
-            inspected = (path, file.Length, file.LastWriteTimeUtc, compatible);
-            return compatible;
+                return previous.Build;
+            var build = HotelArchitectBuild.ForHash(Hash(path));
+            inspected = (path, file.Length, file.LastWriteTimeUtc, build);
+            return build;
         }
     }
 
-    internal bool MatchesPackageForDiscovery(string directory)
+    internal bool MatchesPackageForDiscovery(string directory, bool legacy = false)
     {
         lock (packageInspectionLock) {
-            var before = PackageFileStamps(directory);
+            var before = PackageFileStamps(directory, legacy);
             if (inspectedPackage is { } cached && cached.Files.SequenceEqual(before)) return cached.Matching;
             inspectedPackage = null;
-            var matching = HotelArchitectInstaller.MatchesPackage(package, directory);
-            var after = PackageFileStamps(directory);
+            var matching = HotelArchitectInstaller.MatchesPackage(package, directory, legacy);
+            var after = PackageFileStamps(directory, legacy);
             if (!before.SequenceEqual(after)) return false;
             // This cache only avoids repeated discovery hashes. Install and
             // removal still perform the installer's complete checksum checks.
@@ -89,10 +90,10 @@ public sealed class HotelArchitectModule : IGameModule, IFeatureValueModule, IDi
         }
     }
 
-    private PackageFileStamp[] PackageFileStamps(string directory)
+    private PackageFileStamp[] PackageFileStamps(string directory, bool legacy)
     {
         var paths = HotelArchitectInstaller.RequiredFiles.Append(HotelArchitectInstaller.ModRoot + "enabled.txt");
-        return paths.SelectMany(path => new[] { SafePath(package, path), SafePath(directory, path) })
+        return paths.SelectMany(path => new[] { SafePath(package, HotelArchitectInstaller.SourcePath(path, legacy)), SafePath(directory, path) })
             .Prepend(SafePath(package, "package.json")).Select(path => {
                 var file = new FileInfo(path);
                 return file.Exists ? new PackageFileStamp(path, true, file.Length, file.LastWriteTimeUtc, file.CreationTimeUtc)
@@ -103,18 +104,18 @@ public sealed class HotelArchitectModule : IGameModule, IFeatureValueModule, IDi
     public Task<GameInstallation> DiscoverAsync(string? directory = null) => Task.Run(() => {
         try {
             var found = FindSteam(Definition.AppId, Executable, directory);
-            var compatible = Compatible(found.Directory);
+            var build = InspectBuild(found.Directory);
             var installed = HotelArchitectInstaller.Installed(found.Directory);
             var matching = false;
             if (installed) {
-                try { matching = MatchesPackageForDiscovery(found.Directory); }
+                try { matching = MatchesPackageForDiscovery(found.Directory, build == HotelArchitectBuild.Previous); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
             }
-            return new GameInstallation(found.Directory, found.Build, true, installed, Processes(found.Directory, Executable).Length > 0, compatible,
-                !compatible ? "This Hotel Architect build needs a compatibility check."
+            return new GameInstallation(found.Directory, found.Build, true, installed, Processes(found.Directory, Executable).Length > 0, build != null,
+                build == null ? "This Hotel Architect build needs a compatibility check."
                 : installed ? matching ? "Experimental Hotel Architect trainer installed. Gameplay validation is pending."
                     : "Hotel Architect trainer update required. Installed files differ from the current module."
-                : "Hotel Architect Steam build " + SupportedSteamBuild + " detected. Experimental trainer; gameplay validation is pending.");
+                : "Hotel Architect Steam build " + build.SteamBuild + " detected. Experimental trainer; gameplay validation is pending.");
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) {
             return new GameInstallation(directory ?? "", "", false, false, false, false, error.Message);
         }
@@ -126,8 +127,9 @@ public sealed class HotelArchitectModule : IGameModule, IFeatureValueModule, IDi
     }
 
     public Task InstallAsync(GameInstallation installation, IProgress<string>? progress = null) => Task.Run(() => {
-        if (!installation.IsInstalled || !Compatible(installation.Directory, true)) throw new IOException("Unsupported Hotel Architect executable. Game files were preserved.");
-        HotelArchitectInstaller.Install(package, installation.Directory, () => CheckClosed(installation.Directory), progress);
+        var build = installation.IsInstalled ? InspectBuild(installation.Directory, true) : null;
+        if (build == null) throw new IOException("Unsupported Hotel Architect executable. Game files were preserved.");
+        HotelArchitectInstaller.Install(package, installation.Directory, () => CheckClosed(installation.Directory), progress, build == HotelArchitectBuild.Previous);
     });
 
     public Task RemoveAsync(GameInstallation installation, IProgress<string>? progress = null) => Task.Run(() =>

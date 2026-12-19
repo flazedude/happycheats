@@ -1,4 +1,33 @@
-# Hotel Architect: inspected bindings
+# Hotel Architect inspected bindings
+
+## Steam build 27441834
+
+The installed Unreal 5.8 CL-58902052 executable has SHA-256
+**CBD910A1222E4D6F4C430749C903F15B88037665B937B9E2F21BE121BCDA79A2**.
+Its length is 175,395,328 bytes, PE timestamp 353763162 and image size
+179,499,008. Package 1.0.1 selects the 5.8 settings for this exact hash
+and retains the separate 5.7 settings for build 25340122. The bundled
+[UE4SS changelog](https://github.com/UE4SS-RE/RE-UE4SS/blob/2bfa839f/assets/Changelog.md)
+includes 5.8 support.
+
+The read-only PE review confirmed the 20 reflected fields in the earlier
+inspection with their original types. The seven money, speed, star,
+restroom, health, cleanliness and condition methods retained their parameter
+shapes. The four unreflected Lua fields and the native aging target moved.
+
+| Control | Evidence on build 27441834 |
+| --- | --- |
+| XP and level | GetLevelAndExperience at RVA 0x4CE8630 reads level at +0x7DC and current XP at +0x7D8. DaysUntilRetirement now follows them at +0x7E0. |
+| Clock | The setter at RVA 0x4EC6350 updates GameHoursTime at +0x494 and previous hours at +0x498, with a factor of 3600 for seconds. Only the time-of-day seconds at +0x490 are edited. The separate hourly event accumulator at +0x48C stays untouched. |
+| Aging | GetDifficultySettings at RVA 0x4EC3990 points to 0x9D06CF0. The boolean helper at RVA 0x4B8ADB0 targets byte +1. The daily update at RVA 0x4EC5000 tests 0x9D06CF1 before the branch leading to the retirement counter decrement at 0x4EC53DD. The target remains in writable image data. |
+
+The trainer checks the exact executable before installation. Its Lua
+runtime compares the PE identity and two native instruction sequences
+before registering custom fields. The aging component also verifies the
+live module, three code sequences and writable target before each change.
+No game was launched and no runtime effect was verified.
+
+## Steam build 25340122
 
 These bindings were inspected **offline** from Steam app **1602000**, build
 **25340122**, on 27 September 2026. No game was launched, no game process was

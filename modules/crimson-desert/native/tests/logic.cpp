@@ -12,19 +12,33 @@ int main() {
     // This fixture was extracted from the actual PE inspection report, not
     // constructed from the production constants. It would fail with the old
     // 0x173AA000 image-size guard even though negative-host smoke tests passed.
-    std::ifstream metadata(std::filesystem::path(__FILE__).parent_path()/"fixtures"/"pe3663-build.txt");
+#ifdef HC_CRIMSON_PE3663
+    constexpr auto filename="pe3663-build.txt";
+    constexpr std::uintptr_t inspectedNormalVtableRva=0x5991108,inspectedKliffVtableRva=0x5990BF0;
+    constexpr std::uintptr_t tableField=0x20,countField=0x28,stride=24,slotField=8,keyField=8,foreignSlot=7*48+32;
+#else
+    constexpr auto filename="pe4090-build.txt";
+    constexpr std::uintptr_t inspectedNormalVtableRva=0x5B74540,inspectedKliffVtableRva=0x5B74048;
+    constexpr std::uintptr_t tableField=0x18,countField=0x20,stride=48,slotField=32,keyField=0,foreignSlot=7*24+8;
+#endif
+    std::ifstream metadata(std::filesystem::path(__FILE__).parent_path()/"fixtures"/filename);
     assert(metadata);
     std::string provenance,digest;
     assert(std::getline(metadata,provenance) && std::getline(metadata,digest));
+    assert(digest.size()==64);
+    for(unsigned i=0;i<32;++i) assert(std::stoul(digest.substr(2*i,2),nullptr,16)==crimson_build::ExpectedSha256[i]);
     std::uint16_t inspectedMachine{};
     std::uint32_t inspectedTimestamp{},inspectedImageSize{};
     assert(metadata>>inspectedMachine>>inspectedTimestamp>>inspectedImageSize);
     using HeaderResult=crimson_build::HeaderResult;
     assert(crimson_build::CheckHeader(inspectedMachine,inspectedTimestamp,inspectedImageSize)==HeaderResult::Match);
+    const bool previous=inspectedTimestamp==1794494872;
+    assert(crimson_build::CheckHeader(34404,previous ? 1797490357 : 1794494872,previous ? 331476992 : 340692992)==HeaderResult::TimestampMismatch);
+    assert(crimson_build::CheckHeader(34404,inspectedTimestamp,previous ? 331476992 : 340692992)==HeaderResult::ImageSizeMismatch);
     assert(crimson_build::CheckHeader(34404,1790086912,389722112)==HeaderResult::TimestampMismatch); // Pre-DLC executable cannot use these bindings.
     assert(crimson_build::CheckHeader(34404,1793296370,341544960)==HeaderResult::TimestampMismatch); // PE3424 cannot use the hotfix bindings.
-    assert(crimson_build::CheckHeader(34404,1793355216,338067456)==HeaderResult::TimestampMismatch); // Retired PE3446 must not use PE3663 addresses.
-    assert(crimson_build::CheckHeader(34404,1793455655,333967360)==HeaderResult::TimestampMismatch); // Retired PE3462 cannot use PE3663 bindings.
+    assert(crimson_build::CheckHeader(34404,1793355216,338067456)==HeaderResult::TimestampMismatch); // Retired PE3446 must not use current addresses.
+    assert(crimson_build::CheckHeader(34404,1793455655,333967360)==HeaderResult::TimestampMismatch); // Retired PE3462 cannot use current bindings.
     assert(crimson_build::CheckHeader(34404,1793516520,336015360)==HeaderResult::TimestampMismatch); // Retired PE3479.
     assert(crimson_build::CheckHeader(34404,1793928837,332152832)==HeaderResult::TimestampMismatch); // Retired PE3576.
     assert(crimson_build::CheckHeader(inspectedMachine,inspectedTimestamp,0x173AA000)==HeaderResult::ImageSizeMismatch);
@@ -34,7 +48,7 @@ int main() {
     assert(std::string(crimson_build::ErrorCode(HeaderResult::ImageSizeMismatch))=="pe_image_size_mismatch");
     assert(std::string(crimson_build::ErrorMessage(HeaderResult::ImageSizeMismatch)).find("image size")!=std::string::npos);
     // Preserve the September live capture as historical resolver evidence.
-    // These addresses do not describe PE3663 or establish DLC gameplay.
+    // These addresses do not describe current builds or establish DLC gameplay.
     constexpr std::uintptr_t HistoricalClientRootRva=0x6D69190;
     constexpr std::uintptr_t HistoricalClientOwnerVtableRva=0x5585C40;
     std::ifstream realms(std::filesystem::path(__FILE__).parent_path()/"fixtures"/"pe2976-realm-pointers.txt");
@@ -54,7 +68,7 @@ int main() {
     assert(clientAnchor.owner==clientOwner && clientAnchor.owner!=serverOwner);
     std::uintptr_t resolvedComponent{},resolvedProxy{};
     assert(pointer(clientComponent+0x2C0,resolvedProxy) && resolvedProxy==clientProxy); // Preserve the historical capture verbatim.
-    assert(!ResolveMovementComponent(clientActor,pointer,resolvedComponent,resolvedProxy)); // PE3663 must not accept its retired proxy layout.
+    assert(!ResolveMovementComponent(clientActor,pointer,resolvedComponent,resolvedProxy)); // Current profiles must not accept its retired proxy layout.
     assert(!ResolveMovementComponent(serverActor,pointer,resolvedComponent,resolvedProxy)); // Reproduces the old server-chain failure.
     const auto ownerField=clientAnchor.service+0x50;
     observedPointers[ownerField]=serverOwner;
@@ -63,13 +77,9 @@ int main() {
     assert(!ResolveClientAnchor(imageBase+HistoricalClientRootRva,imageBase+HistoricalClientOwnerVtableRva,pointer,clientAnchor)); // Loading/unreadable client anchor.
     observedPointers[ownerField]=clientOwner;
     assert(ResolveClientAnchor(imageBase+HistoricalClientRootRva,imageBase+HistoricalClientOwnerVtableRva,pointer,clientAnchor));
-    // Independent synthetic memory exercises the PE3663 contract. The old
+    // Independent synthetic memory exercises both profiles. The old
     // capture above does not contain the newly required local-self evidence.
     constexpr std::uintptr_t testRoot=0x100000,testService=0x200000,testOwner=0x300000,testUser=0x400000;
-    constexpr std::uintptr_t inspectedNormalVtableRva=0x5991108;
-    // PE3663 RTTI and virtual-slot evidence identify the ChildOnly class observed
-    // in the historical PE3424 Kliff session; this is synthetic, not a new capture.
-    constexpr std::uintptr_t inspectedKliffVtableRva=0x5990BF0;
     assert(ClientOwnerVtableRva==inspectedNormalVtableRva);
     assert(ClientChildOwnerVtableRva==inspectedKliffVtableRva);
     std::map<std::uintptr_t,std::uintptr_t> currentPointers{
@@ -134,7 +144,7 @@ int main() {
     assert(!Fill(0,0,current,norm));
     assert(!Fill(~0ULL,1,current,norm));
     assert(!Fill(1,MaxStat+1,current,norm));
-    assert(IsControlled(100,100,1)); assert(!IsControlled(100,100,9)); // Historical tag 9 is unproved for PE3663.
+    assert(IsControlled(100,100,1)); assert(!IsControlled(100,100,9)); // Historical tag 9 is unproved for both profiles.
     assert(!IsControlled(100,101,1)); assert(!IsControlled(100,100,3)); assert(!IsControlled(0,0,1));
     Identity original{100,200,300,400,500}, fresh=original;
     assert(SameIdentity(original,fresh)); fresh.stats=600; assert(!SameIdentity(original,fresh));
@@ -153,8 +163,8 @@ int main() {
     for(const auto unsupported:{0U,22U,23U,25U,26U,1000078U,1000019U,1000058U})
         assert(!StatEnabled(unsupported,true,true,true));
     constexpr std::uintptr_t metadataGlobal=0x900000,registry=0xA00000,table=0xB00000,row=0xC00000;
-    std::map<std::uintptr_t,std::uintptr_t> metadataPointers{{metadataGlobal,registry},{registry+0x20,table},{table+7*24+8,row}};
-    std::map<std::uintptr_t,std::uint32_t> metadataValues{{registry+0x28,88},{row+8,1000000}};
+    std::map<std::uintptr_t,std::uintptr_t> metadataPointers{{metadataGlobal,registry},{registry+tableField,table},{table+7*stride+slotField,row}};
+    std::map<std::uintptr_t,std::uint32_t> metadataValues{{registry+countField,88},{row+keyField,1000000}};
     auto metadataPointer=[&](std::uintptr_t address,std::uintptr_t& out) {
         const auto found=metadataPointers.find(address); if(found==metadataPointers.end()) return false;
         out=found->second; return out!=0;
@@ -167,12 +177,12 @@ int main() {
     auto resolveKey=[&](std::uint16_t ref) { return ResolveStatusKey(metadataGlobal,ref,metadataPointer,metadataDword,key); };
     assert(resolveKey(7) && key==HealthKey); // A relocated HP row remains HP.
     assert(!resolveKey(0) && !resolveKey(88) && !resolveKey(0xFFFF)); // Unloaded, out of range and invalid references.
-    for(const auto count:{0U,7U,65536U}) { metadataValues[registry+0x28]=count; assert(!resolveKey(7)); }
-    metadataValues[registry+0x28]=88;
-    metadataValues[row+8]=1000019; assert(resolveKey(7) && !StatEnabled(key,true,true,true));
-    metadataValues[row+8]=1000078; assert(resolveKey(7) && !StatEnabled(key,true,true,true));
-    metadataValues.erase(row+8); assert(!resolveKey(7));
-    metadataValues[row+8]=1000026; assert(resolveKey(7) && StatEnabled(key,false,true,false));
+    for(const auto count:{0U,7U,65536U}) { metadataValues[registry+countField]=count; assert(!resolveKey(7)); }
+    metadataValues[registry+countField]=88;
+    metadataValues[row+keyField]=1000019; assert(resolveKey(7) && !StatEnabled(key,true,true,true));
+    metadataValues[row+keyField]=1000078; assert(resolveKey(7) && !StatEnabled(key,true,true,true));
+    metadataValues.erase(row+keyField); assert(!resolveKey(7));
+    metadataValues[row+keyField]=1000026; assert(resolveKey(7) && StatEnabled(key,false,true,false));
     unsigned registryReads=0;
     auto changingMetadata=[&](std::uintptr_t address,std::uintptr_t& out) {
         if(!metadataPointer(address,out)) return false;
@@ -183,23 +193,28 @@ int main() {
     // Old flat slots and the first word of a new record must never authorize HP.
     metadataPointers[registry+0x58]=table;
     metadataPointers[table+7*8]=row;
-    metadataPointers[table+7*24]=row;
+    metadataPointers[table+7*stride]=row;
+    metadataPointers[table+foreignSlot]=row;
+    metadataValues[row+(keyField==0 ? 8 : 0)]=HealthKey;
     metadataValues[registry+8]=88;
-    metadataPointers.erase(table+7*24+8);
+    metadataPointers.erase(table+7*stride+slotField);
     assert(!resolveKey(7));
-    metadataPointers[table+7*24+8]=row;
-    assert(resolveKey(7));
+    metadataPointers[table+7*stride+slotField]=row;
+    metadataValues.erase(row+keyField);
+    assert(!resolveKey(7)); // The other profile's key must not authorize a read.
+    metadataValues[row+keyField]=1000027;
+    assert(resolveKey(7) && key==SpiritKey);
     unsigned tableReads=0;
     auto changingTable=[&](std::uintptr_t address,std::uintptr_t& out) {
         if(!metadataPointer(address,out)) return false;
-        if(address==registry+0x20 && ++tableReads==2) out+=24;
+        if(address==registry+tableField && ++tableReads==2) out+=24;
         return true;
     };
     assert(!ResolveStatusKey(metadataGlobal,7,changingTable,metadataDword,key));
     unsigned slotReads=0;
     auto changingSlot=[&](std::uintptr_t address,std::uintptr_t& out) {
         if(!metadataPointer(address,out)) return false;
-        if(address==table+7*24+8 && ++slotReads==2) out+=0x1000;
+        if(address==table+7*stride+slotField && ++slotReads==2) out+=0x1000;
         return true;
     };
     assert(!ResolveStatusKey(metadataGlobal,7,changingSlot,metadataDword,key));

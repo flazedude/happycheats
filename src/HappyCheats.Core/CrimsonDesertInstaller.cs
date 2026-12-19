@@ -32,11 +32,14 @@ public static class CrimsonDesertInstaller
         return result;
     }
 
-    public static IReadOnlyList<Entry> ReadPackage(string package)
+    public static IReadOnlyList<Entry> ReadPackage(string package, string executableHash = CrimsonDesertModule.SupportedExecutableHash)
     {
         var json = ReadJson(SafePath(package, "package.json"));
         if (Text(json, "schemaVersion") != "1" || Text(json, "game") != "crimson-desert" || Text(json, "version") != CrimsonDesertModule.TrainerVersion)
             throw new IOException("Unsupported Crimson Desert package identity.");
+        if (executableHash is not (CrimsonDesertModule.SupportedExecutableHash or CrimsonDesertModule.Pe3663Hash)
+            || !string.Equals(Text(json, "executableSha256"), executableHash, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Crimson Desert trainer payload does not match this executable.");
         var array = Object(json, "files");
         if (array.ValueKind != JsonValueKind.Array) throw new IOException("Missing Crimson Desert package files.");
         var entries = Validate(array.EnumerateArray().Select(file => new Entry(Text(file, "path"), Text(file, "sha256"))));
@@ -52,8 +55,8 @@ public static class CrimsonDesertInstaller
     }
 
     public static bool Installed(string directory) => RequiredFiles.All(path => File.Exists(SafePath(directory, path)));
-    public static bool MatchesPackage(string package, string directory) =>
-        ReadPackage(package).All(entry => Matches(SafePath(directory, entry.Path), entry.Sha256));
+    public static bool MatchesPackage(string package, string directory, string executableHash = CrimsonDesertModule.SupportedExecutableHash) =>
+        ReadPackage(package, executableHash).All(entry => Matches(SafePath(directory, entry.Path), entry.Sha256));
 
     private static bool Matches(string path, string hash) => File.Exists(path) && string.Equals(Hash(path), hash, StringComparison.OrdinalIgnoreCase);
 
@@ -67,10 +70,11 @@ public static class CrimsonDesertInstaller
         return receipt with { Files = Validate(receipt.Files) };
     }
 
-    public static void Install(string package, string directory, Action checkGameClosed, IProgress<string>? progress = null)
+    public static void Install(string package, string directory, Action checkGameClosed, IProgress<string>? progress = null,
+        string executableHash = CrimsonDesertModule.SupportedExecutableHash)
     {
         checkGameClosed();
-        var entries = ReadPackage(package);
+        var entries = ReadPackage(package, executableHash);
         var receipt = ReadReceipt(directory);
         var owned = receipt?.Files.ToDictionary(entry => entry.Path, StringComparer.OrdinalIgnoreCase) ?? new();
         var next = receipt?.Files.ToList() ?? new List<Entry>();

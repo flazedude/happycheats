@@ -122,8 +122,8 @@ int main() {
     for(const uintptr_t rva:{kOriginRva,crimson_logic::ClientRootRva,crimson_logic::StatusRegistryRva})
         assert(VirtualAlloc(image+(rva&~uintptr_t{0xFFF}),4096,MEM_COMMIT,PAGE_READWRITE));
     Block statusRegistry,statusTable,healthRow;
-    statusRegistry.Put(0x28,std::uint32_t{1}); statusRegistry.Put(0x20,statusTable.address());
-    statusTable.Put(8,healthRow.address()); healthRow.Put(8,std::uint32_t{1000000});
+    statusRegistry.Put(0x20,std::uint32_t{1}); statusRegistry.Put(0x18,statusTable.address());
+    statusTable.Put(0x20,healthRow.address()); healthRow.Put(0,std::uint32_t{1000000});
     assert(Write(g_game+crimson_logic::StatusRegistryRva,statusRegistry.address()));
     Body serverBody,clientBody;
     const Player server=serverBody.Build(),player=clientBody.Build();
@@ -139,9 +139,9 @@ int main() {
     componentAddress=component.address(); proxyAddress=proxy.address(); navAddress=nav.address();
     g_syncProxy=Sync; g_originalLoco=Loco; g_originalOuterMove=Outer;
 
-    // Exercise both statically remapped PE3663 classes in synthetic memory.
+    // Exercise both statically remapped PE4090 classes in synthetic memory.
     // ChildOnly was observed in Kliff's historical PE3424 session.
-    for(const uintptr_t vtableRva:{uintptr_t{0x5991108},uintptr_t{0x5990BF0}}) {
+    for(const uintptr_t vtableRva:{uintptr_t{0x5B74540},uintptr_t{0x5B74048}}) {
         clientBody.owner.Put(0,g_game+vtableRva);
         Begin(server,client);
         assert(FeatureAvailable("crimson_speed") && FeatureAvailable("crimson_teleport") && FeatureAvailable("crimson_auto_teleport"));
@@ -159,12 +159,12 @@ int main() {
         assert(syncCalls==6 && g_warpObservation==WarpObservation::ObservedNearMarker);
     }
     // Continue the complete correction/cancellation suite with Kliff's class.
-    clientBody.owner.Put(0,g_game+uintptr_t{0x5990BF0});
+    clientBody.owner.Put(0,g_game+uintptr_t{0x5B74048});
     Begin(server,client);
     clientBody.owner.Put(0,g_game+uintptr_t{0x5ED9A20});
     assert(!FeatureAvailable("crimson_speed") && !FeatureAvailable("crimson_teleport"));
     RefreshWarpState(); assert(!g_warpPending.load());
-    clientBody.owner.Put(0,g_game+uintptr_t{0x5990BF0});
+    clientBody.owner.Put(0,g_game+uintptr_t{0x5B74048});
 
     Begin(server,client);
     g_outerReady=false; assert(!FeatureAvailable("crimson_teleport") && !FeatureAvailable("crimson_auto_teleport"));

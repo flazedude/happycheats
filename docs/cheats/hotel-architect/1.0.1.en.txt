@@ -1,0 +1,5 @@
+Hotel Architect package 1.0.1, trainer runtime 0.1.1
+
+Adds support for Steam build 27441834 on Unreal Engine 5.8. The installer selects the appropriate loader settings for this build or the earlier 25340122 build on Unreal 5.7. Updated the XP, level, clock and aging controls for the new layout. All 24 controls are retained.
+
+Close Hotel Architect and select Update beside Library Sort. Offline checks covered executable identity, native fields and methods, loader configuration and simulated actions. No game was launched or save changed. Startup and gameplay on this build remain untested.

@@ -35,7 +35,13 @@ public static class HotelArchitectInstaller
         }
     }
 
-    public static IReadOnlyList<Entry> ReadPackage(string package)
+    internal const string Settings = "HotelArchitect/Binaries/Win64/ue4ss/UE4SS-settings.ini";
+    internal const string LegacySettings = "profiles/5.7/UE4SS-settings.ini";
+    internal static string SourcePath(string path, bool legacy) =>
+        legacy && path.Replace('\\', '/') == Settings ? LegacySettings : path;
+
+    public static IReadOnlyList<Entry> ReadPackage(string package) => ReadPackage(package, false);
+    private static IReadOnlyList<Entry> ReadPackage(string package, bool legacy)
     {
         var json = ReadJson(SafePath(package, "package.json"));
         if (Text(json, "schema_version") != "1" || Text(json, "game_id") != "hotel-architect"
@@ -48,14 +54,19 @@ public static class HotelArchitectInstaller
         Validate(files);
         foreach (var required in RequiredFiles)
             if (!files.Any(file => file.Path.Replace('\\', '/') == required)) throw new IOException("The Hotel Architect package is missing a required runtime file: " + required);
+        if (legacy) {
+            var settings = files.FindIndex(file => file.Path.Replace('\\', '/') == Settings);
+            files[settings] = new Entry(Settings, Text(json, "ue57_settings_sha256"));
+            Validate(files);
+        }
         foreach (var file in files)
-            if (!string.Equals(Hash(SafePath(package, file.Path)), file.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("Payload checksum failed: " + file.Path);
+            if (!string.Equals(Hash(SafePath(package, SourcePath(file.Path, legacy))), file.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("Payload checksum failed: " + file.Path);
         return files;
     }
 
     public static bool Installed(string root) => RequiredFiles.All(path => File.Exists(SafePath(root, path)));
 
-    public static bool MatchesPackage(string package, string root) => ReadPackage(package).All(file => {
+    public static bool MatchesPackage(string package, string root, bool legacy = false) => ReadPackage(package, legacy).All(file => {
         var target = SafePath(root, file.Path);
         return File.Exists(target) && string.Equals(Hash(target), file.Sha256, StringComparison.OrdinalIgnoreCase);
     });
@@ -70,10 +81,10 @@ public static class HotelArchitectInstaller
         return receipt;
     }
 
-    public static void Install(string package, string root, Action checkGameClosed, IProgress<string>? progress = null)
+    public static void Install(string package, string root, Action checkGameClosed, IProgress<string>? progress = null, bool legacy = false)
     {
         checkGameClosed();
-        var payload = ReadPackage(package);
+        var payload = ReadPackage(package, legacy);
         var receipt = ReadReceipt(root);
         var owned = receipt?.Files.ToDictionary(file => file.Path.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase) ?? new();
         var nextOwned = receipt?.Files.ToList() ?? new List<Entry>();
@@ -104,7 +115,7 @@ public static class HotelArchitectInstaller
                 var temporary = SafePath(root, file.Path + ".happycheats-stage");
                 if (File.Exists(temporary) || Directory.Exists(temporary)) throw new IOException("A previous installation staging file needs inspection: " + temporary);
                 try {
-                    File.Copy(SafePath(package, file.Path), temporary);
+                    File.Copy(SafePath(package, SourcePath(file.Path, legacy)), temporary);
                     if (!string.Equals(Hash(temporary), file.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("Payload changed during installation.");
                     checkGameClosed();
                     if (original == null) File.Move(temporary, target);

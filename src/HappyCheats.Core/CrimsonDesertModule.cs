@@ -10,13 +10,15 @@ public sealed class CrimsonDesertModule : IGameModule, IFeatureValueModule
 {
     public IReadOnlyList<string> GameExecutables { get; } = [Executable];
     public const string Executable = "bin64/CrimsonDesert.exe";
-    public const string SupportedExecutableHash = "8BE67178D9B9A149C361A731051665E0BA4D441E250AE1DFE645BD6E524345C8";
-    public const string TrainerVersion = "0.2.12";
+    public const string SupportedExecutableHash = "0B51531CCD56E3699C6AEE3101171CA3379A506ED5857308C35D35FB7859FE1E";
+    internal const string Pe3663Hash = "8BE67178D9B9A149C361A731051665E0BA4D441E250AE1DFE645BD6E524345C8";
+    public const string TrainerVersion = "0.2.13";
     public const string BridgeRoot = CrimsonDesertInstaller.TrainerRoot;
     private readonly string package;
     private readonly SemaphoreSlim commandLock = new(1, 1);
     private readonly object stateLock = new();
-    private (string Path, long Length, DateTime Modified, bool Compatible)? inspected;
+    private sealed record Profile(string Package, string ExecutableHash);
+    private (string Path, long Length, DateTime Modified, Profile? Profile)? inspected;
     private string authorizedSession = "";
     private DateTime leaseWritten;
 
@@ -44,18 +46,26 @@ public sealed class CrimsonDesertModule : IGameModule, IFeatureValueModule
             new("crimson_items", "Unlimited item usage", "Unavailable: a player-only item-consumption binding has not been verified for this build.", "F7", true, "Inventory")
         });
 
-    internal bool Compatible(string directory, bool force = false)
+    internal bool Compatible(string directory, bool force = false) => ProfileFor(directory, force) != null;
+
+    // Select the package and executable hash together. Never use the build
+    // number, an earlier discovery result or a missing payload as a fallback.
+    private Profile? ProfileFor(string directory, bool force = false)
     {
         var path = SafePath(directory, Executable);
         var file = new FileInfo(path);
-        if (!file.Exists) return false;
+        if (!file.Exists) return null;
         lock (stateLock)
         {
             if (!force && inspected is { } prior && prior.Path == path && prior.Length == file.Length && prior.Modified == file.LastWriteTimeUtc)
-                return prior.Compatible;
-            var compatible = string.Equals(HashProvider(path), SupportedExecutableHash, StringComparison.OrdinalIgnoreCase);
-            inspected = (path, file.Length, file.LastWriteTimeUtc, compatible);
-            return compatible;
+                return prior.Profile;
+            var hash = HashProvider(path);
+            Profile? profile = string.Equals(hash, SupportedExecutableHash, StringComparison.OrdinalIgnoreCase)
+                ? new(package, SupportedExecutableHash)
+                : string.Equals(hash, Pe3663Hash, StringComparison.OrdinalIgnoreCase)
+                    ? new(SafePath(package, "pe3663"), Pe3663Hash) : null;
+            inspected = (path, file.Length, file.LastWriteTimeUtc, profile);
+            return profile;
         }
     }
 
@@ -63,18 +73,19 @@ public sealed class CrimsonDesertModule : IGameModule, IFeatureValueModule
         try
         {
             var found = FindSteam(Definition.AppId, Executable, directory);
-            var compatible = Compatible(found.Directory);
+            var profile = ProfileFor(found.Directory);
+            var compatible = profile != null;
             var running = ProcessProvider(found.Directory).Length > 0;
             var installed = CrimsonDesertInstaller.Installed(found.Directory);
             bool matching;
-            try { matching = installed && CrimsonDesertInstaller.MatchesPackage(package, found.Directory); }
+            try { matching = installed && profile != null && CrimsonDesertInstaller.MatchesPackage(profile.Package, found.Directory, profile.ExecutableHash); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
             {
                 return new GameInstallation(found.Directory, found.Build, true, installed, running, compatible,
                     "Crimson Desert trainer package unavailable: " + error.Message);
             }
             return new GameInstallation(found.Directory, found.Build, true, installed, running, compatible,
-                !compatible ? "This Crimson Desert executable needs a compatibility check. Supported Steam build: 26636972 (PE 3663)."
+                !compatible ? "This Crimson Desert executable needs a compatibility check. Supported Steam builds are 27471360 (PE 4090) and 26636972 (PE 3663)."
                 : matching ? "Experimental trainer installed. Start the game, then choose Connect trainer."
                 : installed ? "Crimson Desert trainer update required. Close the game before installing."
                 : "Ready to install the experimental Crimson Desert trainer.");
@@ -89,8 +100,9 @@ public sealed class CrimsonDesertModule : IGameModule, IFeatureValueModule
     }
 
     public Task InstallAsync(GameInstallation installation, IProgress<string>? progress = null) => Task.Run(() => {
-        if (!Compatible(installation.Directory, force: true)) throw new IOException("Unsupported Crimson Desert executable. Trainer installation was refused.");
-        CrimsonDesertInstaller.Install(package, installation.Directory, () => CheckClosed(installation.Directory), progress);
+        var profile = ProfileFor(installation.Directory, force: true)
+            ?? throw new IOException("Unsupported Crimson Desert executable. Trainer installation was refused.");
+        CrimsonDesertInstaller.Install(profile.Package, installation.Directory, () => CheckClosed(installation.Directory), progress, profile.ExecutableHash);
     });
 
     public Task RemoveAsync(GameInstallation installation, IProgress<string>? progress = null) => Task.Run(() => {
@@ -288,7 +300,8 @@ public sealed class CrimsonDesertModule : IGameModule, IFeatureValueModule
                 if (enabled.HasValue || value.HasValue) throw new ArgumentException("Connect trainer does not accept a value.");
                 if (!current.Connected || current.SessionId != requested.SessionId || !current.Values.TryGetValue("available_crimson_connect", out var available) || available != bool.TrueString)
                     throw new InvalidOperationException("Refresh the Crimson Desert game status before connecting.");
-                if (!Compatible(installation.Directory, force: true) || !CrimsonDesertInstaller.MatchesPackage(package, installation.Directory))
+                var profile = ProfileFor(installation.Directory, force: true);
+                if (profile == null || !CrimsonDesertInstaller.MatchesPackage(profile.Package, installation.Directory, profile.ExecutableHash))
                     throw new IOException("The executable or installed Crimson Desert trainer differs from the verified package.");
                 var before = ProcessProvider(installation.Directory);
                 if (before.Length != 1 || AwaitingConnection(before[0].Id, before[0].Started, true).SessionId != requested.SessionId)

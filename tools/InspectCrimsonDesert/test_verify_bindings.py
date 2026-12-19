@@ -32,14 +32,27 @@ class BindingVerifierTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         expected, bindings, inputs = source_guards(root)
         self.assertEqual(set(expected), {'machine', 'timestamp', 'image_size', 'sha256'})
-        self.assertTrue(bindings)
+        self.assertEqual(len(bindings), 27)
+        self.assertEqual(expected['sha256'], '0b51531ccd56e3699c6aee3101171ca3379a506ed5857308c35d35fb7859fe1e')
+        self.assertEqual((expected['timestamp'], expected['image_size']), (1797490357, 331476992))
+        prior, old_bindings, _ = source_guards(root, '3663')
+        self.assertEqual(prior['sha256'], '8be67178d9b9a149c361a731051665e0ba4d441e250ae1dfe645bd6e524345c8')
+        self.assertEqual((prior['timestamp'], prior['image_size']), (1794494872, 340692992))
+        self.assertEqual(len(old_bindings), len(bindings))
+        with self.assertRaises(ValueError):
+            source_guards(root, 'unknown')
         slots = {name: (rva, target) for _, name, rva, target in bindings if isinstance(target, int)}
         self.assertEqual(slots, {
+            'ClientOwnerVtableRva.local_control_slot': (0x5B74540 + 0x178, 0x62A820),
+            'ClientChildOwnerVtableRva.local_control_slot': (0x5B74048 + 0x178, 0x62A820)})
+        self.assertEqual({name: (rva, target) for _, name, rva, target in old_bindings if isinstance(target, int)}, {
             'ClientOwnerVtableRva.local_control_slot': (0x5991108 + 0x178, 0x5DF1C0),
             'ClientChildOwnerVtableRva.local_control_slot': (0x5990BF0 + 0x178, 0x5DF1C0)})
         source_path = root / 'modules/crimson-desert/native/trainer.cpp'
         original = inputs[source_path].decode('utf-8-sig')
         mutations = (
+            original.replace('return digest==crimson_build::ExpectedSha256;', 'return true;', 1),
+            original.replace('Matches(g_game+kStatusCacheLoadRva,kStatusCacheLoadGuard)', 'true', 1),
             original + '\nbool Extra() { return Matches(g_game+1, ignored); }\n',
             original.replace('bool ValidateBaseBindings() {', 'bool ValidateBaseBindings() {\nconst std::array<unsigned char,1> unused{{1}};', 1),
             original.replace('bool ValidateBaseBindings()', 'bool MissingValidator()', 1),

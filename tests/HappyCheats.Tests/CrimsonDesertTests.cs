@@ -41,6 +41,47 @@ internal static class CrimsonDesertTests
             module.HashProvider = _ => "8BE67178D9B9A149C361A731051665E0BA4D441E250AE1DFE645BD6E524345C8";
             Check(module.Compatible(f.Game, force: true));
         });
+        Run("exact profiles install their own DLL and refuse mismatched packages or stale connections", () => {
+            using var f = new Fixture(); var module = f.Module();
+            module.ProcessProvider = _ => Array.Empty<(int, DateTime)>();
+            module.HashProvider = _ => "0B51531CCD56E3699C6AEE3101171CA3379A506ED5857308C35D35FB7859FE1E";
+            module.InstallAsync(f.Installation).GetAwaiter().GetResult();
+            Check(Hash(f.InstalledDll) == Hash(f.PayloadDll));
+            module.HashProvider = _ => CrimsonDesertModule.Pe3663Hash;
+            // The old executable must not fall back to the latest payload.
+            Reject(() => module.InstallAsync(f.Installation).GetAwaiter().GetResult());
+            var previous = SafePath(f.Package, "pe3663");
+            var oldDll = SafePath(previous, CrimsonDesertInstaller.DllPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(oldDll)!);
+            File.WriteAllText(oldDll, "PE3663 fixture DLL");
+            File.Copy(f.PayloadNotice, SafePath(previous, CrimsonDesertInstaller.NoticePath));
+            var manifest = f.Manifest();
+            manifest["files"]![0]!["sha256"] = Hash(oldDll);
+            var oldManifest = SafePath(previous, "package.json");
+            WriteJson(oldManifest, manifest);
+            Reject(() => module.InstallAsync(f.Installation).GetAwaiter().GetResult());
+            Check(Hash(f.InstalledDll) == Hash(f.PayloadDll));
+            manifest["executableSha256"] = CrimsonDesertModule.Pe3663Hash;
+            WriteJson(oldManifest, manifest);
+            module.InstallAsync(f.Installation).GetAwaiter().GetResult();
+            Check(Hash(f.InstalledDll) == Hash(oldDll));
+            Check(CrimsonDesertInstaller.MatchesPackage(previous, f.Game, CrimsonDesertModule.Pe3663Hash));
+            module.HashProvider = _ => CrimsonDesertModule.SupportedExecutableHash;
+            module.ProcessProvider = _ => new[] { (Pid, f.ProcessStarted) };
+            var attached = false; module.AttachTrainer = _ => attached = true;
+            var waiting = module.ReadStatusAsync(f.Installation).GetAwaiter().GetResult();
+            Reject(() => module.SendAsync(f.Installation, waiting, "crimson_connect").GetAwaiter().GetResult());
+            Check(!attached && !File.Exists(f.LeasePath));
+            Check(module.DiscoverAsync(f.Game).GetAwaiter().GetResult().Message.Contains("trainer update required"));
+            module.ProcessProvider = _ => Array.Empty<(int, DateTime)>();
+            module.InstallAsync(f.Installation).GetAwaiter().GetResult();
+            Check(Hash(f.InstalledDll) == Hash(f.PayloadDll));
+            File.AppendAllText(f.InstalledDll, "unowned changes");
+            var changed = Hash(f.InstalledDll);
+            module.HashProvider = _ => CrimsonDesertModule.Pe3663Hash;
+            Reject(() => module.InstallAsync(f.Installation).GetAwaiter().GetResult());
+            Check(Hash(f.InstalledDll) == changed);
+        });
         Run("waiting game exposes only explicit connection", () => {
             var waiting = CrimsonDesertModule.AwaitingConnection(Pid, Started, true);
             Check(waiting.Connected && waiting.Ready && waiting.Values["available_crimson_connect"] == bool.TrueString);
@@ -61,6 +102,7 @@ internal static class CrimsonDesertTests
                 ("version", JsonValue.Create("0.2.5")!),
                 ("version", JsonValue.Create("0.2.6")!),
                 ("version", JsonValue.Create("0.2.7")!),
+                ("version", JsonValue.Create("0.2.12")!),
                 ("process_id", JsonValue.Create(Pid + 1)!), ("process_start_unix_ms", JsonValue.Create(Milliseconds(Started) + 1)!),
                 ("session_id", JsonValue.Create("../../bad")!)
             }) {
@@ -146,7 +188,7 @@ internal static class CrimsonDesertTests
             var current = Parse(State()).Status;
             var command = Command(current, "crimson_health", true);
             Check((string)command["session_id"] == Session && (string)command["request_id"] == Request);
-            Check((string)command["version"] == "0.2.12" && (int)command["schema_version"] == 1);
+            Check((string)command["version"] == "0.2.13" && (int)command["schema_version"] == 1);
             Check((bool)command["enabled"] && (long)command["expires_unix_ms"] == Milliseconds(Now) + 5000);
             Reject(() => CrimsonDesertModule.CreateCommand(current, current with { SessionId = "another-session" }, "crimson_health", true, null, Request, Milliseconds(Now)));
             Reject(() => CrimsonDesertModule.CreateCommand(current, current, "crimson_health", true, null, "bad", Milliseconds(Now)));
@@ -277,7 +319,7 @@ internal static class CrimsonDesertTests
         });
         Run("package identity, completeness, path and checksums are mandatory", () => {
             using var f = new Fixture(); Check(CrimsonDesertInstaller.ReadPackage(f.Package).Count == 2);
-            foreach (var field in new[] { "schemaVersion", "game", "version" }) {
+            foreach (var field in new[] { "schemaVersion", "game", "version", "executableSha256" }) {
                 var manifest = f.Manifest(); manifest[field] = "wrong"; f.WriteManifest(manifest);
                 Reject(() => CrimsonDesertInstaller.ReadPackage(f.Package));
             }
@@ -458,7 +500,7 @@ internal static class CrimsonDesertTests
         public string LeasePath => SafePath(Game, CrimsonDesertModule.BridgeRoot + "lease.txt");
         public string CommandPath => SafePath(Game, CrimsonDesertModule.BridgeRoot + "command.json");
         public DateTime ProcessStarted { get; } = DateTime.UtcNow.AddMinutes(-1);
-        public GameInstallation Installation => new(Game, "26636972", true, true, true, true, "Fixture");
+        public GameInstallation Installation => new(Game, "27471360", true, true, true, true, "Fixture");
         public Fixture()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Executable)!); File.WriteAllText(Executable, "fixture executable; never launched");
@@ -466,6 +508,7 @@ internal static class CrimsonDesertTests
             File.WriteAllText(PayloadNotice, "Fixture notices"); WriteManifest();
         }
         public JsonObject Manifest() => new() {
+            ["executableSha256"] = CrimsonDesertModule.SupportedExecutableHash,
             ["schemaVersion"] = 1, ["game"] = "crimson-desert", ["version"] = CrimsonDesertModule.TrainerVersion,
             ["files"] = new JsonArray(CrimsonDesertInstaller.RequiredFiles.Select(path => (JsonNode)new JsonObject { ["path"] = path, ["sha256"] = Hash(SafePath(Package, path)) }).ToArray())
         };

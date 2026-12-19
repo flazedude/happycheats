@@ -1,6 +1,6 @@
 # Hotel Architect
 
-HappyCheats provides an experimental Steam trainer for [Hotel Architect](https://store.steampowered.com/app/1602000/) (app **1602000**), targeting inspected Steam build **25340122**. The executable is `HotelArchitect/Binaries/Win64/HotelArchitect-Win64-Shipping.exe`. Installation is restricted to the inspected executable hash; a different build needs a new compatibility inspection.
+HappyCheats provides an experimental Steam trainer for [Hotel Architect](https://store.steampowered.com/app/1602000/) (app **1602000**), supporting Steam builds **27441834** (Unreal 5.8) and **25340122** (Unreal 5.7). The executable is `HotelArchitect/Binaries/Win64/HotelArchitect-Win64-Shipping.exe`. Package **1.0.1** selects the matching loader settings and runtime **0.1.1** bindings by exact executable hash. Unknown builds require inspection.
 
 ## Setup
 

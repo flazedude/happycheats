@@ -1,0 +1,7 @@
+Crimson Desert package 1.0.5 — trainer 0.2.13
+
+Adds support for Steam build 27471360 (1.0.0.4090) and keeps support for 26636972 (1.0.0.3663). HappyCheats checks the executable and installs the matching trainer. The new build uses a different status table for health, stamina and spirit. Damage, movement speed and manual and automatic map-marker teleport also have updated bindings. Unlimited item usage remains unavailable.
+
+Close Crimson Desert and choose Update beside Sort in the Library. When you next play, choose Connect trainer. The client and standalone EXE are unchanged. Ctrl+Del or holding Xbox Menu for 350 ms and tapping RB opens the shared menu. Turning a toggle off cancels its restoration after loading. Manual teleport is never replayed.
+
+The installed executable passed all 31 offline checks. Both trainer variants were built and tested with local fixtures. No game was launched or connected and no save changed. Gameplay, DLC, teleport landings and physical controllers remain untested.

@@ -1,4 +1,4 @@
--- Hotel Architect Steam build 25340122. Native binding evidence is recorded in
+-- Hotel Architect Steam builds 25340122 and 27441834. Native binding evidence is recorded in
 -- docs/hotel-architect-bindings.md. UObject work runs only on the game thread.
 local source=debug.getinfo(1,"S").source:gsub("^@",""):gsub("\\","/")
 local scripts=assert(source:match("^(.*)/[^/]+$"))
@@ -6,28 +6,44 @@ local P=dofile(scripts.."/protocol.lua")
 local M,T={},{}
 T.__index=T
 local PREFIX="/Script/HotelArchitect."
+-- Match a complete profile before exposing any unreflected fields. Sentinels
+-- use file offsets. XP/level and the two clock offsets belong to live objects.
+local profiles={
+    [164258816]={
+        timestamp=2252431335, image_size=168026112,
+        xp=0x768, level=0x76c, seconds=0x498, previous_hours=0x4a0,
+        staff_at=0x48bb240, staff_code="4885c9741b8b41080fbae01e72128b816c07000089028b8168070000418900c333c08902418900c3",
+        clock_at=0x4a139e0, clock_code="0f28c1f30f11899c040000f30f5905a5ca6e03f30f1189a0040000f30f118194040000f30f118198040000c3",
+    },
+    [175395328]={
+        timestamp=353763162, image_size=179499008,
+        xp=0x7d8, level=0x7dc, seconds=0x490, previous_hours=0x498,
+        staff_at=0x4ce7c71, staff_code="a9000020107515418b81dc070000418902418b81d8070000418900c3",
+        clock_at=0x4ec5950, clock_code="0f28c1f30f118994040000f30f5905ed15b803f30f118998040000f30f11818c040000f30f118190040000c3",
+    },
+}
 local function verify_build()
     local file=io.open(scripts.."/../../../../HotelArchitect-Win64-Shipping.exe","rb")
     if not file then return false end
     local ok,verified=pcall(function()
-        if file:seek("end")~=164258816 then return false end
+        local profile=profiles[file:seek("end")]
+        if not profile then return false end
         local function read(offset,count) if not file:seek("set",offset) then return nil end; return file:read(count) end
         local dos=read(0,64)
         if not dos or #dos~=64 or dos:sub(1,2)~="MZ" then return false end
         local pe=string.unpack("<I4",dos,61)
         local header=read(pe,84)
         if not header or #header~=84 or header:sub(1,4)~="PE\0\0" then return false end
-        if string.unpack("<I2",header,5)~=0x8664 or string.unpack("<I4",header,9)~=2252431335
-            or string.unpack("<I2",header,25)~=0x20b or string.unpack("<I4",header,81)~=168026112 then return false end
+        if string.unpack("<I2",header,5)~=0x8664 or string.unpack("<I4",header,9)~=profile.timestamp
+            or string.unpack("<I2",header,25)~=0x20b or string.unpack("<I4",header,81)~=profile.image_size then return false end
         local function matches(offset,hex)
             local expected=hex:gsub("..",function(pair) return string.char(tonumber(pair,16)) end)
             return read(offset,#expected)==expected
         end
-        return matches(0x48bb240,"4885c9741b8b41080fbae01e72128b816c07000089028b8168070000418900c333c08902418900c3")
-            and matches(0x4a139e0,"0f28c1f30f11899c040000f30f5905a5ca6e03f30f1189a0040000f30f118194040000f30f118198040000c3")
+        return matches(profile.staff_at,profile.staff_code) and matches(profile.clock_at,profile.clock_code) and profile
     end)
     file:close()
-    return ok and verified==true
+    return ok and verified
 end
 local function finite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
 local function close(a,b)
@@ -265,7 +281,7 @@ function T:_clock(day,hours,owned_action)
     local minute=math.min(59,math.floor((hours-hour)*60+0.000001))
     local fields={{"DayNumber",day},{"HC_TimeOfDaySeconds",hours*3600},{"GameHoursTime",hours},
         {"HC_PreviousHours",hours},{"Hour",hour},{"Minute",minute}}
-    -- The independent hourly-event accumulator at 0x494 is intentionally kept
+    -- The independent hourly-event accumulator is intentionally kept
     -- intact. Resetting it to noon would replay hourly finance/events on ticks.
     for _,field in ipairs(fields) do
         if owned_action then
@@ -320,16 +336,16 @@ function T:_edit(action,amount)
     return put(c[spec[1]],spec[2],amount/(spec[3] or 1))
 end
 function T:refresh()
-    if not self.build_verified then
+    if not self.profile then
         self:disable_all(); self.identity=""; self.available={}; self.ready=false
         return false,"Unsupported Hotel Architect executable. Reinstall the supported trainer after an update.",{},{ }
     end
     if not self.custom_registered then
         local ok=pcall(function()
-            RegisterCustomProperty({Name="HC_CurrentXP",Type=PropertyTypes.IntProperty,BelongsToClass=PREFIX.."HaStaffCharacter",OffsetInternal=0x768})
-            RegisterCustomProperty({Name="HC_Level",Type=PropertyTypes.IntProperty,BelongsToClass=PREFIX.."HaStaffCharacter",OffsetInternal=0x76c})
-            RegisterCustomProperty({Name="HC_TimeOfDaySeconds",Type=PropertyTypes.FloatProperty,BelongsToClass=PREFIX.."HaGameState",OffsetInternal=0x498})
-            RegisterCustomProperty({Name="HC_PreviousHours",Type=PropertyTypes.FloatProperty,BelongsToClass=PREFIX.."HaGameState",OffsetInternal=0x4a0})
+            RegisterCustomProperty({Name="HC_CurrentXP",Type=PropertyTypes.IntProperty,BelongsToClass=PREFIX.."HaStaffCharacter",OffsetInternal=self.profile.xp})
+            RegisterCustomProperty({Name="HC_Level",Type=PropertyTypes.IntProperty,BelongsToClass=PREFIX.."HaStaffCharacter",OffsetInternal=self.profile.level})
+            RegisterCustomProperty({Name="HC_TimeOfDaySeconds",Type=PropertyTypes.FloatProperty,BelongsToClass=PREFIX.."HaGameState",OffsetInternal=self.profile.seconds})
+            RegisterCustomProperty({Name="HC_PreviousHours",Type=PropertyTypes.FloatProperty,BelongsToClass=PREFIX.."HaGameState",OffsetInternal=self.profile.previous_hours})
         end)
         if not ok then self.ready=false; return false,"Hotel Architect native property registration failed.",{},{ } end
         self.custom_registered=true
@@ -395,7 +411,7 @@ end
 -- Native-specific setters and initialization follow; no alternate names or
 -- memory scans are used when a verified binding is absent.
 function M.new()
-    local self=setmetatable({flags={},receipts={},identity="",context={},available={},build_verified=verify_build()},T)
+    local self=setmetatable({flags={},receipts={},identity="",context={},available={},profile=verify_build()},T)
     for action in pairs(P.toggles) do if action~="ha_disable_aging" then self.flags[action]=false end end
     return self
 end

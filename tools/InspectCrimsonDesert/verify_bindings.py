@@ -31,11 +31,20 @@ def byte_arrays(body):
     return arrays
 
 
-def source_guards(root):
+def source_guards(root, profile='4090'):
+    if profile not in ('4090', '3663'):
+        raise ValueError('Unknown native profile')
     native = root / 'modules/crimson-desert/native'
     inputs = {native / name: (native / name).read_bytes()
-              for name in ('trainer.cpp', 'trainer_logic.h', 'build_guard.h')}
+              for name in ('trainer.cpp', 'trainer_logic.h', 'build_guard.h', f'profile_{profile}.h')}
     texts = [uncomment(value.decode('utf-8-sig')) for value in inputs.values()]
+    branch = r'#ifdef HC_CRIMSON_PE3663\s+#include "profile_3663\.h"\s+#else\s+#include "profile_4090\.h"\s+#endif'
+    if not re.search(branch, texts[2]):
+        raise ValueError('Unrecognized native profile selection')
+    profile_arrays = byte_arrays(texts[3])
+    digest = profile_arrays.pop('ExpectedSha256', b'')
+    if len(digest) != 32 or 'return digest==crimson_build::ExpectedSha256;' not in texts[0]:
+        raise ValueError('Native executable SHA-256 guard not parsed')
     constants = {}
     for name, value in re.findall(r'constexpr\s+[\w:]+\s+(\w+)\s*=\s*(0x[\da-fA-F]+|\d+)\s*;', '\n'.join(texts)):
         if name in constants and constants[name] != number(value):
@@ -51,6 +60,11 @@ def source_guards(root):
     for function, body in validators.items():
         arrays = byte_arrays(body)
         calls = re.findall(r'\bMatches\(([^,]+),\s*(\w+)\)', body)
+        for _, name in calls:
+            if name in profile_arrays:
+                if name in arrays:
+                    raise ValueError('Shadowed profile guard: ' + name)
+                arrays[name] = profile_arrays.pop(name)
         if not calls or len(calls) != len(re.findall(r'\bMatches\s*\(', body)) or set(arrays) != {name for _, name in calls}:
             raise ValueError('Unparsed or unused binding guard in ' + function)
         for expression, name in calls:
@@ -76,9 +90,8 @@ def source_guards(root):
     # Count the Matches template declaration too; future unparsed call sites fail closed.
     if len(re.findall(r'\bMatches\s*\(', texts[0])) != len(bindings) - len(pointer_guards) + 1:
         raise ValueError('Matches call outside parsed binding validators')
-    digest = byte_arrays(functions.get('ValidateExecutableHash', '')).get('expected', b'')
-    if len(digest) != 32:
-        raise ValueError('Native executable SHA-256 guard not parsed')
+    if profile_arrays:
+        raise ValueError('Unused profile byte guard')
     expected = {name: constants[key] for name, key in (
         ('machine', 'ExpectedMachine'), ('timestamp', 'ExpectedTimestamp'), ('image_size', 'ExpectedImageSize'))}
     expected['sha256'] = digest.hex()
@@ -123,8 +136,8 @@ def map_rva(sections, rva, length, file_size):
     return offset, section[0]
 
 
-def verify(exe, root):
-    expected, bindings, inputs = source_guards(root)
+def verify(exe, root, profile='4090'):
+    expected, bindings, inputs = source_guards(root, profile)
     before = exe.stat()
     checks = []
     with exe.open('rb') as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as data:
@@ -150,7 +163,7 @@ def verify(exe, root):
         raise ValueError('Executable changed during verification')
     if any(path.read_bytes() != value for path, value in inputs.items()):
         raise ValueError('Native source changed during verification')
-    return dict(schema_version=1, executable=str(exe), source_root=str(root), passed=all(c['match'] for c in checks),
+    return dict(schema_version=1, profile=profile, executable=str(exe), source_root=str(root), passed=all(c['match'] for c in checks),
                 check_count=len(checks), match_count=sum(c['match'] for c in checks), checks=checks,
                 source_inputs=[dict(path=str(p.relative_to(root)), sha256=hashlib.sha256(v).hexdigest()) for p, v in inputs.items()],
                 limitations='Exact disk guards only; field semantics, runtime hooks and gameplay are not validated.')
@@ -159,6 +172,7 @@ def verify(exe, root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('exe', type=Path)
+    parser.add_argument('--profile', choices=('4090', '3663'), default='4090')
     parser.add_argument('--source-root', type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument('--output', type=Path, help='Optional JSON report; stdout always receives JSON')
     args = parser.parse_args()
@@ -167,7 +181,7 @@ def main():
         if args.output and (args.output.resolve() == exe or args.output.suffix.lower() != '.json'
                             or (args.output.exists() and args.output.samefile(exe))):
             raise ValueError('Report must be a .json file distinct from the executable')
-        report = verify(exe, root)
+        report = verify(exe, root, args.profile)
         code = 0 if report['passed'] else 1
     except (OSError, ValueError, KeyError, struct.error) as error:
         report, code = dict(passed=False, error=str(error)), 2

@@ -1,7 +1,7 @@
 # Crimson Desert offline inspection
 
-For the current PE3663 / Steam build 26636972 profile, use the source-guard
-verifier below and the [current evidence](../../docs/crimson-desert-3663.md).
+The source verifier defaults to [Steam 27471360 / PE4090](../../docs/crimson-desert-4090.md).
+Use `--profile 3663` for [Steam 26636972 / PE3663](../../docs/crimson-desert-3663.md).
 The PE2976 findings retained here are historical, with their original addresses.
 
 `inspect_binary.py` opens the game executable read-only, parses PE section headers,

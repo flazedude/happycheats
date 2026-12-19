@@ -13,6 +13,11 @@ $hcTestExe = Join-Path $hcBuild 'trainer-logic-tests.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Crimson Desert native tests did not compile.' }
 & $hcTestExe
 if ($LASTEXITCODE -ne 0) { throw 'Crimson Desert native tests failed.' }
+$hcPreviousTest = Join-Path $hcBuild 'trainer-logic-pe3663-tests.exe'
+& g++ -std=c++20 -O2 -DHC_CRIMSON_PE3663 -static -static-libgcc -static-libstdc++ $hcNativeTest -o $hcPreviousTest
+if ($LASTEXITCODE -ne 0) { throw 'Crimson Desert PE3663 tests did not compile.' }
+& $hcPreviousTest
+if ($LASTEXITCODE -ne 0) { throw 'Crimson Desert PE3663 profile tests failed.' }
 $hcNative = Join-Path $hcRoot 'modules/crimson-desert/native'
 $hcObjects = @()
 foreach ($hcSource in @('buffer.c','hook.c','trampoline.c','hde/hde64.c')) {

@@ -95,12 +95,8 @@ internal sealed class HotelArchitectAging : IDisposable
         }
     }
 
-    // Values and instruction sentinels come from read-only inspection recorded
-    // in artifacts/hotel-architect/verified-build.json. The sole writable target
-    // is bEnableAging, byte +1 in the active difficulty settings' static object.
-    internal const long TargetRva = 0x9323F21;
-    internal const uint ImageTimestamp = 2252431335;
-    internal const uint ImageSize = 168026112;
+    // Both builds store bEnableAging at +1 within active difficulty settings.
+    // Each executable has its own addresses and instruction sentinels.
     private sealed class NativeMemory : IMemory
     {
         private readonly SafeProcessHandle handle;
@@ -108,7 +104,7 @@ internal sealed class HotelArchitectAging : IDisposable
         private readonly nint target;
         private readonly bool writable;
         private static readonly object fileGate = new();
-        private static (string Path, long Length, DateTime Modified, DateTime Created)? verifiedFile;
+        private static ((string Path, long Length, DateTime Modified, DateTime Created) Identity, HotelArchitectBuild Build)? verifiedFile;
         internal NativeMemory(Context context, bool writable)
         {
             this.writable = writable;
@@ -117,9 +113,9 @@ internal sealed class HotelArchitectAging : IDisposable
             if (process.HasExited || process.StartTime.ToUniversalTime() != context.Started
                 || !string.Equals(process.MainModule?.FileName, expected, StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Hotel Architect's process changed.");
-            ValidateExecutable(expected, force: writable);
+            var build = ValidateExecutable(expected, force: writable);
             image = process.MainModule!.BaseAddress;
-            target = checked(image + (nint)TargetRva);
+            target = checked(image + (nint)build.TargetRva);
             handle = OpenProcess(writable ? 0x438u : 0x410u, false, context.ProcessId);
             if (handle.IsInvalid) { handle.Dispose(); throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot access Hotel Architect's aging setting."); }
             try {
@@ -128,26 +124,27 @@ internal sealed class HotelArchitectAging : IDisposable
                 if (dos[0] != 'M' || dos[1] != 'Z' || peOffset < 64 || peOffset > 1024 * 1024) throw new IOException("Invalid Hotel Architect image header.");
                 var pe = ReadBytes(image + peOffset, 88);
                 if (BitConverter.ToUInt32(pe, 0) != 0x4550 || BitConverter.ToUInt16(pe, 4) != 0x8664
-                    || BitConverter.ToUInt32(pe, 8) != ImageTimestamp || BitConverter.ToUInt16(pe, 24) != 0x20b
-                    || BitConverter.ToUInt32(pe, 80) != ImageSize || TargetRva >= ImageSize)
+                    || BitConverter.ToUInt32(pe, 8) != build.ImageTimestamp || BitConverter.ToUInt16(pe, 24) != 0x20b
+                    || BitConverter.ToUInt32(pe, 80) != build.ImageSize || build.TargetRva >= build.ImageSize)
                     throw new IOException("The loaded Hotel Architect image does not match the inspected build.");
-                CheckSentinel(0x4a11b00, "488d0519249104c3");
-                CheckSentinel(0x4789490, "c6410101c3");
-                CheckSentinel(0x4a13165, "803db50d910400488bf80f8402010000");
+                CheckSentinel(build.GetterRva, build.GetterBytes);
+                CheckSentinel(build.SetterRva, "c6410101c3");
+                CheckSentinel(build.GateRva, build.GateBytes);
                 ValidateTargetRegion();
                 if (Read() > 1) throw new IOException("Unexpected Hotel Architect aging value.");
             } catch { handle.Dispose(); throw; }
         }
-        private static void ValidateExecutable(string path, bool force)
+        private static HotelArchitectBuild ValidateExecutable(string path, bool force)
         {
             lock (fileGate) {
                 var file = new FileInfo(path);
                 var identity = (path, file.Length, file.LastWriteTimeUtc, file.CreationTimeUtc);
-                if (!force && verifiedFile == identity) return;
+                if (!force && verifiedFile is { } cached && cached.Identity == identity) return cached.Build;
                 verifiedFile = null;
-                if (!string.Equals(Hash(path), HotelArchitectModule.SupportedExecutableHash, StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("Unsupported Hotel Architect executable. Aging was not changed.");
-                verifiedFile = identity;
+                var build = HotelArchitectBuild.ForHash(Hash(path))
+                    ?? throw new IOException("Unsupported Hotel Architect executable. Aging was not changed.");
+                verifiedFile = (identity, build);
+                return build;
             }
         }
         private byte[] ReadBytes(nint address, int length)
