@@ -1,6 +1,6 @@
 # Builder Simulator
 
-Independent package **1.0.1** supports the inspected Steam Windows build **26462579**, game **2.3.1**, app **1120320**, Unity Mono x64. The HappyCheats client and standalone EXE stay at their existing version. Unknown game assemblies are rejected with an update/install error.
+Independent package **1.0.2** supports Steam Windows builds **27087116** and **26462579** of app **1120320** (Unity Mono x64). The HappyCheats client and standalone EXE stay at their existing version. Unknown game assemblies are rejected with an update/install error.
 
 ## Controls
 
@@ -34,13 +34,13 @@ Checked on 4 November 2026:
 
 These seven distinct options define the feature scope. This is an independent implementation against the installed game; no competitor trainer code or binaries are used. Website feature lists do not establish that their trainers support this newer build.
 
-Read-only metadata and method inspection pins Assembly-CSharp SHA-256 `364320218449c22db4a6e851276f4236cdc51dc74fcbf8eba4afb7fdfc1556f0`. `tools/InspectBuilderSimulator/verified-build.json` records the inspected contracts. The payload compiles against local game references without distributing them. Offline tests cover installer rollback/conflict/ownership rules, command/session validation, acknowledgements and replay rejection, consumption patches, multipliers, pause/time ownership, toggle restoration, shared menu controls, and synthetic Menu+RB input.
+The module, BepInEx plugin and offline inspector share the two reviewed Assembly-CSharp hashes in `BuilderSimulatorBuilds.cs`. The current build passed 15 method checks, including both wheelbarrow parameter names and the money display event. `tools/InspectBuilderSimulator/verified-build.json` records the inspected contracts. The payload compiles against local game references without distributing them. Offline tests cover installer rollback/conflict/ownership rules, command/session validation, acknowledgements and replay rejection, consumption patches, multipliers, pause/time ownership, toggle restoration, shared menu controls, and synthetic Menu+RB input.
 
 **No game was launched and no save was changed for validation.** Actual Harmony patch application inside Unity, gameplay effects, physical-controller behavior and cross-game UI focus remain untested. Skill upgrades and construction done by the player can subsequently be saved by the game normally.
 
 ## 中文
 
-独立包 **1.0.1** 支持 Steam 构建 **26462579**（游戏 **2.3.1**）。首次请关闭客户端及支持的游戏，用 PowerShell 7 运行 `scripts/Add-BuilderSimulator.ps1`，完成签名验证和安装后重新打开原有 EXE。后续通过**修改器库 → 更新**一次完成下载、验证、加载和安装；客户端版本及EXE不变。
+独立包 **1.0.2** 支持 Steam 构建 **27087116** 和 **26462579**。首次请关闭客户端及支持的游戏，用 PowerShell 7 运行 `scripts/Add-BuilderSimulator.ps1`，完成签名验证和安装后重新打开原有 EXE。后续通过**修改器库 → 更新**一次完成下载、验证、加载和安装；客户端版本及EXE不变。
 
 支持无限金钱、技能满级、材料不减、混合料不减、超级行走速度、超级跳跃和游戏速度。材料需要先拥有，手推车需要先装料；仍可手动清空。技能满级为一次性成长操作，不由“全部关闭”撤销，也不会在载入后自动重放。开关请求跨载入保留，等待新场景就绪后恢复；关闭或全部关闭可取消等待恢复。
 

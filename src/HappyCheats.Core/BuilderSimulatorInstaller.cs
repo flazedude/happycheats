@@ -22,7 +22,7 @@ public static class BuilderSimulatorInstaller
     {
         var json = ReadJson(SafePath(package, "package.json"));
         if (Text(json, "schema_version") != "1" || Text(json, "game_id") != "builder-simulator" || Text(json, "steam_app_id") != "1120320" ||
-            Text(json, "version") != BuilderSimulatorModule.TrainerVersion ||
+            Text(json, "version") != BuilderSimulatorModule.TrainerVersion || Text(json, "build_id") != BuilderSimulatorBuilds.Current ||
             !string.Equals(Text(json, "game_assembly_sha256"), BuilderSimulatorModule.SupportedAssemblyHash, StringComparison.OrdinalIgnoreCase) ||
             Text(Object(json, "loader"), "architecture") != "win-x64")
             throw new IOException("The Builder Simulator package does not match the supported game build.");

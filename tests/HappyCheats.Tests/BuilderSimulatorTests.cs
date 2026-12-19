@@ -22,16 +22,19 @@ internal static class BuilderSimulatorTests
             Check(module.Definition.Features.Single(f => f.Id == "game_speed").Choices!.Select(c => c.Value).SequenceEqual(new[] { "0.5", "1.5", "2", "3" }));
             Check(module.Definition.Features.All(f => f.Name.Contains(" / ") && f.Description.Contains(" / ")));
             Check(BuilderSimulatorModule.SupportsAssembly(BuilderSimulatorModule.SupportedAssemblyHash.ToLowerInvariant()));
+            Check(BuilderSimulatorBuilds.Identify("f1d73972bb7bc1eb2aa021604fa46ee23230b02b675870c49b8d374a8e393eb9") == "27087116");
+            Check(BuilderSimulatorBuilds.Identify("0786962D80AA8B6BFCE8561FCD1502C982B33F6856E59A5567864BB10DE7279D") == "26462579");
             Check(!BuilderSimulatorModule.SupportsAssembly(new string('0', 64)));
             Check(!BuilderSimulatorModule.SupportsAssembly("364320218449C22DB4A6E851276F4236CDC51DC74FCBF8EBA4AFB7FDFC1556F0"));
-            void Manifest(string id = "builder-simulator") => WriteJson(Path.Combine(package, "package.json"), new {
+            void Manifest(string id = "builder-simulator", string build = BuilderSimulatorBuilds.Current) => WriteJson(Path.Combine(package, "package.json"), new {
                 schema_version = 1, game_id = id, steam_app_id = 1120320, version = BuilderSimulatorModule.TrainerVersion,
-                game_assembly_sha256 = BuilderSimulatorModule.SupportedAssemblyHash, loader = new { architecture = "win-x64" },
+                build_id = build, game_assembly_sha256 = BuilderSimulatorModule.SupportedAssemblyHash, loader = new { architecture = "win-x64" },
                 files = BuilderSimulatorInstaller.RequiredFiles.Select(p => new { path = p, sha256 = Hash(SafePath(package, p)) }).ToArray()
             });
             foreach (var path in BuilderSimulatorInstaller.RequiredFiles) {
                 var full = SafePath(package, path); Directory.CreateDirectory(Path.GetDirectoryName(full)!); File.WriteAllText(full, path);
             }
+            Manifest(build: "26462579"); Reject(() => BuilderSimulatorInstaller.ReadPackage(package));
             Manifest("wrong-game"); Reject(() => BuilderSimulatorInstaller.ReadPackage(package)); Manifest();
             Reject(() => BuilderSimulatorInstaller.Install(package, game, () => throw new IOException("Game running")));
             Check(!Directory.EnumerateFiles(game, "*", SearchOption.AllDirectories).Any());

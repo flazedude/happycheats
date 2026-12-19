@@ -1,0 +1,7 @@
+The Witcher 3: Wild Hunt — Remastered 1.0.2
+
+Adds Steam build 26940956, DX12 executable 5.0.0.1145604. Builds 26238013 and 25575366 remain supported. Each executable requires its own original base script. Installation regenerates the trainer override from that script without editing the original. The eight controls and script protocol 0.1.1 are unchanged.
+
+Close the game and use Library → Update. No client update is required for compatible installations.
+
+Offline checks verified the installed executable and script, both integration points, 22 script API signatures and rejection of mismatched files. No game or save was opened. Script compilation, communication and gameplay remain unverified.

@@ -11,7 +11,7 @@ public sealed class Witcher3Module(string baseDirectory) : IGameModule
 {
     public IReadOnlyList<string> GameExecutables { get; } = [Witcher3Installer.Executable];
     public const string TrainerVersion = "0.1.1";
-    public const string SupportedSteamBuild = "26238013";
+    public const string SupportedSteamBuild = "26940956";
     public const string StatusPath = "bin/config/base/modsHappyCheatsWitcher3.ini";
     private readonly string package = Path.Combine(baseDirectory, "payload", "witcher-3");
     private readonly SemaphoreSlim gate = new(1, 1);

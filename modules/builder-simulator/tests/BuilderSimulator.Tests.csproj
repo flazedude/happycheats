@@ -7,4 +7,5 @@
     <Compile Include="../Plugin.cs" Link="Plugin.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
+  <ItemGroup><Compile Include="../../../src/HappyCheats.Core/BuilderSimulatorBuilds.cs" Link="BuilderSimulatorBuilds.cs" /></ItemGroup>
 </Project>

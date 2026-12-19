@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework><AssemblyName>HappyCheats.BuilderSimulator</AssemblyName>
-    <LangVersion>latest</LangVersion><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><Version>1.0.1</Version>
+    <LangVersion>latest</LangVersion><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><Version>1.0.2</Version>
     <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
     <AssemblySearchPaths>{HintPathFromItem};{TargetFrameworkDirectory};{RawFileName}</AssemblySearchPaths>
     <GameDirectory Condition="'$(GameDirectory)' == ''">F:\Games\steamapps\steamapps\common\Builder Simulator</GameDirectory>
@@ -18,4 +18,5 @@
     <Reference Include="Newtonsoft.Json"><HintPath>$(Managed)\Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
   <ItemGroup><Compile Remove="tests\**\*.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../src/HappyCheats.Core/BuilderSimulatorBuilds.cs" Link="BuilderSimulatorBuilds.cs" /></ItemGroup>
 </Project>

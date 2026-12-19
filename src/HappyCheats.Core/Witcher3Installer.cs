@@ -10,9 +10,9 @@ namespace HappyCheats.Core;
 public static class Witcher3Installer
 {
     public const string Executable = "bin/x64_dx12/witcher3.exe";
-    public const string SupportedExecutableSha256 = "05948D7238E1C9620A1CB9B3125520F1C143CE04A8E5718A3735120C37D7BAE0";
+    public const string SupportedExecutableSha256 = "6D0D60127B4FDD9B06D7F4027350BCB2386C1D4B3369424BB41B5510ED5FA534";
     public const string VanillaScript = "content/content0/scripts/game/r4game.ws";
-    public const string SupportedVanillaSha256 = "045CDDDFF8FFF73A68B2C3EA37E8BF6BF2DA47C40B2A09DFE82D4FA97548EC9B";
+    public const string SupportedVanillaSha256 = "3343E8E78D6817FF7A8C96A46E387D71EFED96F42A69049CCF7DD25F1E05DE7C";
     public const string ModRoot = "Mods/modHappyCheats/content/";
     public const string MainScript = ModRoot + "scripts/local/happycheats.ws";
     public const string PatchedScript = ModRoot + "scripts/game/r4game.ws";
@@ -27,9 +27,10 @@ public static class Witcher3Installer
     public sealed record Receipt(int SchemaVersion, string Module, List<Entry> Files);
     internal sealed record BuildProfile(string ExecutableSha256, string VanillaSha256);
     internal static readonly BuildProfile SupportedBuild = new(SupportedExecutableSha256, SupportedVanillaSha256);
+    internal static readonly BuildProfile PreviousBuild = new("05948D7238E1C9620A1CB9B3125520F1C143CE04A8E5718A3735120C37D7BAE0", "045CDDDFF8FFF73A68B2C3EA37E8BF6BF2DA47C40B2A09DFE82D4FA97548EC9B");
     internal static readonly BuildProfile OriginalBuild = new("C272B2C2E61F84C758E28FAB69AB2915944DD1E539DBB435FAE9FC67494C7E25", "D800CAAF40FFF71901F7C056B2FA1397B573710563A27EF766E466D5A2469431");
     internal static BuildProfile? MatchBuild(string executableHash, string scriptHash) =>
-        new[] { SupportedBuild, OriginalBuild }.FirstOrDefault(profile =>
+        new[] { SupportedBuild, PreviousBuild, OriginalBuild }.FirstOrDefault(profile =>
             profile.ExecutableSha256.Equals(executableHash, StringComparison.OrdinalIgnoreCase)
             && profile.VanillaSha256.Equals(scriptHash, StringComparison.OrdinalIgnoreCase));
     private static BuildProfile ResolveBuild(string root) => MatchBuild(Hash(SafePath(root, Executable)), Hash(SafePath(root, VanillaScript)))

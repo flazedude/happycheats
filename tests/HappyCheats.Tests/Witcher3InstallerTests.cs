@@ -13,17 +13,19 @@ internal static class Witcher3InstallerTests
     public static int RunAll()
     {
         passed = failed = 0;
-        Run("Witcher 3 supports both exact build pairs and rejects mixed or unknown files", () => {
+        Run("Witcher 3 supports three exact build pairs and rejects mixed or unknown files", () => {
             var latest = Witcher3Installer.SupportedBuild;
             var original = Witcher3Installer.OriginalBuild;
-            Check(Witcher3Module.SupportedSteamBuild == "26238013");
-            foreach (var build in new[] { latest, original }) {
+            Check(Witcher3Module.SupportedSteamBuild == "26940956");
+            var builds = new[] { latest, Witcher3Installer.PreviousBuild, original };
+            Check(builds.Select(b => b.ExecutableSha256).Distinct().Count() == 3);
+            foreach (var build in builds) {
+                foreach (var other in builds.Where(b => b != build))
+                    Check(Witcher3Installer.MatchBuild(build.ExecutableSha256, other.VanillaSha256) == null);
                 Check(Witcher3Installer.MatchBuild(build.ExecutableSha256, build.VanillaSha256) == build);
                 Check(Witcher3Installer.MatchBuild(build.ExecutableSha256.ToLowerInvariant(), build.VanillaSha256.ToLowerInvariant()) == build);
                 Check(Witcher3Installer.MatchBuild(build.ExecutableSha256, new string('0', 64)) == null);
             }
-            Check(Witcher3Installer.MatchBuild(latest.ExecutableSha256, original.VanillaSha256) == null);
-            Check(Witcher3Installer.MatchBuild(original.ExecutableSha256, latest.VanillaSha256) == null);
             Check(Witcher3Installer.MatchBuild(new string('0', 64), latest.VanillaSha256) == null);
         });
         Run("Witcher 3 generates an isolated hook and depot-relative bridge without changing game files", () => {

@@ -1,0 +1,7 @@
+Builder Simulator 1.0.2
+
+Adds support for Steam build 27087116 and retains build 26462579. The plugin and client module now use the same list of verified game assemblies. All seven controls remain available.
+
+Close Builder Simulator and use Library → Update. HappyCheats 0.3.69 or newer is required. The client EXE is unchanged.
+
+Offline checks covered the game assembly, 15 method signatures, the two wheelbarrow parameter names, the trainer build and installation safeguards. No game was started and no save was changed. In-game effects remain unverified.

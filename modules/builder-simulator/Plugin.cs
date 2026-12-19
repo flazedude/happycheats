@@ -16,8 +16,7 @@ namespace HappyCheats.BuilderSimulator
     [BepInProcess("Builder Simulator.exe")]
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string Version = "1.0.1";
-        public const string SupportedAssemblySha256 = "0786962d80aa8b6bfce8561fcd1502c982b33f6856e59a5567864bb10de7279d";
+        public const string Version = "1.0.2";
         private string session = Guid.NewGuid().ToString("N");
         private readonly HashSet<string> handled = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, bool> emptyToggles = Runtime.ToggleIds.ToDictionary(x => x, _ => false);
@@ -53,7 +52,7 @@ namespace HappyCheats.BuilderSimulator
                 using (var sha = SHA256.Create())
                 using (var stream = File.OpenRead(gameAssemblyPath))
                     assemblyHash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
-                if (!string.Equals(assemblyHash, SupportedAssemblySha256, StringComparison.Ordinal))
+                if (HappyCheats.Core.BuilderSimulatorBuilds.Identify(assemblyHash).Length == 0)
                     throw new NotSupportedException("This game build has not been inspected. Trainer actions are disabled.");
                 bindings = new Runtime();
                 Runtime.Current = bindings;
