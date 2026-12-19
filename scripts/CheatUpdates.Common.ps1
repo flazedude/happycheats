@@ -72,10 +72,12 @@ function Install-HcCheatMirror([string]$CatalogPath, $Config, [string]$CacheDire
         $hcFeed=Join-Path $Config.PublicDirectory 'cheats.json'
         Assert-HcMirrorSafePath $hcFeed; Assert-HcMirrorSafePath $CacheDirectory
         New-Item -ItemType Directory -Force -Path $CacheDirectory,$Config.PublicDirectory | Out-Null
+        $hcUnchanged=$false
         if (Test-Path -LiteralPath $hcFeed) {
             $hcOld=Read-HcCheatCatalog $hcFeed $hcKey
             Assert-HcCheatCatalogAdvance $hcOld $hcNext
-            if ($hcOld.revision -eq $hcNext.revision -and (Get-FileHash -LiteralPath $hcFeed).Hash -cne (Get-FileHash -LiteralPath $CatalogPath).Hash) { throw 'Same-revision cheat catalogs have conflicting bytes.' }
+            $hcUnchanged=$hcOld.revision -eq $hcNext.revision
+            if ($hcUnchanged -and (Get-FileHash -LiteralPath $hcFeed).Hash -cne (Get-FileHash -LiteralPath $CatalogPath).Hash) { throw 'Same-revision cheat catalogs have conflicting bytes.' }
         }
         foreach ($hcGame in $hcNext.games) {
             $hcName="HappyCheats-cheat-$($hcGame.id)-$($hcGame.version).zip"
@@ -87,9 +89,10 @@ function Install-HcCheatMirror([string]$CatalogPath, $Config, [string]$CacheDire
             }
             Assert-HcMirrorAsset $hcCache $hcAsset
             if (Test-Path -LiteralPath $hcPublic) { Assert-HcMirrorAsset $hcPublic $hcAsset }
-            else { $null=Copy-HcVerifiedMirrorCacheAsset $hcCache $hcPublic $hcAsset }
+            elseif (!(Copy-HcVerifiedMirrorCacheAsset $hcCache $hcPublic $hcAsset)) { throw "Cannot mirror verified package $hcName." }
         }
-        Copy-HcMirrorAtomic $CatalogPath $hcFeed (Join-Path $CacheDirectory 'backups')
-        Write-Host "Independent cheat mirror verified: $($Config.BaseUrl)/cheats.json, revision $($hcNext.revision)."
+        if (!$hcUnchanged) { Copy-HcMirrorAtomic $CatalogPath $hcFeed (Join-Path $CacheDirectory 'backups') }
+        $hcLocation = if ($Config.BaseUrl) { "$($Config.BaseUrl)/cheats.json" } else { $hcFeed }
+        Write-Host "Independent cheat mirror verified: $hcLocation, revision $($hcNext.revision)."
     } finally { $hcKey.Dispose(); $hcHttp.Dispose() }
 }

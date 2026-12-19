@@ -15,6 +15,36 @@ function Get-HcLanFeedAsset([string]$BaseUrl) {
         default { throw 'The saved LAN address is not one of the two configured update mirrors.' }
     }
 }
+function Resolve-HcMirrorTarget([string]$ScriptDirectory, [string]$ConfigPath, [string]$SharktechRoot, [string]$PublicKeyPath) {
+    if (!$SharktechRoot) {
+        $hcPaths = Resolve-HcMirrorLocations $ScriptDirectory $ConfigPath
+        $hcConfig = Get-HcLanMirrorVerificationConfiguration (Get-Content -LiteralPath $hcPaths.ConfigPath -Raw | ConvertFrom-Json)
+        return [pscustomobject]@{
+            StateRoot=$hcPaths.StateRoot; Config=$hcConfig; FeedName=(Get-HcLanFeedAsset $hcConfig.BaseUrl)
+            SyncArguments=@{ConfigPath=$hcPaths.ConfigPath}
+        }
+    }
+    # A separate host needs only public verification material. Never read a
+    # publishing PC's server.json or put state, caches or keys in the web root.
+    $hcRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SharktechRoot)
+    $hcPublic = Join-Path $hcRoot 'public'
+    $hcPem = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($PublicKeyPath)
+    Assert-HcMirrorSafePath $hcPublic
+    Assert-HcMirrorSafePath $hcPem
+    if ($ConfigPath -or (Test-Path -LiteralPath (Join-Path $hcRoot 'server.json'))) {
+        throw 'Use a dedicated Sharktech state directory separate from the LAN host.'
+    }
+    if ($hcPem.StartsWith(($hcPublic + [IO.Path]::DirectorySeparatorChar), [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Keep the verification key outside the served directory.'
+    }
+    $hcKey = Read-HcMirrorPublicKey $hcPem
+    $hcKey.Dispose()
+    return [pscustomobject]@{
+        StateRoot=$hcRoot; FeedName='latest.json'
+        Config=[pscustomobject]@{BaseUrl=$null; PublicDirectory=$hcPublic; PublicKeyPath=$hcPem}
+        SyncArguments=@{SharktechRoot=$hcRoot; PublicKeyPath=$hcPem}
+    }
+}
 function Assert-HcMirrorSafePath([string]$Path) {
     for ($hcPart = [IO.Path]::GetFullPath($Path); $hcPart; $hcPart = [IO.Path]::GetDirectoryName($hcPart)) {
         if ((Test-Path -LiteralPath $hcPart) -and ((Get-Item -LiteralPath $hcPart -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Mirror paths must not traverse links.' }
@@ -103,7 +133,7 @@ function Assert-HcMirrorFeed([string]$Path, [Security.Cryptography.RSA]$Key, $Ma
     $hcZipName = "HappyCheats-$($Manifest.version)-win-x64.zip"
     $hcArchive = @($Manifest.assets | Where-Object name -CEQ $hcZipName)[0]
     if ($hcFeed.schemaVersion -ne 1 -or $hcFeed.channel -cne 'stable' -or $hcFeed.version -cne $Manifest.version -or
-        $hcFeed.packageUrl -cne "$BaseUrl/$hcZipName" -or $hcFeed.packageSize -ne $hcArchive.size -or $hcFeed.sha256 -ine $hcArchive.sha256) { throw 'Signed LAN feed does not identify the identical package for this host.' }
+        $hcFeed.packageUrl -cne "$BaseUrl/$hcZipName" -or $hcFeed.packageSize -ne $hcArchive.size -or $hcFeed.sha256 -ine $hcArchive.sha256) { throw 'Signed feed does not identify the identical package for this host.' }
     return $hcFeed
 }
 function Copy-HcMirrorAtomic([string]$Source, [string]$Destination, [string]$BackupDirectory) {
@@ -120,9 +150,9 @@ function Copy-HcMirrorAtomic([string]$Source, [string]$Destination, [string]$Bac
 }
 function Install-HcLanMirror {
     # Caller holds artifacts/lan-updates/publish.lock through verification and activation.
-    param($Config, [string]$Directory, [string]$Repository, [string]$BackupDirectory, [string]$PackageDirectory)
+    param($Config, [string]$Directory, [string]$Repository, [string]$BackupDirectory, [string]$PackageDirectory, [switch]$Sharktech)
     if (!$PackageDirectory) { $PackageDirectory = $Directory }
-    $hcFeedName = Get-HcLanFeedAsset $Config.BaseUrl
+    $hcFeedName = if ($Sharktech) { 'latest.json' } else { Get-HcLanFeedAsset $Config.BaseUrl }
     Assert-HcMirrorSafePath $Config.PublicDirectory
     $hcKey = Read-HcMirrorPublicKey $Config.PublicKeyPath
     try {
@@ -133,15 +163,16 @@ function Install-HcLanMirror {
             $hcAssetDirectory = if ($hcName -ceq $hcZipName) { $PackageDirectory } else { $Directory }
             Assert-HcMirrorAsset -Path (Join-Path $hcAssetDirectory $hcName) -Asset $hcAsset
         }
-        $null = Assert-HcMirrorFeed -Path (Join-Path $Directory $hcFeedName) -Key $hcKey -Manifest $hcManifest -BaseUrl $Config.BaseUrl
+        $hcSignedBase = if ($Sharktech) { "https://github.com/$Repository/releases/download/v$($hcManifest.version)" } else { $Config.BaseUrl }
+        $null = Assert-HcMirrorFeed -Path (Join-Path $Directory $hcFeedName) -Key $hcKey -Manifest $hcManifest -BaseUrl $hcSignedBase
         Assert-HcMirrorPackage -Path (Join-Path $PackageDirectory $hcZipName) -Manifest $hcManifest
         $hcFeedDestination = Join-Path $Config.PublicDirectory 'latest.json'
         Assert-HcMirrorSafePath $hcFeedDestination
         if (Test-Path -LiteralPath $hcFeedDestination) {
             $hcPrevious = Read-HcSignedMirrorPayload -Path $hcFeedDestination -Key $hcKey
-            if ($hcPrevious.channel -cne 'stable' -or $hcPrevious.version -cnotmatch '^\d+\.\d+\.\d+$') { throw 'Existing LAN feed identity is invalid; preserve it for inspection.' }
-            if ([Version]$hcPrevious.version -gt [Version]$hcManifest.version) { throw 'Refusing to downgrade the LAN mirror.' }
-            if ([Version]$hcPrevious.version -eq [Version]$hcManifest.version -and (Get-FileHash -LiteralPath $hcFeedDestination).Hash -cne (Get-FileHash -LiteralPath (Join-Path $Directory $hcFeedName)).Hash) { throw 'An existing same-version LAN feed has different signed bytes.' }
+            if ($hcPrevious.channel -cne 'stable' -or $hcPrevious.version -cnotmatch '^\d+\.\d+\.\d+$') { throw 'Existing mirror feed identity is invalid; preserve it for inspection.' }
+            if ([Version]$hcPrevious.version -gt [Version]$hcManifest.version) { throw 'Refusing to downgrade the mirror.' }
+            if ([Version]$hcPrevious.version -eq [Version]$hcManifest.version -and (Get-FileHash -LiteralPath $hcFeedDestination).Hash -cne (Get-FileHash -LiteralPath (Join-Path $Directory $hcFeedName)).Hash) { throw 'An existing same-version feed has different signed bytes.' }
         }
         $hcZipDestination = Join-Path $Config.PublicDirectory $hcZipName
         Assert-HcMirrorSafePath $hcZipDestination

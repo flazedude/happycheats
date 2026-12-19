@@ -80,6 +80,34 @@ try {
     $null = Install-HcLanMirror -Config $hcConfig76 -Directory $hcInstall.Directory -PackageDirectory $hcInstall.PackageDirectory -Repository $hcRepository -BackupDirectory $hcInstall.BackupDirectory
     Assert-HcMirrorTest ((Get-FileHash -LiteralPath (Join-Path $hcConfig76.PublicDirectory $hcZipName)).Hash -ceq $hcArchiveHash -and (Get-FileHash -LiteralPath (Join-Path $hcConfig76.PublicDirectory 'HappyCheats.exe')).Hash -ceq (Get-FileHash -LiteralPath (Join-Path $hcConfig.PublicDirectory 'HappyCheats.exe')).Hash) 'offline peer catch-up installs identical ZIP and complete EXE'
     Assert-HcMirrorRejected { Get-HcLanFeedAsset 'http://192.168.2.60:17845/happycheats' } 'unknown server endpoint cannot select signed peer feeds'
+    # A public-key-only VPS serves the original GitHub envelope. It must never
+    # activate either of the independently signed LAN envelopes as latest.json.
+    $hcVpsRoot = Join-Path $hcTestRoot 'sharktech'
+    $hcVpsTarget = Resolve-HcMirrorTarget $PSScriptRoot '' $hcVpsRoot $hcPublicPath
+    Assert-HcMirrorTest ($hcVpsTarget.FeedName -ceq 'latest.json' -and $hcVpsTarget.SyncArguments.SharktechRoot -ceq $hcVpsRoot -and
+        $hcVpsTarget.Config.PublicDirectory -ceq (Join-Path $hcVpsRoot 'public')) 'VPS state and public files use a dedicated directory'
+    Assert-HcMirrorRejected { Resolve-HcMirrorTarget $PSScriptRoot '' $hcVpsRoot $hcPrivatePath } 'VPS rejects private key input'
+    Assert-HcMirrorRejected { Resolve-HcMirrorTarget $PSScriptRoot 'server.json' $hcVpsRoot $hcPublicPath } 'VPS mode cannot use a LAN configuration'
+    $hcVpsDirectory = Join-Path $hcVpsRoot 'cache'
+    New-Item -ItemType Directory -Path $hcVpsDirectory -Force | Out-Null
+    foreach ($hcName in @('mirror.json','HappyCheats.exe')) {
+        Copy-Item -LiteralPath (Join-Path $hcInstall.Directory $hcName) -Destination $hcVpsDirectory
+    }
+    $hcVpsInstall = @{ Config=$hcVpsTarget.Config; Directory=$hcVpsDirectory; PackageDirectory=$hcInstall.PackageDirectory
+        Repository=$hcRepository; BackupDirectory=(Join-Path $hcVpsRoot 'backups'); Sharktech=$true }
+    $hcVpsFeed = Join-Path $hcVpsTarget.Config.PublicDirectory 'latest.json'
+    $hcGitHubFeed = Join-Path $hcInstall.PackageDirectory 'latest.json'
+    Copy-Item -LiteralPath $hcPublicFeed -Destination (Join-Path $hcVpsDirectory 'latest.json')
+    Assert-HcMirrorRejected { Install-HcLanMirror @hcVpsInstall } 'VPS rejects a LAN envelope relabeled as GitHub'
+    Assert-HcMirrorTest (!(Test-Path -LiteralPath $hcVpsFeed)) 'unverified VPS feeds are never activated'
+    Copy-Item -LiteralPath $hcGitHubFeed -Destination $hcVpsDirectory -Force
+    $null = Install-HcLanMirror @hcVpsInstall
+    $null = Install-HcLanMirror @hcVpsInstall
+    Assert-HcMirrorTest ((Get-FileHash -LiteralPath $hcVpsFeed).Hash -ceq (Get-FileHash -LiteralPath $hcGitHubFeed).Hash -and
+        (Get-FileHash -LiteralPath (Join-Path $hcVpsTarget.Config.PublicDirectory $hcZipName)).Hash -ceq $hcArchiveHash -and
+        !(Test-Path -LiteralPath $hcVpsInstall.BackupDirectory)) 'VPS refresh preserves GitHub feed and ZIP bytes without backup churn'
+    Copy-Item -LiteralPath $hcPublicPath -Destination $hcVpsTarget.Config.PublicDirectory
+    Assert-HcMirrorRejected { Resolve-HcMirrorTarget $PSScriptRoot '' $hcVpsRoot (Join-Path $hcVpsTarget.Config.PublicDirectory 'public.pem') } 'verification material stays outside the served directory'
     $hcOtherKey = [Security.Cryptography.RSA]::Create(2048)
     try { Assert-HcMirrorRejected { Read-HcMirrorManifest -Path $hcManifestPath -Key $hcOtherKey -Repository $hcRepository } 'wrong signing identity rejected' } finally { $hcOtherKey.Dispose() }
     Assert-HcMirrorRejected { Read-HcMirrorPublicKey $hcPrivatePath } 'sync cannot use a private key as public input'

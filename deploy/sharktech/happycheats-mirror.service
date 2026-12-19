@@ -1,0 +1,21 @@
+[Unit]
+Description=Refresh verified HappyCheats client and trainer downloads
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=happycheats-mirror
+StateDirectory=happycheats-mirror
+StateDirectoryMode=0755
+WorkingDirectory=/var/lib/happycheats-mirror
+Environment=HOME=/var/lib/happycheats-mirror
+Environment=POWERSHELL_TELEMETRY_OPTOUT=1
+ExecStart=/usr/bin/pwsh -NoLogo -NoProfile -NonInteractive -File /opt/happycheats-mirror/Sync-LanUpdate.ps1 -SharktechRoot /var/lib/happycheats-mirror -PublicKeyPath /opt/happycheats-mirror/release-public.pem
+TimeoutStartSec=30min
+UMask=0022
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+CapabilityBoundingSet=

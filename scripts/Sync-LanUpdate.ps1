@@ -1,16 +1,20 @@
 # Requires PowerShell 7; no SDK, GitHub authentication or private key is used.
-[CmdletBinding()]
-param([string]$ConfigPath, [string]$GitHubRepository = 'flazedude/happycheats')
+[CmdletBinding(DefaultParameterSetName='Lan')]
+param(
+    [Parameter(ParameterSetName='Lan')][string]$ConfigPath,
+    [Parameter(ParameterSetName='Lan')][string]$GitHubRepository = 'flazedude/happycheats',
+    [Parameter(ParameterSetName='Sharktech', Mandatory)][string]$SharktechRoot,
+    [Parameter(ParameterSetName='Sharktech', Mandatory)][string]$PublicKeyPath
+)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'LanMirror.Common.ps1')
-$hcLocations = Resolve-HcMirrorLocations $PSScriptRoot $ConfigPath
-$ConfigPath = $hcLocations.ConfigPath
-$hcStateRoot = $hcLocations.StateRoot
-$hcConfig = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
-$hcConfig = Get-HcLanMirrorVerificationConfiguration $hcConfig
-$hcFeedName = Get-HcLanFeedAsset $hcConfig.BaseUrl
+$hcTarget = Resolve-HcMirrorTarget $PSScriptRoot $ConfigPath $SharktechRoot $PublicKeyPath
+$hcStateRoot = $hcTarget.StateRoot
+$hcConfig = $hcTarget.Config
+$hcFeedName = $hcTarget.FeedName
+$hcSyncArguments = $hcTarget.SyncArguments
 $null = Get-HcOfficialFeedUrls $GitHubRepository
-$hcLock = $null; $hcKey = $null; $hcClient = $null
+$hcLock = $null; $hcKey = $null; $hcClient = $null; $hcDiscovery = $null
 function Receive-HcMirrorAsset {
     param([string]$Url, [string]$Destination, [long]$MaximumBytes, [long]$ExpectedBytes = 0, [string]$ExpectedSha256,
         [switch]$Resume, [Threading.CancellationToken]$CancellationToken = [Threading.CancellationToken]::None,
@@ -98,7 +102,7 @@ try {
     # Game packages are independent: expose verified cheats before a potentially
     # large client download, and still attempt the client if the cheat feed fails.
     $hcCheatFailure = $null
-    try { & (Join-Path $PSScriptRoot 'Sync-CheatUpdate.ps1') -ConfigPath $ConfigPath -LockHeld }
+    try { & (Join-Path $PSScriptRoot 'Sync-CheatUpdate.ps1') @hcSyncArguments -LockHeld }
     catch { $hcCheatFailure = $_.Exception.Message; Write-Warning ('Independent cheat refresh failed; retaining its previous feed: ' + $hcCheatFailure) }
     $hcKey = Read-HcMirrorPublicKey $hcConfig.PublicKeyPath
     $hcHandler = [Net.Http.HttpClientHandler]::new(); $hcHandler.AllowAutoRedirect = $false
@@ -129,7 +133,11 @@ try {
         }
         Assert-HcMirrorAsset -Path $hcDestination -Asset $hcAsset
     }
-    $hcVersion = Install-HcLanMirror -Config $hcConfig -Directory $hcVersionDirectory -Repository $GitHubRepository -BackupDirectory (Join-Path $hcStateRoot 'mirror-backups')
-    Write-Host "LAN mirror verified and current: $($hcConfig.BaseUrl), version $hcVersion."
+    $hcVersion = Install-HcLanMirror -Config $hcConfig -Directory $hcVersionDirectory -Repository $GitHubRepository -BackupDirectory (Join-Path $hcStateRoot 'mirror-backups') -Sharktech:([bool]$SharktechRoot)
+    $hcLocation = if ($SharktechRoot) { $hcConfig.PublicDirectory } else { $hcConfig.BaseUrl }
+    Write-Host "Mirror verified and current: $hcLocation, version $hcVersion."
     if ($hcCheatFailure) { throw ('Client mirror is current, but independent cheat refresh needs a retry: ' + $hcCheatFailure) }
-} finally { if ($hcClient) { $hcClient.Dispose() }; if ($hcKey) { $hcKey.Dispose() }; if ($hcLock) { $hcLock.Dispose() } }
+} finally {
+    if ($hcClient) { $hcClient.Dispose() }; if ($hcKey) { $hcKey.Dispose() }; if ($hcLock) { $hcLock.Dispose() }
+    if ($hcDiscovery -and (Test-Path -LiteralPath $hcDiscovery)) { Remove-Item -LiteralPath $hcDiscovery -Force }
+}

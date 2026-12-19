@@ -31,6 +31,12 @@ try {
     Install-HcCheatMirror $hcFeed $hcConfig $hcCache
     Test-HcCheat ((Get-FileHash -LiteralPath (Join-Path $hcConfig.PublicDirectory $hcName)).Hash -ieq $hcGame.sha256) 'mirror exposes exact package bytes'
     $hcBefore=(Get-FileHash -LiteralPath (Join-Path $hcConfig.PublicDirectory 'cheats.json')).Hash
+    Install-HcCheatMirror $hcFeed $hcConfig $hcCache
+    Test-HcCheat (!(Test-Path -LiteralPath (Join-Path $hcCache 'backups'))) 'unchanged catalog refresh creates no backups'
+    $hcVps=Resolve-HcMirrorTarget $PSScriptRoot '' (Join-Path $hcFixture 'vps') $hcPublicKey
+    Install-HcCheatMirror $hcFeed $hcVps.Config $hcCache
+    Test-HcCheat ((Get-FileHash -LiteralPath (Join-Path $hcVps.Config.PublicDirectory 'cheats.json')).Hash -ceq $hcBefore -and
+        (Get-FileHash -LiteralPath (Join-Path $hcVps.Config.PublicDirectory $hcName)).Hash -ieq $hcGame.sha256) 'Sharktech exposes the same signed catalog and game ZIP'
     $hcGame.sha256='b'*64;Write-HcCheatProof $hcFeed $hcCatalog
     Reject-HcCheat { Install-HcCheatMirror $hcFeed $hcConfig $hcCache }
     Test-HcCheat ((Get-FileHash -LiteralPath (Join-Path $hcConfig.PublicDirectory 'cheats.json')).Hash -ceq $hcBefore) 'failed integrity preserves active mirror'
