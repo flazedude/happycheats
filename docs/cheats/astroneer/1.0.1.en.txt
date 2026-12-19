@@ -1,0 +1,5 @@
+ASTRONEER trainer package 1.0.1
+
+Adds support for Steam build 27271880 (1.47.12.0). The three previously supported builds, six controls and trainer runtime 0.3.1 remain available. Close ASTRONEER and select Update beside Library Sort.
+
+Offline checks verified the shipping executable, 50 native binding and movement checks, and an unchanged DesignAstro player Blueprint. No game was launched or save changed. Loader startup, controls and gameplay on this build remain untested.

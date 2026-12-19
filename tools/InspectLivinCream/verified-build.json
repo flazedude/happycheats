@@ -1,8 +1,8 @@
 {
   "steam_app_id": "4621810",
-  "steam_build": "26664226",
-  "game_assembly_sha256": "cd64344f4d79e7dd251df4a4ad4fec1f2518bf85d35af452ec1bb799ac1d582a",
-  "metadata_sha256": "5bd2e57d62177d34282c419260e6609addbd05d33599145187fe9e00394744f4",
+  "steam_build": "27453098",
+  "game_assembly_sha256": "331bf945f03a8346bf2336cfdfa349ad11d7bc78c9fa3c34f665025502f9dea2",
+  "metadata_sha256": "7d25fdaa61ec5dfcc563015243ab3c1372301073becbf92f7470c77c3fb76d93",
   "metadata_version": 39,
   "inspection_tool": "Cpp2IL 2022.1.0-pre-release.21",
   "inspection_tool_sha256": "663fb432433b4371fd1ee0ebc321a8fff2a9aac5ac4230c843f9e03ddee4e04c",
@@ -12,8 +12,8 @@
       "method": "Tick",
       "parameters": [],
       "result": "System.Void",
-      "rva": 8682768,
-      "prefix": "4883ec58803d3f3a9404007513488d0d44296d04e8b7d1cb"
+      "rva": 9078480,
+      "prefix": "4883ec58803db00f9604007513488d0d3c236f04e8c7f3c5"
     },
     {
       "type": "Customer",
@@ -22,8 +22,8 @@
         "System.Single"
       ],
       "result": "System.Void",
-      "rva": 7064992,
-      "prefix": "48895c2408574883ec304883b99801000000488bd90f2974"
+      "rva": 7213968,
+      "prefix": "48895c2408574883ec304883b99801000000488bf90f2974"
     },
     {
       "type": "SoftServeStock",
@@ -32,31 +32,31 @@
         "System.Single"
       ],
       "result": "System.Void",
-      "rva": 8572464,
-      "prefix": "40534883ec30803d75e8950400488bd90f297424200f28f1"
+      "rva": 8884320,
+      "prefix": "40534883ec30803d0b05990400488bd90f297424200f28f1"
     },
     {
       "type": "ShopSaveManager",
       "method": "MarkRestorePending",
       "parameters": [],
       "result": "System.Void",
-      "rva": 8985584,
-      "prefix": "4883ec28803df39d8f04007513488d0dac6f5f04e8d732c7"
+      "rva": 9376304,
+      "prefix": "4883ec28803df8869104007513488d0d7c736104e86768c1"
     },
     {
       "type": "ShopSaveManager",
       "method": "get_RestoreComplete",
       "parameters": [],
       "result": "System.Boolean",
-      "rva": 9011344,
-      "prefix": "4883ec28803d51398f04007513488d0d0c0b5f04e837cec6"
+      "rva": 9402768,
+      "prefix": "4883ec28803d961f9104007513488d0d1c0c6104e80701c1"
     },
     {
       "type": "Player",
       "method": "GetCurrentShop",
       "parameters": [],
       "result": "Shop",
-      "rva": 6297584,
+      "rva": 6305776,
       "prefix": "488b4128c3cccccccccccccccccccccc8b4130c3cccccccc"
     },
     {
@@ -64,7 +64,7 @@
       "method": "get_Database",
       "parameters": [],
       "result": "makif.DatabaseSystem.Database",
-      "rva": 10491104,
+      "rva": 10901808,
       "prefix": "4883ec2833c9e8c55e00004885c07409488b40184883c428"
     },
     {
@@ -76,16 +76,16 @@
         "System.Boolean"
       ],
       "result": "System.Void",
-      "rva": 10536224,
-      "prefix": "48895c2408574883ec40803d1aff770400410fb6d80f2974"
+      "rva": 10946880,
+      "prefix": "48895c2408574883ec40803d7c9a790400410fb6d80f2974"
     },
     {
       "type": "makif.MoneyKit.Money",
       "method": "GetMoney",
       "parameters": [],
       "result": "System.Single",
-      "rva": 10536048,
-      "prefix": "4883ec2833c9e835afffff4885c0741c488b40184885c074"
+      "rva": 10946704,
+      "prefix": "4883ec2833c9e865afffff4885c0741c488b40184885c074"
     },
     {
       "type": "LevelManager",
@@ -94,24 +94,24 @@
         "System.Single"
       ],
       "result": "System.Void",
-      "rva": 8694608,
-      "prefix": "40574883ec40803d410c940400488bf90f297424300f28f1"
+      "rva": 9091280,
+      "prefix": "40574883ec40803dfadd950400488bf90f297424300f28f1"
     },
     {
       "type": "LevelManager",
       "method": "GetCurrentXP",
       "parameters": [],
       "result": "System.Single",
-      "rva": 8695360,
-      "prefix": "4883ec2833c9e895661b004885c07413488b40384885c074"
+      "rva": 9092032,
+      "prefix": "4883ec2833c9e8659d1b004885c07413488b40384885c074"
     },
     {
       "type": "LevelManager",
       "method": "GetCurrentLevel",
       "parameters": [],
       "result": "System.Int32",
-      "rva": 7268064,
-      "prefix": "4883ec2833c9e8f52d31004885c07411488b40384885c074"
+      "rva": 7414416,
+      "prefix": "4883ec2833c9e8953635004885c07411488b40384885c074"
     },
     {
       "type": "LevelManager",
@@ -120,8 +120,8 @@
         "System.Int32"
       ],
       "result": "System.Single",
-      "rva": 8695584,
-      "prefix": "4883ec28488b49204885c9740c4533c04883c428e9e7e306"
+      "rva": 9092256,
+      "prefix": "4883ec28488b49204885c9740c4533c04883c428e9b7b405"
     },
     {
       "type": "SkillTreeManager",
@@ -130,24 +130,24 @@
         "System.Int32"
       ],
       "result": "System.Void",
-      "rva": 9508016,
-      "prefix": "40534883ec20488bd9488b49384885c9744f4533c0e8b6d3"
+      "rva": 9823808,
+      "prefix": "40534883ec20488bd9488b49384885c9744f4533c0e8d646"
     },
     {
       "type": "SkillTreeManager",
       "method": "GetAvailablePoints",
       "parameters": [],
       "result": "System.Int32",
-      "rva": 9508848,
-      "prefix": "4883ec28488b41384885c074088b40144883c428c3e87639"
+      "rva": 9824640,
+      "prefix": "4883ec28488b41384885c074088b40144883c428c3e8b693"
     },
     {
       "type": "PlayStyleRules",
       "method": "get_Current",
       "parameters": [],
       "result": "PlayStyle",
-      "rva": 8738736,
-      "prefix": "40534883ec20803d08609304007513488d0dcaef6804e815"
+      "rva": 9135072,
+      "prefix": "40534883ec20803d11339504007513488d0dbaed6a04e8b5"
     },
     {
       "type": "Shop",
@@ -156,15 +156,15 @@
         "PlayStyle"
       ],
       "result": "System.Void",
-      "rva": 9258752,
-      "prefix": "40564883ec30803db0748b0400488bf17513488d0d770061"
+      "rva": 9582192,
+      "prefix": "40564883ec30803d23648e0400488bf17513488d0d271b64"
     },
     {
       "type": "SoftServeStock",
       "method": "GetStockAmount",
       "parameters": [],
       "result": "System.Single",
-      "rva": 6296064,
+      "rva": 6304256,
       "prefix": "f30f104124c3ccccccccccccccccccccf30f114928c3cccc"
     },
     {
@@ -172,7 +172,7 @@
       "method": "get_MaxStock",
       "parameters": [],
       "result": "System.Single",
-      "rva": 6198160,
+      "rva": 6206352,
       "prefix": "f30f10414cc3cccccccccccccccccccc488bc44889580848"
     },
     {
@@ -182,7 +182,7 @@
         "System.Single"
       ],
       "result": "System.Void",
-      "rva": 8574416,
+      "rva": 8886272,
       "prefix": "0f57c00f2fc17719f30f10414c0f2fc876120f28c833d2f3"
     },
     {
@@ -190,7 +190,7 @@
       "method": "StopPatience",
       "parameters": [],
       "result": "System.Void",
-      "rva": 7065376,
+      "rva": 7214336,
       "prefix": "40534883ec204883b99801000000488bd9742d488b919801"
     },
     {
@@ -198,7 +198,7 @@
       "method": "get_HasActiveOrder",
       "parameters": [],
       "result": "System.Boolean",
-      "rva": 7071344,
+      "rva": 7220752,
       "prefix": "0fb6818a010000c3cccccccccccccccc40534883ec20803d"
     },
     {
@@ -206,7 +206,7 @@
       "method": "get_OrderSpot",
       "parameters": [],
       "result": "System.Int32",
-      "rva": 7072000,
+      "rva": 7221408,
       "prefix": "8b818c010000c3cccccccccccccccccc488b8110010000c3"
     },
     {
@@ -216,8 +216,8 @@
         "System.Int32"
       ],
       "result": "System.Void",
-      "rva": 10018528,
-      "prefix": "48895c2408574883ec20803d1ee27f0400488bf94863da75"
+      "rva": 10405056,
+      "prefix": "48895c2408574883ec20803d97db810400488bf94863da75"
     },
     {
       "type": "UnityEngine.Object",
@@ -227,74 +227,82 @@
         "UnityEngine.FindObjectsSortMode"
       ],
       "result": "UnityEngine.Object[]",
-      "rva": 61360560,
-      "prefix": "48895c2408574883ec20803defd57101008bda488bf97513"
+      "rva": 61776720,
+      "prefix": "48895c2408574883ec20803d9f5b7301008bda488bf97513"
     },
     {
       "type": "UnityEngine.Object",
       "method": "GetInstanceID",
       "parameters": [],
       "result": "System.Int32",
-      "rva": 61361456,
-      "prefix": "40534883ec20803d54d2710100488bd97513488d0d47fa45"
+      "rva": 61777616,
+      "prefix": "40534883ec20803d0458730100488bd97513488d0dc7aa47"
     },
     {
       "type": "UnityEngine.Behaviour",
       "method": "get_isActiveAndEnabled",
       "parameters": [],
       "result": "System.Boolean",
-      "rva": 61236096,
-      "prefix": "40534883ec20803d97b8730100488bd97513488d0d1f8a45"
+      "rva": 61655008,
+      "prefix": "40534883ec20803d7f33750100488bd97513488d0dafd848"
     },
     {
       "type": "UnityEngine.Component",
       "method": "get_gameObject",
       "parameters": [],
       "result": "UnityEngine.GameObject",
-      "rva": 61243744,
-      "prefix": "40534883ec20803ddb9a730100488bd9751f488d0dcf7845"
+      "rva": 61661632,
+      "prefix": "40534883ec20803dc319750100488bd9751f488d0d5fcb48"
     },
     {
       "type": "UnityEngine.GameObject",
       "method": "get_scene",
       "parameters": [],
       "result": "UnityEngine.SceneManagement.Scene",
-      "rva": 61270912,
-      "prefix": "40534883ec20803d7131730100488bd97513488d0d0f1745"
+      "rva": 61757664,
+      "prefix": "40534883ec20803d61a3730100488bd97513488d0d9f5c47"
     }
   ],
   "fields": [
     {
       "type": "Shop",
-      "field": "currentCustomers"
+      "field": "currentCustomers",
+      "fieldType": "System.Collections.Generic.List\u00601\u003CCustomer\u003E"
     },
     {
       "type": "Shop",
-      "field": "orderUI"
+      "field": "orderUI",
+      "fieldType": "OrderUI"
     },
     {
       "type": "SkillTreeManager",
-      "field": "DB"
+      "field": "DB",
+      "fieldType": "makif.DatabaseSystem.SkillPointDatabase"
     },
     {
       "type": "makif.DatabaseSystem.Database",
-      "field": "InventoryDatabase"
+      "field": "InventoryDatabase",
+      "fieldType": "makif.DatabaseSystem.InventoryDatabase"
     },
     {
       "type": "makif.DatabaseSystem.Database",
-      "field": "ProgressDatabase"
+      "field": "ProgressDatabase",
+      "fieldType": "makif.DatabaseSystem.ProgressDatabase"
     },
     {
       "type": "makif.DatabaseSystem.Database",
-      "field": "SkillPointDatabase"
+      "field": "SkillPointDatabase",
+      "fieldType": "makif.DatabaseSystem.SkillPointDatabase"
     },
     {
       "type": "makif.DatabaseSystem.SkillPointDatabase",
-      "field": "SkillPoint"
+      "field": "SkillPoint",
+      "fieldType": "System.Int32"
     },
     {
       "type": "makif.DatabaseSystem.SkillPointDatabase",
-      "field": "TotalEarned"
+      "field": "TotalEarned",
+      "fieldType": "System.Int32"
     }
   ],
   "live_tested": false

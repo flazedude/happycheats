@@ -6,8 +6,8 @@ using Mono.Cecil;
 
 var game=args.FirstOrDefault() ?? @"G:\Games\SteamLib\steamapps\common\Livin' the Cream Ice Cream Simulator";
 string? Option(string key){var i=Array.IndexOf(args,key);return i>=0 && i+1<args.Length?args[i+1]:null;}
-const string assemblyHash="cd64344f4d79e7dd251df4a4ad4fec1f2518bf85d35af452ec1bb799ac1d582a";
-const string metadataHash="5bd2e57d62177d34282c419260e6609addbd05d33599145187fe9e00394744f4";
+const string assemblyHash="331bf945f03a8346bf2336cfdfa349ad11d7bc78c9fa3c34f665025502f9dea2";
+const string metadataHash="7d25fdaa61ec5dfcc563015243ab3c1372301073becbf92f7470c77c3fb76d93";
 var binary=Path.Combine(game,"GameAssembly.dll");
 var metadata=Path.Combine(game,"Livin' the Cream Ice Cream Simulator_Data/il2cpp_data/Metadata/global-metadata.dat");
 string Hash(string p)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p))).ToLowerInvariant();
@@ -53,27 +53,40 @@ if(record!=null){
   uint rva=Rva(method);Check(rva!=0,"missing native method: "+target.Type+"."+target.Method);
   bindings.Add(new { type=target.Type,method=target.Method,parameters=target.Parameters,result=method.ReturnType.FullName,rva,prefix=Convert.ToHexString(Bytes((int)rva,24)).ToLowerInvariant() });
   if(target.Hook!=null){
+   Check(method.ReturnType.FullName=="System.Void" && method.IsStatic==(target.Hook is "Tick" or "Restore"),"hook signature: "+target.Method);
    var aliases=managed.MainModule.Types.SelectMany(t=>t.Methods).Where(m=>m!=method && Rva(m)==rva).ToArray();
    Check(aliases.Length==0,"folded hook method would affect unrelated controls: "+target.Method);
    hookRvas[target.Hook]=rva;
   }
  }
- var fields=new[]{("Shop","currentCustomers"),("Shop","orderUI"),("SkillTreeManager","DB"),("makif.DatabaseSystem.Database","InventoryDatabase"),("makif.DatabaseSystem.Database","ProgressDatabase"),("makif.DatabaseSystem.Database","SkillPointDatabase"),("makif.DatabaseSystem.SkillPointDatabase","SkillPoint"),("makif.DatabaseSystem.SkillPointDatabase","TotalEarned")};
- foreach(var (type,name) in fields)Check(managed.MainModule.Types.Single(t=>t.FullName==type).Fields.Any(f=>f.Name==name),"missing field: "+type+"."+name);
- var evidence=new {steam_app_id="4621810",steam_build="26664226",game_assembly_sha256=assemblyHash,metadata_sha256=metadataHash,metadata_version=39,inspection_tool="Cpp2IL 2022.1.0-pre-release.21",inspection_tool_sha256="663fb432433b4371fd1ee0ebc321a8fff2a9aac5ac4230c843f9e03ddee4e04c",bindings,fields=fields.Select(f=>new{type=f.Item1,field=f.Item2}),live_tested=false};
+ var fields=new[]{
+  ("Shop","currentCustomers","System.Collections.Generic.List`1<Customer>"),("Shop","orderUI","OrderUI"),
+  ("SkillTreeManager","DB","makif.DatabaseSystem.SkillPointDatabase"),
+  ("makif.DatabaseSystem.Database","InventoryDatabase","makif.DatabaseSystem.InventoryDatabase"),
+  ("makif.DatabaseSystem.Database","ProgressDatabase","makif.DatabaseSystem.ProgressDatabase"),
+  ("makif.DatabaseSystem.Database","SkillPointDatabase","makif.DatabaseSystem.SkillPointDatabase"),
+  ("makif.DatabaseSystem.SkillPointDatabase","SkillPoint","System.Int32"),
+  ("makif.DatabaseSystem.SkillPointDatabase","TotalEarned","System.Int32")};
+ foreach(var (type,name,fieldType) in fields)
+  Check(managed.MainModule.Types.Single(t=>t.FullName==type).Fields.Any(f=>!f.IsStatic && f.Name==name && f.FieldType.FullName==fieldType),"missing or changed field: "+type+"."+name);
+ var evidence=new {steam_app_id="4621810",steam_build="27453098",game_assembly_sha256=assemblyHash,metadata_sha256=metadataHash,metadata_version=39,inspection_tool="Cpp2IL 2022.1.0-pre-release.21",inspection_tool_sha256="663fb432433b4371fd1ee0ebc321a8fff2a9aac5ac4230c843f9e03ddee4e04c",bindings,fields=fields.Select(f=>new{type=f.Item1,field=f.Item2,fieldType=f.Item3}),live_tested=false};
  Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(record))!);File.WriteAllText(record,JsonSerializer.Serialize(evidence,new JsonSerializerOptions{WriteIndented=true}));
  var header=Option("--header") ?? throw new ArgumentException("--header required when recording bindings");Check(!File.Exists(header),"do not overwrite a reviewed native header");
- var content=new StringBuilder("#pragma once\n#include <cstdint>\nnamespace bindings {\n");
- content.AppendLine($"inline constexpr const char* AssemblyHash=\"{assemblyHash}\";\ninline constexpr const char* MetadataHash=\"{metadataHash}\";");
- foreach(var pair in hookRvas)content.AppendLine($"inline constexpr uintptr_t {pair.Key}=0x{pair.Value:X};");
- content.AppendLine("struct Sentinel{uintptr_t rva;unsigned char bytes[24];};\ninline constexpr Sentinel sentinels[]={");
- foreach(var pair in hookRvas)content.AppendLine("{"+pair.Key+",{"+string.Join(",",Bytes((int)pair.Value,24).Select(b=>"0x"+b.ToString("x2")))+"}},");
- content.AppendLine("};\n}");Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(header))!);File.WriteAllText(header,content.ToString());
+ // Emit just this build's initializer so importing a new profile preserves the earlier builds.
+ var content=new StringBuilder("    { // Steam 27453098\n");
+ content.AppendLine($"        .assemblyHash = \"{assemblyHash}\",");
+ content.AppendLine($"        .metadataHash = \"{metadataHash}\",");
+ foreach(var pair in hookRvas){
+  var bytes=string.Join(",",Bytes((int)pair.Value,24).Select(b=>"0x"+b.ToString("x2")));
+  content.AppendLine($"        .{pair.Key} = {{0x{pair.Value:X}, {{{bytes}}}}},");
+ }
+ content.AppendLine("    },");
+ Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(header))!);File.WriteAllText(header,content.ToString());
  Console.WriteLine($"Recorded {bindings.Count} native methods, {fields.Length} fields and four non-folded hook sites. No game executed.");
 }else{
  var root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../"));
  using var json=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root,"tools/InspectLivinCream/verified-build.json")));
- var data=json.RootElement;Check(data.GetProperty("game_assembly_sha256").GetString()==assemblyHash && data.GetProperty("metadata_sha256").GetString()==metadataHash,"evidence identity");
+ var data=json.RootElement;Check(data.GetProperty("steam_build").GetString()=="27453098" && data.GetProperty("game_assembly_sha256").GetString()==assemblyHash && data.GetProperty("metadata_sha256").GetString()==metadataHash,"evidence identity");
  foreach(var binding in data.GetProperty("bindings").EnumerateArray()){int rva=binding.GetProperty("rva").GetInt32();Check(Convert.ToHexString(Bytes(rva,24)).Equals(binding.GetProperty("prefix").GetString(),StringComparison.OrdinalIgnoreCase),"native prologue drift");}
- Console.WriteLine($"PASS Livin Cream build 26664226: IL2CPP v39, native/metadata hashes, {data.GetProperty("bindings").GetArrayLength()} method sites and {requiredExports.Length} runtime exports; no game launched.");
+ Console.WriteLine($"PASS Livin Cream build 27453098: IL2CPP v39, native/metadata hashes, {data.GetProperty("bindings").GetArrayLength()} method sites and {requiredExports.Length} runtime exports; no game launched.");
 }

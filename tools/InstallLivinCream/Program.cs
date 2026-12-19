@@ -16,8 +16,8 @@ try {
     var trust = CheatFeedConfiguration.FromClient(configuration) ?? throw new IOException("Custom update settings are preserved. Select an official configured client for this setup.");
     if (trust.Channel != "stable") throw new IOException("Select a stable official client for this setup.");
     var game = ModuleIO.FindSteam("4621810", LivinCreamModule.Executable, Option("--game"));
-    if (!string.Equals(LivinCreamModule.SupportedAssemblyHash, ModuleIO.Hash(ModuleIO.SafePath(game.Directory, LivinCreamModule.AssemblyPath)), StringComparison.OrdinalIgnoreCase)
-        || !string.Equals(LivinCreamModule.SupportedMetadataHash, ModuleIO.Hash(ModuleIO.SafePath(game.Directory, LivinCreamModule.MetadataPath)), StringComparison.OrdinalIgnoreCase))
+    if (!LivinCreamModule.SupportsBuild(ModuleIO.Hash(ModuleIO.SafePath(game.Directory, LivinCreamModule.AssemblyPath)),
+        ModuleIO.Hash(ModuleIO.SafePath(game.Directory, LivinCreamModule.MetadataPath))))
         throw new IOException("Unsupported Livin' the Cream build. Check its trainer release before installing.");
     void RequireClosed() {
         if (ModuleIO.Processes(game.Directory, LivinCreamModule.Executable).Length != 0) throw new IOException("Close Livin' the Cream, then run setup again. No game was closed automatically.");

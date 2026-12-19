@@ -6,6 +6,7 @@ namespace {
 int checks{},goldWrites{},survivalWrites{},observedInt{};
 float observedFloat{};
 void* fakeRole{};
+void* awardedManager{};
 template<class T> void put(uintptr_t at,T v){memcpy(reinterpret_cast<void*>(at),&v,sizeof(v));}
 void check(bool b,const char* message){checks++;if(!b)throw std::runtime_error(message);}
 template<class F> void reject(F f){bool rejected=false;try{f();}catch(const std::exception&){rejected=true;}check(rejected,"expected rejection");}
@@ -34,9 +35,16 @@ int main(){try{
     std::array<unsigned char,0x400> w{},agentManager{},a{},component{},timer{},results{},proficiency{};
     uintptr_t W=reinterpret_cast<uintptr_t>(w.data()),M=reinterpret_cast<uintptr_t>(agentManager.data()),A=reinterpret_cast<uintptr_t>(a.data());
     uintptr_t C=reinterpret_cast<uintptr_t>(component.data()),T=reinterpret_cast<uintptr_t>(timer.data()),R=reinterpret_cast<uintptr_t>(results.data()),P=reinterpret_cast<uintptr_t>(proficiency.data());
-    put(W+0x18,true);put(W+0x40,M);put(W+0x80,T);put(W+0x160,R);put(W+0x158,P);put(A+0x10,int64_t{42});put(C+0x30,int64_t{42});put(T+0x10,int64_t{9});
+    const auto& current=bindings::builds[0];
+    const auto& prior=bindings::builds[1];
+    for (const auto& profile:bindings::builds)
+        check(bindings::findBuild(profile.assemblyHash,profile.metadataHash)==&profile,"wrong assembly/metadata profile");
+    check(!bindings::findBuild(current.assemblyHash,prior.metadataHash) && !bindings::findBuild(prior.assemblyHash,current.metadataHash),
+        "mixed builds accepted");
+    build=&current;
+    put(W+0x18,true);put(W+0x40,M);put(W+0x80,T);put(W+0x168,R);put(W+0x160,P);put(A+0x10,int64_t{42});put(C+0x30,int64_t{42});put(T+0x10,int64_t{9});
     fakeRole=a.data();getLeading=[](void*,const void*){return fakeRole;};getTotalFloat=[](void*,int attr,const void*){return attr>=101 && attr<=105 ? 120.f:0.f;};getTotalInt=[](void*,int,const void*){return 120000;};
-    setGold=[](void*,int,const void*){goldWrites++;};addSurvival=[](void*,int,const void*){survivalWrites++;};
+    setGold=[](void*,int,const void*){goldWrites++;};addSurvival=[](void* manager,int,const void*){awardedManager=manager;survivalWrites++;};
     originalUpdate=updateSink;originalEnd=endSink;originalFloat=floatSink;originalInt=intSink;originalBurden=burdenSink;originalExp=xpSink;
     leaseDeadline=GetTickCount64()+5000;update(w.data(),0.1f,0.1f,nullptr);
     check(live() && player==42,"world did not identify live player");
@@ -48,10 +56,13 @@ int main(){try{
     addExp(results.data(),1,nullptr,10,1,4,0,nullptr,nullptr);check(observedBase==10 && observedDiscovery==4,"foreign manager XP changed");
     pendingPlayer=42;auto money=command("sl_money");money["value"]=5000;execute(money);check(goldWrites==1,"one-shot money not applied");
     money["expires_unix_ms"]=unixMs()-1;reject([&]{execute(money);});check(goldWrites==1,"expired grant replayed");
-    auto points=command("sl_survival_points");points["value"]=100;execute(points);check(survivalWrites==1,"points not applied");put(R+0x30,INT_MAX);reject([&]{execute(points);});check(survivalWrites==1,"points overflow");
+    auto points=command("sl_survival_points");points["value"]=100;execute(points);check(survivalWrites==1 && awardedManager==results.data(),"points sent to the wrong manager");put(R+0x30,INT_MAX);reject([&]{execute(points);});check(survivalWrites==1,"points overflow");
     put(R+0x30,0);put(R+0x34,INT_MAX);reject([&]{execute(points);});check(survivalWrites==1,"lifetime points overflow");
+    // A separate game-owned freeze must survive enabling and disabling the trainer's clock.
+    put(T+0x90,true);
     auto on=command("sl_freeze_clock");on["enabled"]=true;execute(on);update(w.data(),.1f,.1f,nullptr);check(read<bool>(T+0x44),"clock was not frozen");
     auto off=command("sl_freeze_clock");off["enabled"]=false;execute(off);check(!read<bool>(T+0x44),"clock prior value not restored");
+    check(read<bool>(T+0x90),"leisure-night freeze was cleared");
     put(T+0x44,true);execute(on);update(w.data(),.1f,.1f,nullptr);execute(off);check(read<bool>(T+0x44),"originally frozen clock not preserved");
     put(T+0x44,false);execute(on);update(w.data(),.1f,.1f,nullptr);put(T+0x44,false);update(w.data(),.1f,.1f,nullptr);check(!read<bool>(T+0x44) && !(mask.load()&(1<<5)),"foreign clock update overwritten");
     mask=127;xp=10;pending=command("sl_money");(*pending)["value"]=9000;pendingPlayer=42;put(A+0x10,int64_t{44});update(w.data(),.1f,.1f,nullptr);
@@ -59,6 +70,15 @@ int main(){try{
     mask=127;leaseDeadline=0;update(w.data(),.1f,.1f,nullptr);check(mask==0 && !live(),"lease expiry kept effects");
     auto disable=command("disable_all");execute(disable);check(mask==0 && xp==1,"disable all failed");
     endBattle(w.data(),nullptr);check(player==0 && world==0,"end battle retained pointers");
+    // On the earlier build 0x160 holds the points manager rather than the XP manager.
+    build=&prior;
+    put(W+0x158,P);put(W+0x160,R);put(W+0x168,uintptr_t{});put(R+0x34,0);
+    leaseDeadline=GetTickCount64()+5000;update(w.data(),.1f,.1f,nullptr);
+    xp=4;addExp(proficiency.data(),1,nullptr,5,1,3,0,nullptr,nullptr);
+    check(observedBase==20 && observedDiscovery==12,"earlier build XP manager mismatch");
+    pendingPlayer=44;awardedManager=nullptr;auto earlierPoints=command("sl_survival_points");earlierPoints["value"]=1;
+    execute(earlierPoints);check(survivalWrites==2 && awardedManager==results.data(),"earlier points manager mismatch");
+    endBattle(w.data(),nullptr);
     auto temporary=std::filesystem::temp_directory_path()/("happycheats-survival-mailbox-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));
     check(std::filesystem::create_directory(temporary),"fixture directory already exists");bridge=temporary;session="fixture-native-session";
     leaseDeadline=GetTickCount64()+5000;update(w.data(),.1f,.1f,nullptr);initialized=true;
@@ -74,13 +94,14 @@ int main(){try{
     reject([&]{initialize(std::filesystem::temp_directory_path());});check(!initialized,"unsupported host initialized");
     // Exercise the actual relocation engine against every pinned hook prologue in synthetic executable pages.
     check(MH_Initialize()==MH_OK,"fixture MinHook init failed");
-    for(auto rva:{bindings::WorldUpdate,bindings::EndBattle,bindings::SetFloat,bindings::SetInt,bindings::GetBurden,bindings::AddExp}) {
+    for(const auto& profile:bindings::builds)
+    for(const auto& site:{profile.WorldUpdate,profile.EndBattle,profile.SetFloat,profile.SetInt,profile.GetBurden,profile.AddExp}) {
         auto page=VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE);check(page!=nullptr,"fixture page failed");memset(page,0x90,4096);
-        for(auto& sentinel:bindings::sentinels)if(sentinel.rva==rva)memcpy(page,sentinel.bytes,24);
+        memcpy(page,site.bytes,sizeof(site.bytes));
         void* original{};check(MH_CreateHook(page,reinterpret_cast<void*>(updateSink),&original)==MH_OK,"pinned prologue cannot relocate");
         check(MH_EnableHook(page)==MH_OK && MH_DisableHook(page)==MH_OK && MH_RemoveHook(page)==MH_OK,"synthetic hook activation failed");VirtualFree(page,0,MEM_RELEASE);
     }
     MH_Uninitialize();
-    std::cout<<"PASS Survival Log native fixture: "<<checks<<" assertions; player ownership, lease, stat refill, XP, one-shot expiry, clock restoration, player replacement and six exact prologue relocations. No game launched.\n";
+    std::cout<<"PASS Survival Log native fixture: "<<checks<<" assertions; player ownership, lease, stat refill, XP, one-shot expiry, clock restoration, player replacement and six prologue relocations per supported build. No game launched.\n";
     return 0;
 }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}}

@@ -10,7 +10,11 @@ internal static class DawnwalkerTests
     public static int RunAll()
     {
         passed = failed = 0;
-        Run("Dawnwalker exact executable allowlist retains patch 3 and accepts build 26379537", () => {
+        Run("Dawnwalker exact executable allowlist retains both patch 3 builds and accepts patch 4 build 27247722", () => {
+            Assert(DawnwalkerModule.SupportedExecutableHash == "4DD732399E58C0312287A4701E2E9796EF427C88AEE9611DBF896BD0A2F22C10");
+            Assert(DawnwalkerModule.IsSupportedExecutableHash("4dd732399e58c0312287a4701e2e9796ef427c88aee9611dbf896bd0a2f22c10"));
+            Assert(!DawnwalkerModule.IsSupportedExecutableHash("4DD732399E58C0312287A4701E2E9796EF427C88AEE9611DBF896BD0A2F22C11"));
+            Assert(!DawnwalkerModule.IsSupportedExecutableHash("dw1-pc-276474-shipping-Patch4-all-CL-276474"));
             Assert(DawnwalkerModule.IsSupportedExecutableHash("75006EE2B3D662E7AA697804A5129B04F336E40F76C2FE8D3A72AD107552A8C6"));
             Assert(DawnwalkerModule.IsSupportedExecutableHash("e6222b815b1c376f2c85a2189120c5a9b5cd30ac5688a34b61a2c18efbc9b117"));
             Assert(!DawnwalkerModule.IsSupportedExecutableHash("75006EE2B3D662E7AA697804A5129B04F336E40F76C2FE8D3A72AD107552A8C7"));

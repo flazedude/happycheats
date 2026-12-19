@@ -12,11 +12,18 @@ public sealed class LivinCreamModule : IGameModule, IFeatureValueModule
     public const string Executable = "Livin' the Cream Ice Cream Simulator.exe";
     public const string AssemblyPath = "GameAssembly.dll";
     public const string MinimumClientVersion = "0.3.69";
-    internal static bool SupportsAssembly(string hash) => string.Equals(hash, SupportedAssemblyHash, StringComparison.OrdinalIgnoreCase);
-    public const string SupportedAssemblyHash = "CD64344F4D79E7DD251DF4A4AD4FEC1F2518BF85D35AF452EC1BB799AC1D582A";
+    public const string SupportedAssemblyHash = "331BF945F03A8346BF2336CFDFA349AD11D7BC78C9FA3C34F665025502F9DEA2";
     public const string MetadataPath = "Livin' the Cream Ice Cream Simulator_Data/il2cpp_data/Metadata/global-metadata.dat";
-    public const string SupportedMetadataHash = "5BD2E57D62177D34282C419260E6609ADDBD05D33599145187FE9E00394744F4";
-    public const string TrainerVersion = "1.0.4";
+    public const string SupportedMetadataHash = "7D25FDAA61EC5DFCC563015243AB3C1372301073BECBF92F7470C77C3FB76D93";
+    internal const string PreviousAssemblyHash = "CD64344F4D79E7DD251DF4A4AD4FEC1F2518BF85D35AF452EC1BB799AC1D582A";
+    internal const string PreviousMetadataHash = "5BD2E57D62177D34282C419260E6609ADDBD05D33599145187FE9E00394744F4";
+    public static bool SupportsBuild(string assemblyHash, string metadataHash) =>
+        (string.Equals(assemblyHash, SupportedAssemblyHash, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(metadataHash, SupportedMetadataHash, StringComparison.OrdinalIgnoreCase))
+        || (string.Equals(assemblyHash, PreviousAssemblyHash, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(metadataHash, PreviousMetadataHash, StringComparison.OrdinalIgnoreCase));
+
+    public const string TrainerVersion = "1.0.5";
     public const string BridgeRoot = LivinCreamInstaller.TrainerRoot;
     private readonly string package;
     private readonly SemaphoreSlim commandLock = new(1, 1);
@@ -34,10 +41,10 @@ public sealed class LivinCreamModule : IGameModule, IFeatureValueModule
 
     internal static readonly string[] ToggleIds = { "lc_no_patience", "lc_unlimited_softserve" };
     internal static readonly string[] FeatureIds = ToggleIds.Concat(new[] { "lc_money", "lc_add_xp", "lc_add_skills", "lc_refill_softserve" }).ToArray();
-    public const string SupportedSteamBuild = "26664226";
+    public const string SupportedSteamBuild = "27453098";
     public LivinCreamModule(string baseDirectory) => package = Path.Combine(baseDirectory, "payload", "livin-cream");
     public GameDefinition Definition { get; } = new("livin-cream", "Livin' the Cream: Ice Cream Simulator", "甜蜜冰淇淋：冰淇淋店模拟器", "4621810", "🍦",
-        "Steam build 26664226 (IL2CPP). Install, launch normally, load your shop, then Connect trainer. / 安装后正常启动并读取店铺，再手动连接修改器。", [
+        "Steam builds 27453098 and 26664226 (IL2CPP). Install, launch normally, load your shop, then Connect trainer. / 安装后正常启动并读取店铺，再手动连接修改器。", [
         new("lc_connect", "Connect trainer / 连接修改器", "After launching normally and loading your shop, connect explicitly to this IL2CPP build. / 正常启动并读取店铺后，手动连接。", "", false, "Connection / 连接"),
         new("lc_money", "Money / 金钱", "Set shop money once. Normal game saving may retain the result. / 单次设置店铺金钱。", "", false, "Shop / 店铺", ChoiceValueKey: "lc_money", Number: new(0, 100_000_000, 100_000)),
         new("lc_add_xp", "Add shop XP / 增加店铺经验", "Grant 1–10,000 XP once through normal level-up rewards. / 单次增加经验，保留正常升级奖励。", "", false, "Shop / 店铺", Number: new(1, 10_000, 1_000)),
@@ -58,8 +65,7 @@ public sealed class LivinCreamModule : IGameModule, IFeatureValueModule
         {
             if (!force && inspected is { } prior && prior.Path == path && prior.Length == file.Length && prior.Modified == file.LastWriteTimeUtc && prior.MetaLength == metadata.Length && prior.MetaModified == metadata.LastWriteTimeUtc)
                 return prior.Compatible;
-            var compatible = string.Equals(HashProvider(path), SupportedAssemblyHash, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(HashProvider(metadata.FullName), SupportedMetadataHash, StringComparison.OrdinalIgnoreCase);
+            var compatible = SupportsBuild(HashProvider(path), HashProvider(metadata.FullName));
             inspected = (path, file.Length, file.LastWriteTimeUtc, metadata.Length, metadata.LastWriteTimeUtc, compatible);
             return compatible;
         }
@@ -80,7 +86,7 @@ public sealed class LivinCreamModule : IGameModule, IFeatureValueModule
                     "Livin' the Cream trainer package unavailable: " + error.Message);
             }
             return new GameInstallation(found.Directory, found.Build, true, installed, running, compatible,
-                !compatible ? "This Livin' the Cream native assembly or metadata needs a compatibility check. Supported Steam build: 26664226."
+                !compatible ? "This Livin' the Cream native assembly or metadata needs a compatibility check. Supported Steam builds: 27453098 and 26664226."
                 : matching ? "Experimental trainer installed. Start the game, then choose Connect trainer."
                 : installed ? "Livin' the Cream trainer update required. Close the game before installing."
                 : "Ready to install the experimental Livin' the Cream trainer.");

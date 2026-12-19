@@ -30,7 +30,8 @@ $hcFiles = @(Get-ChildItem -LiteralPath (Join-Path $hcPackage 'Astro') -File -Re
 $hcProfiles = @(
     [ordered]@{ game_version='1.43.2.0'; steam_build='24409322'; executable_sha256='E1764F108E51BB172148F3A4AC71AE38AC031D9ECEB41AD213E139A9CBA61F56' },
     [ordered]@{ game_version='1.44.4'; steam_build='25119744'; executable_sha256='D4FA5EA711A12F3FE87E38F7D385AE4328B2EFC7D8C8B9B0BF495C20CAC54B27' },
-    [ordered]@{ game_version='1.45.1'; steam_build='25599237'; executable_sha256='4A57B4B1AC64DEFA09EA6D6C987D5E513D79243A2B33AB05CBA099AD1E377675' }
+    [ordered]@{ game_version='1.45.1'; steam_build='25599237'; executable_sha256='4A57B4B1AC64DEFA09EA6D6C987D5E513D79243A2B33AB05CBA099AD1E377675' },
+    [ordered]@{ game_version='1.47.12.0'; steam_build='27271880'; executable_sha256='82ED6B4BA71843B5B7FCED1A14DDAFEB84EF093BD428BF2627DECC0291F5A851' }
 )
-[ordered]@{ version='0.3.1'; app_id='361420'; game_version='1.45.1'; steam_build='25599237'; executable_sha256='4A57B4B1AC64DEFA09EA6D6C987D5E513D79243A2B33AB05CBA099AD1E377675'; supported_profiles=$hcProfiles; files=$hcFiles } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $hcPackage 'package.json') -Encoding utf8NoBOM
+[ordered]@{ version='0.3.1'; app_id='361420'; game_version=$hcProfiles[-1].game_version; steam_build=$hcProfiles[-1].steam_build; executable_sha256=$hcProfiles[-1].executable_sha256; supported_profiles=$hcProfiles; files=$hcFiles } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $hcPackage 'package.json') -Encoding utf8NoBOM
 Write-Host 'Built Astroneer payload with pinned UE4SS and verified file hashes.'

@@ -94,13 +94,20 @@ int main(){try{
  reject([&]{validate(oldSession,"f123456789abcdef0123456789abcdef_99",10001);});
  // Relocate the four actual inspected prologues in disposable executable memory; never execute game code.
  check(MH_Initialize()==MH_OK);
- for(auto binding:bindings::sentinels){
-  auto page=VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE);check(page!=nullptr);
-  std::memset(page,0x90,4096);std::memcpy(page,binding.bytes,24);void* original{};
-  check(MH_CreateHook(page,reinterpret_cast<void*>(detour),&original)==MH_OK);check(original!=nullptr);
-  check(MH_RemoveHook(page)==MH_OK);check(VirtualFree(page,0,MEM_RELEASE)!=0);
+ const auto& current=bindings::builds[0];
+ const auto& prior=bindings::builds[1];
+ check(!bindings::findBuild(current.assemblyHash,prior.metadataHash));
+ check(!bindings::findBuild(prior.assemblyHash,current.metadataHash));
+ for(const auto& profile:bindings::builds){
+  check(bindings::findBuild(profile.assemblyHash,profile.metadataHash)==&profile);
+  for(const auto& binding:profile.sites()){
+   auto page=VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE);check(page!=nullptr);
+   std::memset(page,0x90,4096);std::memcpy(page,binding.bytes,24);void* original{};
+   check(MH_CreateHook(page,reinterpret_cast<void*>(detour),&original)==MH_OK);check(original!=nullptr);
+   check(MH_RemoveHook(page)==MH_OK);check(VirtualFree(page,0,MEM_RELEASE)!=0);
+  }
  }
  check(MH_Uninitialize()==MH_OK);
- std::cout<<"PASS Livin Cream native runtime: "<<checks<<" assertions; six controls, context/lease changes, explicit restoration, no grant replay, expiry, overflow and four actual prologue relocations. No game launched.\n";
+ std::cout<<"PASS Livin Cream native runtime: "<<checks<<" assertions; six controls, context/lease changes, explicit restoration, no grant replay, expiry, overflow and four prologue relocations per supported build. No game launched.\n";
  return 0;
 }catch(const std::exception& error){std::cerr<<error.what()<<"\n";return 1;}}

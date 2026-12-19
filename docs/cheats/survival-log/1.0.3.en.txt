@@ -1,0 +1,7 @@
+Survival Log — independent package 1.0.3, native trainer 0.1.3
+
+Adds Steam build 27500070 and retains build 26615062. The new build moved the skill XP and survival point managers. The trainer now selects their locations and all 11 native method addresses from the exact assembly and metadata pair. Turning off Freeze clock preserves the game's separate leisure-night freeze.
+
+With the game closed, select Library → Update beside Sort and choose Survival Log. After you next load a character, use Connect trainer. Requires HappyCheats 0.3.69 or newer. The client EXE is unchanged.
+
+Offline checks covered method signatures, field layouts, both builds' six hook sites, player ownership, XP and point routing, clock restoration, mismatched file rejection and installation. No game was started or attached and no save was changed. Gameplay and physical-controller operation remain unverified.

@@ -120,18 +120,20 @@ void mailbox(){
 void initialize(const std::filesystem::path& root){
  wchar_t path[32768];GetModuleFileNameW(nullptr,path,32768);
  if(std::filesystem::path(path).filename()!=L"Livin' the Cream Ice Cream Simulator.exe")throw std::runtime_error("Unsupported host. Connect only to Livin' the Cream.");
- if(hashFile(root/L"GameAssembly.dll")!=bindings::AssemblyHash || hashFile(root/L"Livin' the Cream Ice Cream Simulator_Data/il2cpp_data/Metadata/global-metadata.dat")!=bindings::MetadataHash)
+ const auto* build=bindings::findBuild(hashFile(root/L"GameAssembly.dll"),
+     hashFile(root/L"Livin' the Cream Ice Cream Simulator_Data/il2cpp_data/Metadata/global-metadata.dat"));
+ if(!build)
   throw std::runtime_error("Unsupported native game build. Check this game's trainer update.");
  auto module=GetModuleHandleW(L"GameAssembly.dll");if(!module)throw std::runtime_error("Load the game before connecting.");
- for(auto binding:bindings::sentinels)if(std::memcmp(reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(module)+binding.rva),binding.bytes,24))throw std::runtime_error("Native binding bytes differ from the inspected build.");
+ for(const auto& binding:build->sites())if(std::memcmp(reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(module)+binding.rva),binding.bytes,24))throw std::runtime_error("Native binding bytes differ from the inspected build.");
  game.initialize(module);
  auto thread=game.api.threadAttach(game.api.domainGet());if(!thread)throw std::runtime_error("IL2CPP is not ready. Connect after loading your shop.");
  struct Hook{const char* type;const char* method;std::initializer_list<const char*> parameters;uintptr_t rva;void* callback;void** original;};
  Hook hooks[]={
-  {"GameInput","Tick",{},bindings::Tick,reinterpret_cast<void*>(tick),reinterpret_cast<void**>(&originalTick)},
-  {"Customer","StartPatienceDuration",{"System.Single"},bindings::Patience,reinterpret_cast<void*>(patience),reinterpret_cast<void**>(&originalPatience)},
-  {"SoftServeStock","DecreaseStock",{"System.Single"},bindings::Consume,reinterpret_cast<void*>(consume),reinterpret_cast<void**>(&originalConsume)},
-  {"ShopSaveManager","MarkRestorePending",{},bindings::Restore,reinterpret_cast<void*>(restorePending),reinterpret_cast<void**>(&originalRestore)}};
+  {"GameInput","Tick",{},build->Tick.rva,reinterpret_cast<void*>(tick),reinterpret_cast<void**>(&originalTick)},
+  {"Customer","StartPatienceDuration",{"System.Single"},build->Patience.rva,reinterpret_cast<void*>(patience),reinterpret_cast<void**>(&originalPatience)},
+  {"SoftServeStock","DecreaseStock",{"System.Single"},build->Consume.rva,reinterpret_cast<void*>(consume),reinterpret_cast<void**>(&originalConsume)},
+  {"ShopSaveManager","MarkRestorePending",{},build->Restore.rva,reinterpret_cast<void*>(restorePending),reinterpret_cast<void**>(&originalRestore)}};
  std::vector<void*> prepared;
  try {
   if(MH_Initialize()!=MH_OK)throw std::runtime_error("Native hook initialization failed.");

@@ -10,10 +10,18 @@ public sealed class SurvivalLogModule : IGameModule, IFeatureValueModule
 {
     public IReadOnlyList<string> GameExecutables { get; } = [Executable];
     public const string Executable = "SurvivalLog.exe";
-    public const string SupportedAssemblyHash = "CADD20FF7E2ADC2348BABA81683E4ADA2A7ADD33C6CDC502DF8759ED3F158024";
+    public const string SupportedAssemblyHash = "547080E1AFA914E423A6BBAAAFE3F94CECD7FB695E5C185F4B652E34F921384A";
     public const string MetadataPath = "SurvivalLog_Data/il2cpp_data/Metadata/global-metadata.dat";
-    public const string SupportedMetadataHash = "33C65797086A9457A9707998DD55CD70E976DEE4C03CCDA19A1DA711DC613975";
-    public const string TrainerVersion = "0.1.2";
+    public const string SupportedMetadataHash = "A1471469995290AD625D819317FAD4A8663754498E7977AF7E645F29E46915F9";
+    internal const string PreviousAssemblyHash = "CADD20FF7E2ADC2348BABA81683E4ADA2A7ADD33C6CDC502DF8759ED3F158024";
+    internal const string PreviousMetadataHash = "33C65797086A9457A9707998DD55CD70E976DEE4C03CCDA19A1DA711DC613975";
+    public static bool SupportsBuild(string assemblyHash, string metadataHash) =>
+        (string.Equals(assemblyHash, SupportedAssemblyHash, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(metadataHash, SupportedMetadataHash, StringComparison.OrdinalIgnoreCase))
+        || (string.Equals(assemblyHash, PreviousAssemblyHash, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(metadataHash, PreviousMetadataHash, StringComparison.OrdinalIgnoreCase));
+
+    public const string TrainerVersion = "0.1.3";
     public const string BridgeRoot = SurvivalLogInstaller.TrainerRoot;
     private readonly string package;
     private readonly SemaphoreSlim commandLock = new(1, 1);
@@ -30,10 +38,10 @@ public sealed class SurvivalLogModule : IGameModule, IFeatureValueModule
 
     internal static readonly string[] ToggleIds = { "sl_satiety", "sl_morale", "sl_stamina", "sl_health", "sl_vitality", "sl_freeze_clock", "sl_carry" };
     internal static readonly string[] FeatureIds = ToggleIds.Concat(new[] { "sl_money", "sl_survival_points", "sl_xp" }).ToArray();
-    public const string SupportedSteamBuild = "26615062";
+    public const string SupportedSteamBuild = "27500070";
     public SurvivalLogModule(string baseDirectory) => package = Path.Combine(baseDirectory, "payload", "survival-log");
     public GameDefinition Definition { get; } = new("survival-log", "Survival Log / 生存日志", "SURVIVAL MANAGEMENT", "4164790", "SL",
-        "Experimental trainer for Steam build 26615062. Install, launch normally, then Connect trainer. Offline checks only; gameplay validation pending. / 实验性修改器，尚未经实际游戏验证。",
+        "Experimental trainer for Steam builds 27500070 and 26615062. Install, launch normally, then Connect trainer. Offline checks only; gameplay validation pending. / 实验性修改器，尚未经实际游戏验证。",
         new FeatureDefinition[] {
             new("sl_connect", "Connect trainer / 连接修改器", "Connect explicitly to the running supported game. / 手动连接已运行的受支持游戏。", "F8", false, "Connection / 连接"),
             new("sl_satiety", "Unlimited satiety / 无限饱食度", "Keep player satiety at its maximum on the next stat update. / 下次属性更新时保持玩家饱食度满值。", "F1", true, "Survival / 生存"),
@@ -58,8 +66,7 @@ public sealed class SurvivalLogModule : IGameModule, IFeatureValueModule
         {
             if (!force && inspected is { } prior && prior.Path == path && prior.Length == file.Length && prior.Modified == file.LastWriteTimeUtc && prior.MetaLength == metadata.Length && prior.MetaModified == metadata.LastWriteTimeUtc)
                 return prior.Compatible;
-            var compatible = string.Equals(HashProvider(path), SupportedAssemblyHash, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(HashProvider(metadata.FullName), SupportedMetadataHash, StringComparison.OrdinalIgnoreCase);
+            var compatible = SupportsBuild(HashProvider(path), HashProvider(metadata.FullName));
             inspected = (path, file.Length, file.LastWriteTimeUtc, metadata.Length, metadata.LastWriteTimeUtc, compatible);
             return compatible;
         }
@@ -80,7 +87,7 @@ public sealed class SurvivalLogModule : IGameModule, IFeatureValueModule
                     "Survival Log trainer package unavailable: " + error.Message);
             }
             return new GameInstallation(found.Directory, found.Build, true, installed, running, compatible,
-                !compatible ? "This Survival Log native assembly or metadata needs a compatibility check. Supported Steam build: 26615062."
+                !compatible ? "This Survival Log native assembly or metadata needs a compatibility check. Supported Steam builds: 27500070 and 26615062."
                 : matching ? "Experimental trainer installed. Start the game, then choose Connect trainer."
                 : installed ? "Survival Log trainer update required. Close the game before installing."
                 : "Ready to install the experimental Survival Log trainer.");

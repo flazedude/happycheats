@@ -97,7 +97,15 @@ internal static class LivinCreamTests
             using var identity = new Fixture();File.WriteAllText(SafePath(identity.Game,LivinCreamModule.Executable),"fixture");File.WriteAllText(SafePath(identity.Game,"GameAssembly.dll"),"fixture");
             var metadata=SafePath(identity.Game,LivinCreamModule.MetadataPath);Directory.CreateDirectory(Path.GetDirectoryName(metadata)!);File.WriteAllText(metadata,"fixture");
             var testModule=new LivinCreamModule(identity.Root) {HashProvider=p=>p.EndsWith("GameAssembly.dll")?LivinCreamModule.SupportedAssemblyHash:LivinCreamModule.SupportedMetadataHash};
-            Check(testModule.Compatible(identity.Game,true));testModule.HashProvider=_=>new string('0',64);Check(!testModule.Compatible(identity.Game,true));
+            Check(testModule.Compatible(identity.Game, true));
+            testModule.HashProvider = p => p.EndsWith("GameAssembly.dll") ? LivinCreamModule.PreviousAssemblyHash : LivinCreamModule.PreviousMetadataHash;
+            Check(testModule.Compatible(identity.Game, true));
+            testModule.HashProvider = p => p.EndsWith("GameAssembly.dll") ? LivinCreamModule.SupportedAssemblyHash : LivinCreamModule.PreviousMetadataHash;
+            Check(!testModule.Compatible(identity.Game, true));
+            testModule.HashProvider = p => p.EndsWith("GameAssembly.dll") ? LivinCreamModule.PreviousAssemblyHash : LivinCreamModule.SupportedMetadataHash;
+            Check(!testModule.Compatible(identity.Game, true));
+            testModule.HashProvider = _ => new string('0', 64);
+            Check(!testModule.Compatible(identity.Game, true));
             testModule.ProcessProvider=_=>[(773,Started)];testModule.AttachTrainer=_=>throw new Exception("Should never inject on discovery");
             _=testModule.DiscoverAsync(identity.Game).GetAwaiter().GetResult();checks++;
             Reject(()=>testModule.InstallAsync(new(identity.Game,"fixture",true,false,false,false,"")).GetAwaiter().GetResult());

@@ -1,0 +1,7 @@
+Livin' the Cream: Ice Cream Simulator — trainer 1.0.5
+
+Adds support for Steam build 27453098 and keeps support for build 26664226. The trainer verifies that the native assembly and metadata belong to the same build before selecting the four matching hooks. All six controls, direct dispatch and toggle behavior through loading are unchanged.
+
+With the game closed, open Library → Update beside Sort and choose Livin' the Cream. When you next load your shop, select Connect trainer. Requires HappyCheats 0.3.69 or newer. The client EXE is unchanged.
+
+Offline checks covered 29 methods, eight typed fields, 23 runtime exports, both builds' hook prologues, mismatched file rejection and installation. No game was started or attached and no save was changed. Gameplay and physical-controller operation remain unverified.

@@ -10,7 +10,8 @@ public sealed class DawnwalkerModule(string baseDirectory) : IGameModule
 {
     public IReadOnlyList<string> GameExecutables { get; } = [Executable];
     public const string Executable = "Dawnwalker/Binaries/Win64/Dawnwalker.exe";
-    public const string SupportedExecutableHash = "75006EE2B3D662E7AA697804A5129B04F336E40F76C2FE8D3A72AD107552A8C6";
+    public const string SupportedExecutableHash = "4DD732399E58C0312287A4701E2E9796EF427C88AEE9611DBF896BD0A2F22C10";
+    private const string Build26379537Hash = "75006EE2B3D662E7AA697804A5129B04F336E40F76C2FE8D3A72AD107552A8C6";
     public const string PreviousSupportedExecutableHash = "E6222B815B1C376F2C85A2189120C5A9B5CD30AC5688A34B61A2C18EFBC9B117";
     public const string BridgeRoot = "Dawnwalker/Binaries/Win64/ue4ss/Mods/HappyCheatsDawnwalker/bridge/";
     public const string TrainerVersion = "0.5.6";
@@ -45,6 +46,7 @@ public sealed class DawnwalkerModule(string baseDirectory) : IGameModule
 
     internal static bool IsSupportedExecutableHash(string hash) =>
         string.Equals(hash, SupportedExecutableHash, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(hash, Build26379537Hash, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(hash, PreviousSupportedExecutableHash, StringComparison.OrdinalIgnoreCase);
 
     private bool Compatible(string directory, bool force = false)

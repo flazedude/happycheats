@@ -1,0 +1,5 @@
+The Blood of Dawnwalker trainer package 1.0.8
+
+Adds Steam patch 4 build 27247722 (CL-276474). Both previously supported patch 3 builds, all 15 controls and runtime 0.5.6 remain available. Close Dawnwalker and select Update beside Library Sort.
+
+Offline checks covered native resource locks, combat, parry, movement, inventory and progression signatures, the minimal Unreal 5.5 loader configuration and Lua fixtures. No game was launched or save changed. Loader startup, controller input and gameplay effects on patch 4 remain untested.

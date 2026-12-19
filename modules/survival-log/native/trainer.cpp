@@ -16,8 +16,8 @@
 // Original HappyCheats IL2CPP bindings. All game calls run on BattleLogicWorld's update thread.
 namespace {
 using Json = nlohmann::json;
-constexpr const char* version = "0.1.2";
-constexpr const char* expectedHash = "cadd20ff7e2adc2348baba81683e4ada2a7add33c6cdc502df8759ed3f158024";
+constexpr const char* version = "0.1.3";
+const bindings::Build* build{};
 const char* toggles[] = {"sl_satiety","sl_morale","sl_stamina","sl_health","sl_vitality","sl_freeze_clock","sl_carry"};
 const char* numbers[] = {"sl_money","sl_survival_points","sl_xp"};
 HMODULE self{};
@@ -74,6 +74,7 @@ void restoreClock() {
         *reinterpret_cast<bool*>(timeManager+0x44)=oldClock;
     clockOwned=false;timeManager=0;clockId=0;clockConflict=false;
 }
+// IsClockFrozen now also accounts for leisure nights. Own only the setter's flag at 0x44.
 void clock(uintptr_t current, bool enable) {
     if (timeManager && (current!=timeManager || read<int64_t>(current+0x10)!=clockId)) { clockOwned=false;timeManager=0;clockConflict=false; }
     if (!enable) { restoreClock();return; }
@@ -103,7 +104,7 @@ int burden(void* component,const void* method) { return owns(component) && (mask
 void addExp(void* manager,int type,void* key,int base,int level,int discovery,int source,int* actual,const void* method) {
     // The world-owned manager is checked before multiplying; unrelated contexts keep their original XP.
     int multiplier=1;
-    { std::lock_guard lock(state);if(live() && read<uintptr_t>(world+0x158)==reinterpret_cast<uintptr_t>(manager)) multiplier=xp.load(); }
+    { std::lock_guard lock(state);if(live() && read<uintptr_t>(world+build->proficiencyOffset)==reinterpret_cast<uintptr_t>(manager)) multiplier=xp.load(); }
     originalExp(manager,type,key,policy::experience(base,multiplier),level,policy::experience(discovery,multiplier),source,actual,method);
 }
 void acknowledge(const Json& command,bool success,const std::string& message) {
@@ -132,7 +133,7 @@ void execute(const Json& command) {
     int value=static_cast<int>(number);
     if(feature=="sl_money") setGold(reinterpret_cast<void*>(role),value,nullptr);
     else if(feature=="sl_survival_points") {
-        auto manager=read<uintptr_t>(world+0x160);
+        auto manager=read<uintptr_t>(world+build->resultsOffset);
         if(!memory(manager,0x40)) throw std::runtime_error("Survival points manager is unavailable.");
         if(read<int>(manager+0x30)>INT_MAX-value || read<int>(manager+0x34)>INT_MAX-value)
             throw std::runtime_error("Current or lifetime survival points would overflow.");
@@ -235,23 +236,24 @@ void mailbox() {
 void initialize(const std::filesystem::path& root) {
     wchar_t executable[32768];GetModuleFileNameW(nullptr,executable,32768);
     if(std::filesystem::path(executable).filename()!=L"SurvivalLog.exe")throw std::runtime_error("Unsupported host; SurvivalLog.exe is required.");
-    if(hashFile(root/L"SurvivalLog_Data/il2cpp_data/Metadata/global-metadata.dat")!="33c65797086a9457a9707998dd55cd70e976dee4c03ccda19a1da711dc613975")throw std::runtime_error("Unsupported Survival Log metadata.");
-    if(hashFile(root/L"GameAssembly.dll")!=expectedHash)throw std::runtime_error("Unsupported Survival Log build. Update the trainer before connecting.");
+    build=bindings::findBuild(hashFile(root/L"GameAssembly.dll"),
+        hashFile(root/L"SurvivalLog_Data/il2cpp_data/Metadata/global-metadata.dat"));
+    if(!build)throw std::runtime_error("Unsupported Survival Log assembly or metadata. Update the trainer before connecting.");
     auto module=GetModuleHandleW(L"GameAssembly.dll");if(!module)throw std::runtime_error("GameAssembly.dll is not loaded.");game=reinterpret_cast<uintptr_t>(module);
-    for(auto& sentinel:bindings::sentinels)if(!memory(game+sentinel.rva,sizeof(sentinel.bytes)) || memcmp(reinterpret_cast<void*>(game+sentinel.rva),sentinel.bytes,sizeof(sentinel.bytes)))throw std::runtime_error("Game code differs from inspected bindings. Restart without conflicting mods.");
-    getTotalFloat=reinterpret_cast<decltype(getTotalFloat)>(game+bindings::GetTotalFloat);
-    getTotalInt=reinterpret_cast<decltype(getTotalInt)>(game+bindings::GetTotalInt);
-    getLeading=reinterpret_cast<decltype(getLeading)>(game+bindings::GetLeadingRole);
-    setGold=reinterpret_cast<decltype(setGold)>(game+bindings::SetGold);
-    addSurvival=reinterpret_cast<decltype(addSurvival)>(game+bindings::AddSurvival);
+    for(const auto& sentinel:build->sites())if(!memory(game+sentinel.rva,sizeof(sentinel.bytes)) || memcmp(reinterpret_cast<void*>(game+sentinel.rva),sentinel.bytes,sizeof(sentinel.bytes)))throw std::runtime_error("Game code differs from inspected bindings. Restart without conflicting mods.");
+    getTotalFloat=reinterpret_cast<decltype(getTotalFloat)>(game+build->GetTotalFloat.rva);
+    getTotalInt=reinterpret_cast<decltype(getTotalInt)>(game+build->GetTotalInt.rva);
+    getLeading=reinterpret_cast<decltype(getLeading)>(game+build->GetLeadingRole.rva);
+    setGold=reinterpret_cast<decltype(setGold)>(game+build->SetGold.rva);
+    addSurvival=reinterpret_cast<decltype(addSurvival)>(game+build->AddSurvival.rva);
     if(MH_Initialize()!=MH_OK)throw std::runtime_error("Native hook initialization failed.");
     struct Hook {uintptr_t rva;void* callback;void** original;};
-    Hook hooks[]={{bindings::WorldUpdate,reinterpret_cast<void*>(update),reinterpret_cast<void**>(&originalUpdate)},
-        {bindings::EndBattle,reinterpret_cast<void*>(endBattle),reinterpret_cast<void**>(&originalEnd)},
-        {bindings::SetFloat,reinterpret_cast<void*>(setFloat),reinterpret_cast<void**>(&originalFloat)},
-        {bindings::SetInt,reinterpret_cast<void*>(setInt),reinterpret_cast<void**>(&originalInt)},
-        {bindings::GetBurden,reinterpret_cast<void*>(burden),reinterpret_cast<void**>(&originalBurden)},
-        {bindings::AddExp,reinterpret_cast<void*>(addExp),reinterpret_cast<void**>(&originalExp)}};
+    Hook hooks[]={{build->WorldUpdate.rva,reinterpret_cast<void*>(update),reinterpret_cast<void**>(&originalUpdate)},
+        {build->EndBattle.rva,reinterpret_cast<void*>(endBattle),reinterpret_cast<void**>(&originalEnd)},
+        {build->SetFloat.rva,reinterpret_cast<void*>(setFloat),reinterpret_cast<void**>(&originalFloat)},
+        {build->SetInt.rva,reinterpret_cast<void*>(setInt),reinterpret_cast<void**>(&originalInt)},
+        {build->GetBurden.rva,reinterpret_cast<void*>(burden),reinterpret_cast<void**>(&originalBurden)},
+        {build->AddExp.rva,reinterpret_cast<void*>(addExp),reinterpret_cast<void**>(&originalExp)}};
     for(auto& hook:hooks)if(MH_CreateHook(reinterpret_cast<void*>(game+hook.rva),hook.callback,hook.original)!=MH_OK)throw std::runtime_error("Could not prepare all native hooks; no effects enabled.");
     // Queue only our hooks. Do not enable or disable another mod's hooks.
     for(auto& hook:hooks)if(MH_QueueEnableHook(reinterpret_cast<void*>(game+hook.rva))!=MH_OK)throw std::runtime_error("Could not queue native hooks.");

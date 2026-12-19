@@ -84,7 +84,15 @@ internal static class SurvivalLogTests
             using var identity = new Fixture();File.WriteAllText(SafePath(identity.Game,"SurvivalLog.exe"),"fixture");File.WriteAllText(SafePath(identity.Game,"GameAssembly.dll"),"fixture");
             var metadata=SafePath(identity.Game,SurvivalLogModule.MetadataPath);Directory.CreateDirectory(Path.GetDirectoryName(metadata)!);File.WriteAllText(metadata,"fixture");
             var testModule=new SurvivalLogModule(identity.Root) {HashProvider=p=>p.EndsWith("GameAssembly.dll")?SurvivalLogModule.SupportedAssemblyHash:SurvivalLogModule.SupportedMetadataHash};
-            Check(testModule.Compatible(identity.Game,true));testModule.HashProvider=_=>new string('0',64);Check(!testModule.Compatible(identity.Game,true));
+            Check(testModule.Compatible(identity.Game, true));
+            testModule.HashProvider = p => p.EndsWith("GameAssembly.dll") ? SurvivalLogModule.PreviousAssemblyHash : SurvivalLogModule.PreviousMetadataHash;
+            Check(testModule.Compatible(identity.Game, true));
+            testModule.HashProvider = p => p.EndsWith("GameAssembly.dll") ? SurvivalLogModule.SupportedAssemblyHash : SurvivalLogModule.PreviousMetadataHash;
+            Check(!testModule.Compatible(identity.Game, true));
+            testModule.HashProvider = p => p.EndsWith("GameAssembly.dll") ? SurvivalLogModule.PreviousAssemblyHash : SurvivalLogModule.SupportedMetadataHash;
+            Check(!testModule.Compatible(identity.Game, true));
+            testModule.HashProvider = _ => new string('0', 64);
+            Check(!testModule.Compatible(identity.Game, true));
             testModule.ProcessProvider=_=>[(773,Started)];testModule.AttachTrainer=_=>throw new Exception("Should never inject on discovery");
             _=testModule.DiscoverAsync(identity.Game).GetAwaiter().GetResult();checks++;
             Reject(()=>testModule.InstallAsync(new(identity.Game,"fixture",true,false,false,false,"")).GetAwaiter().GetResult());

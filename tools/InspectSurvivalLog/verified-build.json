@@ -1,76 +1,84 @@
 {
   "steam_app_id": "4164790",
-  "steam_build": "26615062",
-  "game_assembly_sha256": "cadd20ff7e2adc2348baba81683e4ada2a7add33c6cdc502df8759ed3f158024",
-  "metadata_sha256": "33c65797086a9457a9707998dd55cd70e976dee4c03ccda19a1da711dc613975",
+  "steam_build": "27500070",
+  "game_assembly_sha256": "547080e1afa914e423a6bbaaafe3f94cecd7fb695e5c185f4b652e34f921384a",
+  "metadata_sha256": "a1471469995290ad625d819317fad4a8663754498e7977af7e645f29e46915f9",
   "live_tested": false,
   "bindings": [
     {
       "name": "WorldUpdate",
-      "rva": 51992800,
-      "prefix": "40564883ec60803d2276e70200488bf10f297424500f28f2",
+      "rva": 52071008,
+      "prefix": "40564883ec60803db46d140400488bf10f297424500f28f2",
       "signature": "System.Void GameCore.HotUpdate.Battle.Logic.BattleLogicWorld::OnUpdateAction(System.Single,System.Single)"
     },
     {
       "name": "EndBattle",
-      "rva": 51960880,
-      "prefix": "40534883ec20488bd9488b49584885c9745533d2e8375553",
+      "rva": 52035376,
+      "prefix": "40534883ec20488bd9488b49584885c9745533d2e817f617",
       "signature": "System.Void GameCore.HotUpdate.Battle.Logic.BattleLogicWorld::EndBattle()"
     },
     {
       "name": "GetLeadingRole",
-      "rva": 51387808,
-      "prefix": "40534883ec20803df8adf00200488bd97513488d0ddfa4bc",
+      "rva": 51180192,
+      "prefix": "40534883ec20803dd4ff210400488bd97513488d0d5f69e9",
       "signature": "GameCore.HotUpdate.Battle.Logic.LeadingRole GameCore.HotUpdate.Battle.Logic.AgentManager::GetLeadingRole()"
     },
     {
       "name": "SetFloat",
-      "rva": 51061392,
-      "prefix": "48895c24084889742410574883ec40803d60a6f50200410f",
+      "rva": 50615872,
+      "prefix": "48895c24084889742410574883ec40803d32982a0400410f",
       "signature": "System.Void GameCore.HotUpdate.Battle.Logic.AttributeComponent::SetBaseValue_Float(GameCore.HotUpdate.AttrName,System.Single,System.Boolean)"
     },
     {
       "name": "SetInt",
-      "rva": 51061840,
-      "prefix": "48895c24084889742410574883ec30803d9ea4f50200418b",
+      "rva": 50616480,
+      "prefix": "48895c24084889742410574883ec30803dcf952a0400418b",
       "signature": "System.Void GameCore.HotUpdate.Battle.Logic.AttributeComponent::SetBaseValue_Int(GameCore.HotUpdate.AttrName,System.Int32)"
     },
     {
       "name": "GetTotalFloat",
-      "rva": 51057664,
-      "prefix": "48895c2408574883ec30803dffb4f502008bfa488bd97537",
+      "rva": 50611920,
+      "prefix": "48895c2408574883ec30803db1a72a04008bfa488bd97537",
       "signature": "System.Single GameCore.HotUpdate.Battle.Logic.AttributeComponent::GetTotalValue_Float(GameCore.HotUpdate.AttrName)"
     },
     {
       "name": "GetTotalInt",
-      "rva": 51057952,
-      "prefix": "48895c2408574883ec30803ddeb3f502008bda488bf9752b",
+      "rva": 50612208,
+      "prefix": "48895c2408574883ec30803d90a62a04008bda488bf9752b",
       "signature": "System.Int32 GameCore.HotUpdate.Battle.Logic.AttributeComponent::GetTotalValue_Int(GameCore.HotUpdate.AttrName)"
     },
     {
       "name": "SetGold",
-      "rva": 51866096,
-      "prefix": "48895c2408574883ec20803d0a64e902008bda488bf9751f",
+      "rva": 51722160,
+      "prefix": "48895c2408574883ec20803d8ebe1904008bda488bf9751f",
       "signature": "System.Void GameCore.HotUpdate.Battle.Logic.LeadingRole::GmSetGold(System.Int32)"
     },
     {
       "name": "AddSurvival",
-      "rva": 42746960,
-      "prefix": "48895c2408574883ec20803d124e7403008bda488bf97513",
+      "rva": 56693056,
+      "prefix": "48895c2408574883ec20803dd106ce03008bda488bf97513",
       "signature": "System.Void GameCore.HotUpdate.Battle.Logic.SurvivalResultsManager::AddSurvivalPoint(System.Int32)"
     },
     {
       "name": "GetBurden",
-      "rva": 51250272,
+      "rva": 51005136,
       "prefix": "48895c2408574883ec408b5950488bf903594485db0f8e8e",
       "signature": "System.Int32 GameCore.HotUpdate.Battle.Logic.BagComponent::GetMaxBurden()"
     },
     {
       "name": "AddExp",
-      "rva": 42154176,
-      "prefix": "48896c24185741544155415641574883ec20803db8557d03",
+      "rva": 55972064,
+      "prefix": "48897424185741544155415641574883ec20803d8e02d903",
       "signature": "System.Void GameCore.HotUpdate.Battle.Logic.ProficiencyManager::AddExp(GameCore.HotUpdate.ProficiencyType,System.String,System.Int32,System.Int32,System.Int32,GameCore.HotUpdate.ProficiencyExpSource,System.Int32&)"
     }
   ],
-  "inspection_date": "2026-11-13"
+  "inspection_date": "2026-12-19",
+  "world_offsets": {
+    "proficiency_manager": 352,
+    "survival_results_manager": 360
+  },
+  "clock_flags": {
+    "setter": 68,
+    "leisure_night": 144
+  }
 }

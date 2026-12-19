@@ -1,10 +1,10 @@
 # Livin' the Cream: Ice Cream Simulator
 
-Independent cheat **1.0.4** supports Steam app **4621810**, inspected build **26664226**, with HappyCheats **0.3.69+**. Controls dispatch directly without whole-shop readiness, availability or stale UI context vetoes. The game changed from Mono to **IL2CPP (metadata 39)**; package 1.0.1 introduced its native trainer. The client EXE/version stay unchanged for this update. Package 1.0.0 remains an immutable historical release for Mono build 26415994.
+Independent cheat **1.0.5** supports Steam app **4621810**, inspected builds **27453098** and **26664226**, with HappyCheats **0.3.69+**. Controls dispatch directly without whole-shop readiness, availability or stale UI context vetoes. The game changed from Mono to **IL2CPP (metadata 39)**; package 1.0.1 introduced its native trainer. The client EXE/version stay unchanged for this update. Package 1.0.0 remains an immutable historical release for Mono build 26415994.
 
 ## Update and connect
 
-HappyCheats **0.3.70+** supports **Add trainer** for catalog games absent from Library. Package **1.0.4** is an independent Library Update download; the complete EXE is unchanged. The first-install helper below is only needed by older clients whose update list hides unknown games.
+HappyCheats **0.3.70+** supports **Add trainer** for catalog games absent from Library. Package **1.0.5** is an independent Library Update download; the complete EXE is unchanged. The first-install helper below is only needed by older clients whose update list hides unknown games.
 
 Close the game, open **Update** beside Library Sort, and update Livin' the Cream. The operation downloads, verifies and installs the package. Launch normally, load your shop, then click **Connect trainer / 连接修改器**. Each new game process requires explicit connection. Discovery never injects a DLL. Keep HappyCheats open while using continuous effects.
 
@@ -34,15 +34,17 @@ Modified files, a bootstrap shared with other plugins/patchers, or an unowned Mo
 
 ## Compatibility and validation
 
-Exact SHA-256 identities are enforced at inspection, installation, connection and native startup:
+The module and native trainer select a build only when both SHA-256 hashes match the same profile. The reviewed pair for **27453098** is
 
-- GameAssembly.dll: `cd64344f4d79e7dd251df4a4ad4fec1f2518bf85d35af452ec1bb799ac1d582a`
-- global-metadata.dat: `5bd2e57d62177d34282c419260e6609addbd05d33599145187fe9e00394744f4`
+- GameAssembly.dll `331bf945f03a8346bf2336cfdfa349ad11d7bc78c9fa3c34f665025502f9dea2`
+- global-metadata.dat `7d25fdaa61ec5dfcc563015243ab3c1372301073becbf92f7470c77c3fb76d93`
+
+The [native profiles](../modules/livin-cream/native/bindings.h) retain the earlier pair and use separate hook locations for each build.
 
 The DLL verifies four hook prologues and runtime method identities before activation. Gameplay calls run from the existing game input tick on the game thread. Explicit clicks are not vetoed by Ready/available flags, frame age, shop restoration, all-manager presence, matching database identities or an earlier UI context-session ID. Money invokes the native setter directly; XP and skills resolve only their own manager, and refill finds loaded reservoirs. An absent target reports its operation-specific error. Patience and stock toggles persist through in-process loads; Off/Disable all clears them. A process-scoped client lease cleans up effects when the client disconnects. Process identity, numeric wire shape, command expiry and duplicate suppression remain; one-shot grants never replay, and a new process requires Connect again. Return to the game so queued main-thread actions can execute.
 
-Inspection checks the x64 PE, metadata version, 23 exported APIs and a reviewed record of 29 methods, eight fields and four distinct hook sites. Build 26664226 changes `OrderUI.HidePatience` to take an order-slot integer; the trainer reads the current customer's `OrderSpot` and passes it through the exact new signature. Synthetic native adapter checks exercise both slots and native-call failure reporting. Cpp2IL is local inspection tooling only; generated assemblies/code are ignored and never shipped. Native fixtures cover expiry, stale sessions, bounded progression, lease/context changes and actual prologue relocation. Module tests cover explicit connection, passive context renewal, no automatic injection, package integrity and legacy migration/rollback. Shared menu/controller and toggle-continuity regressions apply.
+Inspection checks the x64 PE, metadata version, 23 exported APIs and a reviewed record of 29 methods, eight fields and four distinct hook sites. Both builds use an integer order slot for `OrderUI.HidePatience`. The trainer reads the current customer’s `OrderSpot` and passes it to the UI. Synthetic native adapter checks exercise both slots and native-call failure reporting. Cpp2IL is local inspection tooling only; generated assemblies/code are ignored and never shipped. Native fixtures cover expiry, stale sessions, bounded progression, lease/context changes and actual prologue relocation. Module tests cover explicit connection, passive context renewal, no automatic injection, package integrity and legacy migration/rollback. Shared menu/controller and toggle-continuity regressions apply.
 
 Validation is **offline/static/synthetic**. The packaged DLL is smoke-tested in an unsupported disposable host. Gameplay effects, in-game startup, physical-controller operation and exclusive fullscreen remain untested. No game was launched or save changed. Historical Mono source/fixtures remain for 1.0.0 reference and are no longer shipped by the native builder.
 
-Current independent compatibility update: [14 November 2026, package 1.0.4](cheats/livin-cream/1.0.4.en.txt).
+See the [19 December 2026 compatibility update for package 1.0.5](cheats/livin-cream/1.0.5.en.txt).

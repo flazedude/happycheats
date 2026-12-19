@@ -9,13 +9,13 @@ internal static class AstroneerTests
     private static int passed, failed;
     public static int RunAll()
     {
-        Run("Astroneer compatibility accepts exactly the three inspected executable profiles", () => {
+        Run("Astroneer compatibility accepts exactly the four inspected executable profiles", () => {
             foreach (var (hash, version, build) in InspectedProfiles) {
                 var profile = AstroneerModule.ProfileForHash(hash);
                 Assert(profile?.GameVersion == version && profile.SteamBuild == build && profile.ExecutableSha256 == hash);
                 Assert(AstroneerModule.ProfileForHash(hash.ToLowerInvariant()) == profile);
             }
-            Assert(AstroneerModule.SupportedExecutableHash == InspectedProfiles[2].Hash);
+            Assert(AstroneerModule.SupportedExecutableHash == InspectedProfiles[^1].Hash);
         });
         Run("Astroneer compatibility rejects unknown incomplete and decorated hashes", () => {
             foreach (var hash in new string?[] { null, "", new string('A', 64) })
@@ -411,7 +411,8 @@ internal static class AstroneerTests
     private static readonly (string Hash, string Version, string Build)[] InspectedProfiles = {
         ("E1764F108E51BB172148F3A4AC71AE38AC031D9ECEB41AD213E139A9CBA61F56", "1.43.2.0", "24409322"),
         ("D4FA5EA711A12F3FE87E38F7D385AE4328B2EFC7D8C8B9B0BF495C20CAC54B27", "1.44.4", "25119744"),
-        ("4A57B4B1AC64DEFA09EA6D6C987D5E513D79243A2B33AB05CBA099AD1E377675", "1.45.1", "25599237")
+        ("4A57B4B1AC64DEFA09EA6D6C987D5E513D79243A2B33AB05CBA099AD1E377675", "1.45.1", "25599237"),
+        ("82ED6B4BA71843B5B7FCED1A14DDAFEB84EF093BD428BF2627DECC0291F5A851", "1.47.12.0", "27271880")
     };
     private static JsonElement Status(int? pid = 42, string version = "0.3.1", int schema = 1, string session = "session-123456", string lastCommand = "", bool success = false, string message = "", int selectedMultiplier = 10, bool collectionEnabled = false, int selectedRunSpeed = 3, bool runSpeedEnabled = false, bool invulnerable = false) => JsonSerializer.SerializeToElement(new {
         schema_version = schema, version, process_id = pid, session_id = session, ready = true, message = "Ready",

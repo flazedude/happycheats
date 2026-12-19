@@ -1,6 +1,6 @@
 # Survival Log / 生存日志
 
-Independent package **1.0.2**, native trainer **0.1.2**, Steam app **4164790**, inspected Steam build **26615062**. Requires HappyCheats **0.3.69** for the current shared toggle-restoration behavior. The existing EXE and client version stay unchanged.
+Independent package **1.0.3**, native trainer **0.1.3**, Steam app **4164790**, inspected Steam builds **27500070** and **26615062**. Requires HappyCheats **0.3.69** for the current shared toggle-restoration behavior. The existing EXE and client version stay unchanged.
 
 On client 0.3.70 or newer, close the game and use **Library → Update** beside Sort to add or update this trainer in one operation. No EXE is replaced.
 
@@ -31,11 +31,11 @@ The installed game uses IL2CPP metadata version 31. Read-only inspection used [I
 
 | Binding | Inspected evidence |
 | --- | --- |
-| `BattleLogicWorld.OnUpdateAction` / `EndBattle` | Main game thread dispatch and explicit teardown. World agent manager at `+0x40`, clock at `+0x80`, proficiency at `+0x158`, survival results at `+0x160`. |
+| `BattleLogicWorld.OnUpdateAction` / `EndBattle` | Main game thread dispatch and explicit teardown. Both builds use the world agent manager at `+0x40` and clock at `+0x80`. The proficiency and survival results managers are at `+0x160` and `+0x168` on 27500070, or `+0x158` and `+0x160` on 26615062. |
 | `AgentManager.GetLeadingRole` | Resolves the current leading role; its base entity ID is at `+0x10`, dead flag at `+0x40`. |
 | `AttributeComponent.SetBaseValue_Float/Int` | Match `BaseComponent.ownerInstanceId` at `+0x30` to the current player. `AttrName` 1–5 map to satiety, morale, stamina, health and vitality; maxima are 101–105. Preserve the native setter and use the corresponding total-value API. |
-| `BagComponent.GetMaxBurden` | Match the component's owner ID before changing the computed limit. Shared trivial property getters are deliberately left alone. |
-| `GameTimeManager.IsClockFrozen` | Boolean at `+0x44`; capture/restore against object identity and value ownership. |
+| `BagComponent.GetMaxBurden` | Match the component's owner ID before changing the computed limit. The game compiles `GetTotalBurden` to the same capacity calculation in both builds. |
+| `GameTimeManager.IsClockFrozen` | The trainer owns only the setter flag at `+0x44`. On build 27500070 the getter also reads `+0x90`, a separate leisure-night freeze which the trainer leaves untouched. |
 | `LeadingRole.GmSetGold` | Native explicit balance setter, including the game's gold notification. |
 | `SurvivalResultsManager.AddSurvivalPoint` | Native additive award; current points at `+0x30` and lifetime total at `+0x34` both guard against integer overflow. |
 | `ProficiencyManager.AddExp` | Hook the seven-argument overload with its output parameter; only the current world's manager receives the multiplier. |
@@ -48,10 +48,10 @@ Offline tests cover module metadata, exact process/session/heartbeat validation,
 
 ## 中文使用说明
 
-支持 Steam 生存日志版本 **26615062**，独立修改器包 **1.0.2**，原生修改器 **0.1.2**。0.3.70及更新客户端请关闭游戏后在修改器库排序旁点击“更新”，直接添加或更新修改器。0.3.68/0.3.69 会隐藏尚未加入库的新游戏；首次安装请关闭客户端及受支持游戏，在源代码目录用 PowerShell 7 运行 `scripts/Add-SurvivalLog.ps1`（需.NET 8）。助手查找兼容的官方已解包客户端，校验签名并安装游戏文件；也可用 `-ClientDirectory` 指定客户端目录。重新打开原EXE即可看到生存日志，之后使用修改器库排序旁的“更新”。自行启动游戏并载入角色后，点击“连接修改器”（F8）。安装及扫描不会自动启动游戏或注入。
+支持 Steam 生存日志版本 **27500070** 和 **26615062**，独立修改器包 **1.0.3**，原生修改器 **0.1.3**。0.3.70及更新客户端请关闭游戏后在修改器库排序旁点击“更新”，直接添加或更新修改器。0.3.68/0.3.69 会隐藏尚未加入库的新游戏；首次安装请关闭客户端及受支持游戏，在源代码目录用 PowerShell 7 运行 `scripts/Add-SurvivalLog.ps1`（需.NET 8）。助手查找兼容的官方已解包客户端，校验签名并安装游戏文件；也可用 `-ClientDirectory` 指定客户端目录。重新打开原EXE即可看到生存日志，之后使用修改器库排序旁的“更新”。自行启动游戏并载入角色后，点击“连接修改器”（F8）。安装及扫描不会自动启动游戏或注入。
 
 F1–F5 保持饱食度、士气、体力、健康、生命满值，效果在对应属性下次更新时生效。F6 冻结游戏时钟，计时活动也可能暂停；关闭后仅在仍持有该设置时恢复原值。F7 提高玩家负重上限，不改变背包格数。数值控件可一次设置金钱、增加生存点数，以及调整技能经验倍率。金钱、生存点和获得的经验可能被游戏保存，关闭功能不会撤销既有收益。
 
 加载或更换角色后由共享客户端重新发送已请求的开关；金钱与生存点不会重复发放。关闭功能和“全部禁用”会取消待恢复请求。经验倍率在加载或断连后恢复1倍。Ctrl+Del 或按住 Xbox Menu 350毫秒后轻按 RB 打开共享菜单，使用鼠标键盘操作。所有验证均为离线或模拟检查，尚未验证实际启动、游戏效果和实体手柄。
 
-Current compatibility review (13 November 2026): all 11 typed method signatures were relocated to Steam build **26615062** and matched x64 function-entry records and fresh 24-byte code sentinels. The 12 inspected types retain their previous fields, offsets and enum values, including the player, clock, points and XP manager paths. All six hook prologues were rebuilt and tested in synthetic executable memory. This supersedes the Survival Log build in the [9 November review](compatibility-20261109.md).
+The [19 December 2026 compatibility update](cheats/survival-log/1.0.3.en.txt) relocates all 11 typed method signatures for Steam build **27500070**. Read-only inspection checked x64 function entries, the 24-byte code sentinels and the affected fields across 12 types. The [native profiles](../modules/survival-log/native/bindings.h) retain build **26615062**. Tests check both manager layouts, reject mixed assembly and metadata pairs, exercise all six hook sites for each build and confirm that turning off Freeze clock preserves the game's leisure-night flag.
