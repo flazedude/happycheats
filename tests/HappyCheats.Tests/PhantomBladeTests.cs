@@ -10,14 +10,22 @@ internal static class PhantomBladeTests
     public static int RunAll()
     {
         passed = failed = 0;
-        Run("Phantom Blade identifies the inspected executable and eleven evidenced controls", () => {
+        Run("Phantom Blade identifies the inspected executable and expanded controls", () => {
             var module = new PhantomBladeModule("."); var definition = module.Definition;
             Assert(definition.Id == "phantom-blade-zero" && definition.AppId == "4115450");
             Assert(PhantomBladeModule.SupportedSteamBuild == "26936481");
-            Assert(PhantomBladeModule.TrainerVersion == "0.1.7");
+            Assert(PhantomBladeModule.TrainerVersion == "0.1.8");
             Assert(PhantomBladeModule.SupportedExecutableHash == "044F0C0436EA59B09C542A06CF7EFDA6D79513C6694E8718C5DFFF57745D4BF7");
             Assert(module.GameExecutables.SequenceEqual(new[] { "platform/steam/PBZ.exe" }));
-            Assert(definition.Features.Select(f => f.Id).SequenceEqual(new[] { "pbz_health", "pbz_stamina", "pbz_damage", "pbz_guard", "pbz_heal", "pbz_refill_shachi", "pbz_speed", "pbz_regen", "pbz_walk", "pbz_jump", "pbz_gravity" }));
+            Assert(definition.Features.Select(f => f.Id).SequenceEqual(new[] { "pbz_health", "pbz_stamina", "pbz_damage", "pbz_guard", "pbz_heal", "pbz_refill_shachi", "pbz_speed", "pbz_regen", "pbz_walk", "pbz_jump", "pbz_gravity",
+                "pbz_floor", "pbz_shachi_attack", "pbz_physical", "pbz_elemental", "pbz_resist_physical", "pbz_resist_elemental",
+                "pbz_resist_poise", "pbz_cleanse", "pbz_clean_guard", "pbz_no_delay", "pbz_heavy", "pbz_charge_rate",
+                "pbz_shield", "pbz_refill_shield", "pbz_ultimate", "pbz_refill_ultimate", "pbz_charges", "pbz_refill_charges",
+                "pbz_shadow", "pbz_refill_shadow", "pbz_medicine", "pbz_refill_medicine", "pbz_ammo", "pbz_refill_ammo",
+                "pbz_dust_bonus", "pbz_set_dust", "pbz_set_coin", "pbz_set_xp", "pbz_set_level", "pbz_set_power",
+                "pbz_set_awakening", "pbz_set_corrosion", "pbz_set_days", "pbz_sprint", "pbz_jumps", "pbz_acceleration",
+                "pbz_air", "pbz_save_1", "pbz_return_1", "pbz_save_2", "pbz_return_2", "pbz_forward",
+                "pbz_undo" }));
             Assert(definition.Features.Select(f => f.Id).SequenceEqual(PhantomBladeModule.FeatureIds));
             Assert(definition.Features.Take(3).Select(f => f.Hotkey).SequenceEqual(new[] { "F1", "F2", "" }));
             Assert(definition.Features.Skip(3).All(f => f.Hotkey == "" && f.Name.Contains(" / ") && f.Description.Contains(" / ")));
@@ -37,7 +45,7 @@ internal static class PhantomBladeTests
         });
         Run("Phantom Blade installs all verified files and removes only owned files", () => {
             using var f = new Fixture();
-            Assert(PhantomBladeInstaller.RequiredFiles.Length == 10);
+            Assert(PhantomBladeInstaller.RequiredFiles.Length == 14);
             PhantomBladeInstaller.Install(f.Package, f.Game, () => { });
             Assert(PhantomBladeInstaller.Installed(f.Game) && PhantomBladeInstaller.MatchesPackage(f.Package, f.Game));
             Assert(Directory.Exists(SafePath(f.Game, PhantomBladeModule.BridgeRoot)));
@@ -132,7 +140,7 @@ internal static class PhantomBladeTests
             Assert(Parse(Status()).Status.Ready);
             Assert(Parse(Status(pid: 0)).Status.Ready);
             Assert(!Parse(Status(pid: 99)).Status.Connected);
-            Assert(!Parse(Status(version: "0.1.6")).Status.Connected);
+            Assert(!Parse(Status(version: "0.1.7")).Status.Connected);
             Assert(!Parse(Status(schema: 2)).Status.Connected);
             Assert(!Parse(Status(session: "bad\naction=pbz_health")).Status.Connected);
             var now = DateTime.UtcNow;
@@ -223,6 +231,42 @@ internal static class PhantomBladeTests
                 }
             } finally { System.Globalization.CultureInfo.CurrentCulture = previous; }
         });
+        Run("Phantom Blade expansion dispatches bounded values, explicit toggles and one-shot actions", () => {
+            var current = Parse(Status()).Status;
+            var loading = current with { Ready = false, Values = new Dictionary<string, string>() };
+            var controls = new PhantomBladeModule(".").Definition.Features;
+            Assert(controls.Count == 54 && controls.Select(f => f.Id).Distinct().Count() == 54);
+            foreach (var feature in controls.Skip(11)) {
+                var id = feature.Id;
+                var stale = current with { SessionId = "stale-session" };
+                Fails(() => Command(current, stale, id, feature.IsToggle ? true : null, feature.Number?.DefaultValue));
+                if (feature.IsToggle) {
+                    Assert(Command(current, current, id, true).Contains("enabled=1\n"));
+                    Assert(Command(loading, loading, id, false).Contains("enabled=0\n"));
+                    Fails(() => Command(loading, loading, id, true));
+                    Fails(() => Command(current, current, id, null));
+                    Fails(() => Command(current, current, id, true, 1));
+                } else if (feature.Number is { } range) {
+                    Assert(range.Step == 1 && feature.ChoiceValueKey != null);
+                    foreach (var value in new[] { range.Minimum, range.DefaultValue, range.Maximum })
+                        Assert(Command(current, current, id, null, value).EndsWith(FormattableString.Invariant($"amount={value}\n"), StringComparison.Ordinal));
+                    foreach (var invalid in new decimal?[] { null, range.Minimum - 1, range.Maximum + 1, range.Minimum + .5m })
+                        Fails(() => Command(current, current, id, null, invalid));
+                    Fails(() => Command(current, current, id, false, range.DefaultValue));
+                    Fails(() => Command(loading, loading, id, null, range.Maximum));
+                    if (id.StartsWith("pbz_set_", StringComparison.Ordinal)) {
+                        Fails(() => Command(loading, loading, id, null, range.Minimum));
+                        Fails(() => Command(loading, loading, id, null, 1));
+                    } else Assert(Command(loading, loading, id, null, range.Minimum).Contains("enabled=0\n"));
+                } else {
+                    Assert(Command(current, current, id, null).Contains($"action={id}\nenabled=0\n"));
+                    Fails(() => Command(loading, loading, id, null));
+                    Fails(() => Command(current, current, id, false));
+                    Fails(() => Command(current, current, id, null, 1));
+                }
+            }
+            Assert(Parse(Status()).Status.Values["XP / 经验"] == "1234");
+        });
         Run("Phantom Blade acknowledgement ignores gaps and old responses, rejects failed matching responses", () => {
             var gap = new PhantomBladeModule.Snapshot(TrainerStatus.Offline(), false, "");
             Assert(!PhantomBladeModule.AcceptAcknowledgement(gap, "session-123456", "requested"));
@@ -245,7 +289,7 @@ internal static class PhantomBladeTests
 
     private static JsonElement Status(int pid = 42, string version = PhantomBladeModule.TrainerVersion, int schema = 1, string session = "session-123456", string command = "", bool success = false) => JsonSerializer.SerializeToElement(new {
         schema_version = schema, version, process_id = pid, session_id = session, ready = true, message = "Ready",
-        enabled = new { pbz_health = false, pbz_stamina = false }, values = new { pbz_health = 100, pbz_stamina = 25, pbz_damage = 1 },
+        enabled = new { pbz_health = false, pbz_stamina = false }, values = new { pbz_health = 100, pbz_stamina = 25, pbz_damage = 1, pbz_set_xp = 1234 },
         available = PhantomBladeModule.FeatureIds.ToDictionary(id => id, _ => true), last_command = command, last_success = success, last_message = "result"
     });
     private static PhantomBladeModule.Snapshot Parse(JsonElement json) { var now = DateTime.UtcNow; return PhantomBladeModule.ParseSnapshot(json, now, now.AddMinutes(-1), 42, now); }

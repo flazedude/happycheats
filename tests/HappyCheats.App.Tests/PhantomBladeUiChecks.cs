@@ -31,7 +31,7 @@ internal static class PhantomBladeUiChecks
         void Check(bool condition, string message) { assertions++; if (!condition) throw new InvalidOperationException("Phantom Blade UI: " + message); }
         Check(game.Module is PhantomBladeModule && game.Module is IFeatureValueModule && definition.AppId == "4115450", "Steam module is missing");
         Check(game.Module.GameExecutables.SequenceEqual(new[] { "platform/steam/PBZ.exe" }), "menu target must be the real executable, not the launcher");
-        Check(definition.Features.Select(f => f.Id).SequenceEqual(new[] { "pbz_health", "pbz_stamina", "pbz_damage", "pbz_guard", "pbz_heal", "pbz_refill_shachi", "pbz_speed", "pbz_regen", "pbz_walk", "pbz_jump", "pbz_gravity" }), "requested controls differ");
+        Check(definition.Features.Count == 54 && definition.Features.Take(11).Select(f => f.Id).SequenceEqual(new[] { "pbz_health", "pbz_stamina", "pbz_damage", "pbz_guard", "pbz_heal", "pbz_refill_shachi", "pbz_speed", "pbz_regen", "pbz_walk", "pbz_jump", "pbz_gravity" }), "requested controls differ");
         Check(definition.Features.Take(3).Select(f => f.Hotkey).SequenceEqual(new[] { "F1", "F2", "" })
             && definition.Features.Skip(3).All(f => f.Hotkey == ""), "new controls and damage editor must not advertise fixed-value hotkeys");
         Check(definition.Features[2].Number == new FeatureNumber(1, 20, 2, Unit: "×") && definition.Features[2].ChoiceValueKey == "pbz_damage", "multiplier range or confirmation key differs");
@@ -112,6 +112,24 @@ internal static class PhantomBladeUiChecks
             Check(module.Commands.Last() == "pbz_guard=False", "damage guard did not permit explicit Off while unavailable");
             Update(confirmed);
 
+            foreach (var control in definition.Features.Skip(11)) {
+                var row = main.Features.Single(feature => feature.Definition.Id == control.Id);
+                if (control.Number is { } range) {
+                    Check(row.ConfirmedNumberVisibility == Visibility.Visible, "missing confirmed value for " + control.Id);
+                    row.NumberText = range.Maximum.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    Number(row);
+                    Check(module.Values.Last() == (control.Id, range.Maximum), "editor dispatch failed for " + control.Id);
+                } else {
+                    Feature(control);
+                    Check(module.Commands.Last() == control.Id + (control.IsToggle ? "=True" : "="), "wrong intent for " + control.Id);
+                    if (control.IsToggle) {
+                        Update(module.Status with { Ready = false });
+                        Feature(control);
+                        Check(module.Commands.Last() == control.Id + "=False", "explicit off during loads failed for " + control.Id);
+                    }
+                }
+                Update(confirmed);
+            }
             var discoveryReasons = new[] {
                 "Controlled player is unavailable", "Player controller is unavailable", "Player class is unavailable",
                 "Local-player class is unavailable", "Local-player lookup failed", "Local player is unavailable",
@@ -187,7 +205,7 @@ internal static class PhantomBladeUiChecks
                     Check(Localization.Message("Experimental Phantom Blade Zero trainer connected. Gameplay effects are unverified.") == "影之刃零实验性修改器已连接；游戏内效果尚未验证。", "runtime limitation must remain visible in Chinese");
                 } else Check(main.Features.All(f => f.Name == f.Definition.Name && f.Description == f.Definition.Description), "English labels differ from the module");
                 var buttons = Descendants<Button>(main).Where(button => button.Tag is FeatureItem).ToArray();
-                Check(buttons.Length == 11 && buttons.All(button => button.IsEnabled), "eleven enabled control buttons must render");
+                Check(buttons.Length == definition.Features.Count && buttons.All(button => button.IsEnabled), "all enabled control buttons must render");
                 foreach (var size in new[] { (1180, 820), (854, 534) }) {
                     main.Width = size.Item1; main.Height = size.Item2; main.UpdateLayout();
                     if (artifacts != null) {
@@ -203,7 +221,7 @@ internal static class PhantomBladeUiChecks
             main.SetLanguage(originalLanguage, persist: false); main.SetTheme(originalTheme, persist: false);
             main.Games[gameIndex] = game; library.SelectedItem = originalSelection; refresh.Invoke(main, null);
         }
-        return new { Screen = "phantom-blade-zero", Assertions = assertions, Controls = 11, NumericRouting = true, RetainedDraft = true,
+        return new { Screen = "phantom-blade-zero", Assertions = assertions, Controls = definition.Features.Count, NumericRouting = true, RetainedDraft = true,
             Cleanup = true, EnglishAndChinese = true, LightAndDark = true, NoGameCommands = true };
     }
     private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject {
@@ -227,7 +245,7 @@ internal static class PhantomBladeUiChecks
             InitialValues(definition));
         private static Dictionary<string, string> InitialValues(GameDefinition definition) {
             var values = definition.Features.ToDictionary(feature => "available_" + feature.Id, _ => "True");
-            foreach (var feature in definition.Features.Where(feature => feature.Number != null)) values[feature.Id] = "1";
+            foreach (var feature in definition.Features.Where(feature => feature.Number != null)) values[feature.ChoiceValueKey!] = feature.Number!.Minimum.ToString(System.Globalization.CultureInfo.InvariantCulture);
             return values;
         }
         public List<string> Commands { get; } = new();
@@ -239,7 +257,7 @@ internal static class PhantomBladeUiChecks
             if (enabled.HasValue) effects[featureId] = enabled.Value;
             if (featureId == "disable_all") {
                 foreach (var key in effects.Keys) effects[key] = false;
-                foreach (var feature in Definition.Features.Where(feature => feature.Number != null)) values[feature.Id] = "1";
+                foreach (var feature in Definition.Features.Where(feature => feature.Number != null)) values[feature.ChoiceValueKey!] = feature.Number!.Minimum.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
             Status = Status with { Enabled = effects, Values = values }; return Task.CompletedTask;
         }

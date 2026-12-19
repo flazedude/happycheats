@@ -1,10 +1,7 @@
 -- Allowlisted, expiring session-bound data. Never evaluated as code.
-local P = {}
-local toggles = {pbz_health=true, pbz_stamina=true, pbz_guard=true}
-local amounts = {pbz_damage=20, pbz_speed=5, pbz_regen=10, pbz_walk=5, pbz_jump=5, pbz_gravity=5}
-local actions = {pbz_heal=true, pbz_refill_shachi=true, disable_all=true}
-for action in pairs(toggles) do actions[action]=true end
-for action in pairs(amounts) do actions[action]=true end
+local scripts = assert(debug.getinfo(1,"S").source:gsub("^@",""):gsub("\\","/"):match("^(.*)/[^/]+$"))
+local C = dofile(scripts.."/controls.lua")
+local P = {controls=C}
 function P.parse(text, session, now)
     if type(text) ~= "string" or #text > 2048 then return nil, "Invalid trainer command" end
     local fields = {}
@@ -20,17 +17,18 @@ function P.parse(text, session, now)
     for key in pairs(fields) do if not allowed[key] then return nil, "Unknown command field" end end
     if fields.schema_version ~= "1" or fields.session_id ~= session then return nil, "Game session changed" end
     if not fields.request_id or #fields.request_id ~= 32 or not fields.request_id:match("^[a-f0-9]+$") then return nil, "Invalid request identity" end
-    if not actions[fields.action] then return nil, "Unknown trainer control" end
+    if not C.actions[fields.action] then return nil, "Unknown trainer control" end
     if not fields.created_utc or not fields.created_utc:match("^%d+$") then return nil, "Invalid command time" end
     local created = tonumber(fields.created_utc)
     if not created or created <= 0 or created % 1 ~= 0 or now - created > 8 or created > now + 2 then return nil, "Trainer command expired" end
     if fields.enabled ~= "0" and fields.enabled ~= "1" then return nil, "Invalid toggle state" end
-    if not toggles[fields.action] and fields.enabled ~= "0" then return nil, "Action cannot be enabled as a toggle" end
-    if amounts[fields.action] then
-        local amount = fields.amount and tonumber(fields.amount) or 2
-        local reason = fields.action == "pbz_damage" and "Invalid damage multiplier" or "Invalid multiplier"
+    if not C.toggles[fields.action] and fields.enabled ~= "0" then return nil, "Action cannot be enabled as a toggle" end
+    local range=C.amounts[fields.action]
+    if range then
+        local amount = fields.amount and tonumber(fields.amount) or range.default
+        local reason = fields.action == "pbz_damage" and "Invalid damage multiplier" or "Invalid control value"
         if fields.amount and not fields.amount:match("^%d+$") then return nil, reason end
-        if not amount or amount % 1 ~= 0 or amount < 1 or amount > amounts[fields.action] then return nil, reason end
+        if not amount or amount % 1 ~= 0 or amount < range.min or amount > range.max then return nil, reason end
         fields.amount = amount
     elseif fields.amount then return nil, "Unexpected multiplier" end
     fields.enabled = fields.enabled == "1"

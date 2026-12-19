@@ -1,6 +1,6 @@
 # Phantom Blade Zero compatibility for Steam build 26936481
 
-Package **1.0.4** ships trainer **0.1.7** for Steam app 4115450, [game version 1.0304629](https://steamdb.info/patchnotes/26936481/). The installed Steam manifest and target build both report 26936481. The x64 Unreal Engine 5.7.4 image at `platform/steam/PBZ.exe` has SHA-256 `044f0c0436ea59b09c542a06cf7efda6d79513c6694e8718c5dfff57745d4bf7`. The installer checks the executable again before writing files.
+The [current trainer](phantom-blade.md) retains the loader verified here. Package **1.0.4** introduced trainer **0.1.7** for Steam app 4115450, [game version 1.0304629](https://steamdb.info/patchnotes/26936481/). The installed Steam manifest and target build both report 26936481. The x64 Unreal Engine 5.7.4 image at `platform/steam/PBZ.exe` has SHA-256 `044f0c0436ea59b09c542a06cf7efda6d79513c6694e8718c5dfff57745d4bf7`. The installer checks the executable again before writing files.
 
 ## Loader
 

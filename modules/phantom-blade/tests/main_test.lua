@@ -17,6 +17,7 @@ local state={ready=true,key="world1/player1",flags={pbz_health=false,pbz_stamina
     available={pbz_health=true,pbz_stamina=true,pbz_damage=true}, calls={},damage=1,damage_calls=0,disables=0,ticks=0}
 local function game_thread() assert(on_thread,"Engine work ran outside game thread") end
 local trainer={}
+local one_shots={}
 local new_numeric={pbz_speed=true,pbz_regen=true,pbz_walk=true,pbz_jump=true,pbz_gravity=true}
 state.numeric={}; state.refills=0; state.flags.pbz_guard=false; state.available.pbz_guard=true
 state.available.pbz_heal=true; state.available.pbz_refill_shachi=true
@@ -55,6 +56,11 @@ function trainer:apply(action,enabled,amount)
     end
     if not state.ready then return false,"Load gameplay" end
     if state.reject then return false,"Binding refused action" end
+    if one_shots[action] then
+        equal(enabled,nil,"One-shot wire state is stripped before dispatch")
+        equal(amount,one_shots[action].amount,"One-shot numeric input is retained")
+        return true,"One-shot applied"
+    end
     if action=="pbz_heal" or action=="pbz_refill_shachi" then
         equal(enabled,nil,"One-shot wire state is stripped before binding dispatch")
         equal(amount,nil); state.refills=state.refills+1; return true,"Resource refilled"
@@ -102,9 +108,12 @@ function fake_os.rename(from,to)
     latest=copy(serialized); publications=publications+1; return true
 end
 local env=setmetatable({io=fake_io,os=fake_os,print=function() end,Key={F1=1,F2=2,F10=10}},{__index=_G})
+function env.loadfile(path)
+    assert(basename(path)=="bindings.lua")
+    return function(c) assert(c==P.controls); return {new=function() return trainer end} end
+end
 function env.dofile(path)
     if basename(path)=="protocol.lua" then return P end
-    if basename(path)=="bindings.lua" then return {new=function() return trainer end} end
     error("Unexpected dependency")
 end
 function env.LoopAsync() error("Must not create background UObject work") end
@@ -142,7 +151,7 @@ equal(timers,1); equal(#jobs,0)
 for _,key in ipairs({1,2,10}) do equal(type(keys[key]),"function","Game-focus hotkeys registered") end
 local key_count=0; for _ in pairs(keys) do key_count=key_count+1 end
 equal(key_count,3,"No native menu or numeric-action hotkey")
-tick(); equal(latest.ready,true); equal(latest.version,"0.1.7"); equal(state.disables,1)
+tick(); equal(latest.ready,true); equal(latest.version,"0.1.8"); equal(state.disables,1)
 equal(refreshes,1,"One idle tick resolves native context only once")
 local published=publications
 tick(); tick(); tick(); equal(publications,published,"Stable polls coalesce status writes")
@@ -249,6 +258,26 @@ for _,id in ipairs({"pbz_heal","pbz_refill_shachi"}) do
     local refills=state.refills
     queue(id,request,false); tick(); equal(state.refills,refills+1)
     queue(id,request,false); tick(); equal(state.refills,refills+1,"Same one-shot request cannot replay")
+    request=request+1
+end
+for id,spec in pairs(P.controls.progression.editors) do one_shots[id]={amount=spec.min} end
+for id in pairs(P.controls.mobility.actions) do one_shots[id]={} end
+for id in pairs(P.controls.refills) do one_shots[id]={} end
+one_shots.pbz_cleanse={}; one_shots.pbz_refill_medicine={}; one_shots.pbz_refill_ammo={}
+for id,spec in pairs(one_shots) do
+    state.available[id]=true
+    local before=#state.calls
+    state.ready=false; queue(id,request,false,spec.amount); tick()
+    equal(#state.calls,before,id.." cannot act as cleanup while loading")
+    equal(latest.last_success,false)
+    request=request+1
+    state.ready=true; tick()
+    equal(#state.calls,before,id.." cannot replay when ready")
+    queue(id,request,false,spec.amount); tick()
+    equal(latest.last_success,true,id.." accepted when ready")
+    equal(#state.calls,before+1)
+    queue(id,request,false,spec.amount); tick()
+    equal(#state.calls,before+1,id.." request already consumed")
     request=request+1
 end
 local disables=state.disables

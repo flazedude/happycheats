@@ -20,11 +20,13 @@ public static class PhantomBladeInstaller
     private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal) {
         NativeLoader, LoaderLibrary, MemberVariableLayout, ObjectArraySignature, "platform/steam/ue4ss/UE4SS-settings.ini", "platform/steam/ue4ss/Mods/mods.txt",
         MainScript, ModRoot + "Scripts/bindings.lua", ModRoot + "Scripts/protocol.lua",
+        ModRoot + "Scripts/controls.lua", ModRoot + "Scripts/mobility.lua", ModRoot + "Scripts/progression.lua", ModRoot + "Scripts/pack.lua",
         ModRoot + "enabled.txt", ModRoot + "bridge/README.txt"
     };
     internal static readonly string[] RequiredFiles = {
         NativeLoader, LoaderLibrary, MemberVariableLayout, ObjectArraySignature, "platform/steam/ue4ss/UE4SS-settings.ini", "platform/steam/ue4ss/Mods/mods.txt",
-        MainScript, ModRoot + "Scripts/bindings.lua", ModRoot + "Scripts/protocol.lua", ModRoot + "bridge/README.txt"
+        MainScript, ModRoot + "Scripts/bindings.lua", ModRoot + "Scripts/protocol.lua",
+        ModRoot + "Scripts/controls.lua", ModRoot + "Scripts/mobility.lua", ModRoot + "Scripts/progression.lua", ModRoot + "Scripts/pack.lua", ModRoot + "bridge/README.txt"
     };
 
     private static void Validate(IEnumerable<Entry> files)

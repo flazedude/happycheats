@@ -18,16 +18,9 @@ local health_messages = {
     failed="Phantom Blade Zero health restore call failed. Choose Disable all before retrying.",
     verify="Phantom Blade Zero health restore could not be verified. Choose Disable all before retrying.",
 }
-local resources = {pbz_health={"Health","Health_Max"}, pbz_stamina={"Shachi","Shachi_Max"}}
--- Reflected, player-owned fields; no world defaults, global cheats or save edits.
-local overrides = {
-    pbz_guard={field="bCanBeDamaged",boolean=true,label="Player damage guard / 玩家伤害防护"},
-    pbz_speed={field="CustomTimeDilation",limit=5,label="Player actor speed / 玩家动作速度"},
-    pbz_regen={field="ShachiRegen",attribute=true,limit=10,label="Sha-Chi regeneration / 杀气恢复"},
-    pbz_walk={field="MaxWalkSpeed",movement=true,limit=5,label="Movement speed limit / 移动速度上限"},
-    pbz_jump={field="JumpZVelocity",movement=true,limit=5,label="Jump velocity / 跳跃初速度"},
-    pbz_gravity={field="GravityScale",movement=true,divide=true,limit=5,label="Reduced gravity / 降低重力"},
-}
+local C=... or dofile(assert(debug.getinfo(1,"S").source:gsub("^@",""):gsub("\\","/"):match("^(.*)/[^/]+$")).."/controls.lua")
+local resources,overrides=C.resources,C.overrides
+local Pack,Mobility,Progression=C.pack,C.mobility,C.progression
 local function finite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
 local function close(a,b) return finite(a) and finite(b) and math.abs(a-b)<=math.max(0.01,math.abs(b)*0.00001) end
 local function valid(o)
@@ -304,9 +297,20 @@ function T:_override_value(id,pawn,set,expected_target)
     local ok,value=read(target,spec.field)
     if not ok then return nil end
     if spec.boolean then if type(value)=="boolean" then return value end; return nil end
-    return finite(value) and value>0 and value<=(spec.movement and 100000 or 10) and value or nil
+    if not finite(value) or value<0 or value>(spec.ceiling or (spec.movement and 100000 or 10)) then return nil end
+    if value==0 and spec.fixed==nil or spec.integer and value%1~=0 then return nil end
+    return value
 end
-local function matching(a,b) return type(a)=="boolean" and a==b or close(a,b) end
+-- Keep 0.01 stat increments distinct while allowing one float32 round trip.
+local function matching(a,b)
+    if type(a)=="boolean" then return a==b end
+    return finite(a) and finite(b) and math.abs(a-b)<=math.max(0.000001,math.abs(b)*0.0000001)
+end
+local function compatible_stat(spec,current,base)
+    if current==nil or base==nil then return false end
+    if spec.bonus or spec.fixed~=nil then return true end
+    return base>0 and close(current,base)
+end
 function T:_override_write(id,pawn,set,value,expected_target)
     local spec=overrides[id]
     if spec.attribute then return self:_write(pawn,spec.field,value,set) end
@@ -332,7 +336,7 @@ function T:_restore_override(id,automatic)
         if not same(set,lease.set) then self.overrides[id]=nil; return true end
         local base=self:_value(overrides[id].field,"BaseValue",lease.pawn,set)
         if base==nil then return false end
-        if not close(base,lease.base) then self.overrides[id]=nil; return true end
+        if not matching(base,lease.base) then self.overrides[id]=nil; return true end
     end
     local current=self:_override_value(id,lease.pawn,lease.set,lease.target)
     if current==nil then return false end
@@ -352,12 +356,12 @@ function T:_restore_override(id,automatic)
 end
 function T:_apply_override(id,amount)
     local spec=overrides[id]
-    if not spec.boolean and (not finite(amount) or amount%1~=0 or amount<1 or amount>spec.limit) then
-        return false,"Choose a whole-number multiplier within this control's displayed range."
+    if spec.fixed==nil and (not finite(amount) or amount%1~=0 or amount<C.amounts[id].min or amount>spec.limit) then
+        return false,"Choose a whole number within this control's displayed range."
     end
     local lease=self.overrides[id]
     if self.flags[id] and lease and lease.multiplier==amount then return true,"Control is already applied." end
-    if not self:_restore_override(id) then return false,spec.label..": restoration pending; choose Off / 1x or Disable all to retry." end
+    if not self:_restore_override(id) then return false,spec.label..": restoration pending; choose the reset value or Disable all to retry." end
     local pawn,controller,world,identity=self.pawn,self.controller,self.world,self.identity
     local set=self:_attribute_set(pawn)
     if not self:_health_context(pawn,controller,world,set,identity) then return false,"Player target changed; retry after connecting." end
@@ -365,29 +369,39 @@ function T:_apply_override(id,amount)
     if not valid(target) then return false,spec.label..": owned target is unavailable." end
     local original=self:_override_value(id,pawn,set,target)
     local base=spec.attribute and self:_value(spec.field,"BaseValue",pawn,set) or nil
-    if original==nil or spec.attribute and (base==nil or base<=0 or not close(original,base)) then
+    if original==nil or spec.attribute and not compatible_stat(spec,original,base) then
         return false,spec.label..": owned field is unavailable or game modifiers are active."
     end
     local applied
-    if spec.boolean then applied=false
+    if spec.fixed~=nil then applied=spec.fixed
+    elseif spec.bonus then applied=original+amount/100
     elseif spec.divide then applied=original/amount
     else applied=original*amount end
-    if not spec.boolean and (applied<=0 or applied>(spec.attribute and 100000000 or spec.movement and 100000 or 10)) then return false,"Requested player value exceeds the supported range." end
+    if id=="pbz_floor" and (original>1 or (self:_read("Health_Max",pawn,set) or 0)<1) then
+        return false,"Health minimum cannot be safely changed. / 无法安全修改最低生命。"
+    end
+    local ceiling=spec.ceiling or (spec.attribute and 100000000 or spec.movement and 100000 or 10)
+    if not spec.boolean and (not finite(applied) or applied<0 or applied>ceiling or spec.integer and applied%1~=0) then
+        return false,"Requested player value exceeds the supported range."
+    end
+    if spec.fixed==nil and matching(original,applied) then return false,"The change is too small to verify." end
     if not self:_health_context(pawn,controller,world,set,identity) then return false,"Player target changed; retry after connecting." end
     lease={pawn=pawn,controller=controller,world=world,set=set,target=target,base=base,original=original,applied=applied,multiplier=amount,attempts=0}
     self.overrides[id]=lease
     local wrote=self:_override_write(id,pawn,set,applied,target)
     if not wrote or not self:_health_context(pawn,controller,world,set,identity)
         or not matching(self:_override_value(id,pawn,set,target),applied)
-        or spec.attribute and not close(self:_value(spec.field,"BaseValue",pawn,set),base) then
+        or spec.attribute and not matching(self:_value(spec.field,"BaseValue",pawn,set),base) then
         self:_restore_override(id)
-        return false,spec.label..": write could not be verified; choose Off / 1x or Disable all to restore."
+        return false,spec.label..": write could not be verified; choose the reset value or Disable all to restore."
     end
     self.flags[id]=true
     return true,spec.label..": applied; gameplay effects remain unverified."
 end
 function T:disable_all(automatic)
-    self.flags.pbz_health=false; self.flags.pbz_stamina=false
+    for id in pairs(resources) do self.flags[id]=false end
+    self.flags.pbz_clean_guard=false
+    Pack.reset(self)
     self.health_fault,self.health_reason,self.health_error=nil,nil,nil
     local restored=self:_restore_damage(automatic)
     local extra=true
@@ -404,6 +418,7 @@ function T:refresh()
     local identity=valid(pawn) and (address(world)..":"..address(controller)..":"..address(pawn)) or ""
     if identity~=self.identity then
         self:disable_all(true)
+        Mobility.reset(self)
         self.identity=identity
     end
     self.pawn,self.controller,self.world=pawn,controller,world
@@ -415,12 +430,15 @@ function T:refresh()
         values.pbz_discovery=diagnostic(discovery_detail or discovery)
         return false,"Phantom Blade Zero player detection: "..discovery..".",values,self.available
     end
-    if not self:_attribute_set(pawn) then
+    local active_set=self:_attribute_set(pawn)
+    if not active_set then
+        Mobility.reset(self)
         self:disable_all(true)
         return false,"Phantom Blade Zero owned attribute set is unavailable.",values,self.available
     end
     local health=self:_read("Health")
     if health==nil or health<=0 then
+        Mobility.reset(self)
         self:disable_all(true)
         return false,"Waiting for a living Phantom Blade Zero player.",values,self.available
     end
@@ -428,13 +446,20 @@ function T:refresh()
     for feature,spec in pairs(resources) do
         local current,maximum=self:_read(spec[1]),self:_read(spec[2])
         self.available[feature]=current~=nil and maximum~=nil and maximum>0 and current<=maximum+0.01
+        self.available[spec[3]]=self.available[feature]
         if feature=="pbz_health" then health_current,health_max=current,maximum end
-        if current~=nil then values[feature]=string.format("%.3f",current) end
-        if maximum~=nil then values[feature.."_max"]=string.format("%.3f",maximum) end
+        if feature=="pbz_health" or feature=="pbz_stamina" then
+            if current~=nil then values[feature]=string.format("%.3f",current) end
+            if maximum~=nil then values[feature.."_max"]=string.format("%.3f",maximum) end
+        end
     end
     self.available.pbz_health=self:_health_available(health_current,health_max)==true
     self.available.pbz_heal=self.available.pbz_health
-    self.available.pbz_refill_shachi=self.available.pbz_stamina
+    self.available.pbz_cleanse=self:_buildup(false)
+    self.available.pbz_clean_guard=self.available.pbz_cleanse
+    Mobility.refresh(self)
+    Pack.refresh(self,values)
+    Progression.refresh(self,values)
     if self.health_reason then values.reason_pbz_health=self.health_reason; values.reason_pbz_heal=self.health_reason end
     if self.health_error then values.diagnostic_pbz_health_error=self.health_error end
     local attack=self:_read("Attack")
@@ -454,28 +479,28 @@ function T:refresh()
     elseif not self.damage then values.pbz_damage="1" end
     local pending_override=false
     for id,spec in pairs(overrides) do
-        local set=self:_attribute_set(pawn)
+        local set=active_set
         local current=self:_override_value(id,pawn,set)
-        local target=self:_override_target(id,pawn)
+        local target=self.overrides[id] and self:_override_target(id,pawn)
         local base=spec.attribute and self:_value(spec.field,"BaseValue",pawn,set) or nil
         local lease=self.overrides[id]
         if lease and self.flags[id] and (not same(pawn,lease.pawn)
             or target~=nil and not same(target,lease.target)
             or spec.attribute and not same(set,lease.set)
             or current~=nil and not matching(current,lease.applied)
-            or spec.attribute and base~=nil and not close(base,lease.base)) then
+            or spec.attribute and base~=nil and not matching(base,lease.base)) then
             self.flags[id]=false; self.overrides[id]=nil; lease=nil
         end
         if lease and (current==nil or spec.attribute and base==nil) then self.flags[id]=false end
-        self.available[id]=current~=nil and (not spec.attribute or base~=nil and base>0 and (close(current,base) or self.flags[id]))
+        self.available[id]=current~=nil and (not spec.attribute or compatible_stat(spec,current,base) or base~=nil and self.flags[id]==true)
             and (lease==nil or self.flags[id]==true)
-        if not spec.boolean then
+        if spec.fixed==nil then
             if self.flags[id] and lease then values[id]=tostring(lease.multiplier)
-            elseif not lease then values[id]="1" end
+            elseif not lease then values[id]=tostring(C.amounts[id].reset) end
         end
         if lease and not self.flags[id] then
             pending_override=true
-            values["reason_"..id]=spec.label..": restoration pending; choose Off / 1x or Disable all to retry."
+            values["reason_"..id]=spec.label..": restoration pending; choose the reset value or Disable all to retry."
         end
     end
     self.ready=true
@@ -486,22 +511,54 @@ end
 function T:_refill(feature)
     if feature=="pbz_health" then return self:_restore_health() end
     local spec=resources[feature]
-    local health=self:_read("Health")
-    local current,maximum=self:_read(spec[1]),self:_read(spec[2])
-    if health==nil or health<=0 or current==nil or maximum==nil or maximum<=0 or current>maximum+0.01 then return false end
-    if close(current,maximum) then return true end
-    local ok=self:_write(self.pawn,spec[1],maximum)
-    return ok and close(self:_read(spec[1]),maximum)
+    local pawn,controller,world,identity=self.pawn,self.controller,self.world,self.identity
+    local set=self:_attribute_set(pawn)
+    local function owned_now() return set and self:_health_context(pawn,controller,world,set,identity) end
+    if not owned_now() or (self:_read("Health",pawn,set) or 0)<=0 then return false end
+    local current,maximum=self:_read(spec[1],pawn,set),self:_read(spec[2],pawn,set)
+    if current==nil or maximum==nil or maximum<=0 or current>maximum+0.01 or not owned_now() then return false end
+    if matching(current,maximum) then return true end
+    return self:_write(pawn,spec[1],maximum,set) and owned_now()
+        and matching(self:_read(spec[1],pawn,set),maximum) and matching(self:_read(spec[2],pawn,set),maximum) and owned_now()
 end
-function T:apply(action,enabled,amount)
-    if action=="disable_all" then return self:disable_all() end
-    if overrides[action] then
-        if overrides[action].boolean and (type(enabled)~="boolean" or amount~=nil)
-            or not overrides[action].boolean and enabled~=nil then
-            return false,"Use this control's explicit toggle or numeric value."
-        end
+
+-- Preflight the full group before clearing any buildup. Check the captured
+-- player, world and attribute set between writes and never replay a failure.
+function T:_buildup(clear)
+    local pawn,controller,world,identity=self.pawn,self.controller,self.world,self.identity
+    local set=self:_attribute_set(pawn)
+    if not set then return false end
+    for _,name in ipairs(C.buildup) do
+        if self:_read(name,pawn,set)==nil then return false end
     end
-    if overrides[action] and (overrides[action].boolean and enabled==false or not overrides[action].boolean and amount==1) then
+    if not clear then return true end
+    local function verify()
+        return self:_health_context(pawn,controller,world,set,identity) and (self:_read("Health",pawn,set) or 0)>0
+    end
+    for _,name in ipairs(C.buildup) do
+        local value=self:_read(name,pawn,set)
+        if not value or not verify() then return false end
+        if value>0 and (not self:_write(pawn,name,0,set) or self:_read(name,pawn,set)~=0) then return false end
+    end
+    return verify()
+end
+
+function T:apply(action,enabled,amount)
+    -- Legacy multiplier calls and the F10 hotkey supply the wire's zero bit.
+    if enabled==false and (action=="pbz_damage" or action=="disable_all") then enabled=nil end
+    if not C.actions[action] then return false,"Unknown Phantom Blade Zero control." end
+    if C.toggles[action] and (type(enabled)~="boolean" or amount~=nil)
+        or not C.toggles[action] and enabled~=nil
+        or not C.amounts[action] and amount~=nil then
+        return false,"Use this control's explicit toggle or numeric value."
+    end
+    if action=="disable_all" then return self:disable_all() end
+    if Pack.actions[action] and enabled==false then return Pack.apply(self,action,enabled,amount) end
+    if action=="pbz_clean_guard" and enabled==false then
+        self.flags[action]=false
+        return true,"Status suppression off. / 异常抑制已关闭。"
+    end
+    if overrides[action] and C.cleanup(action,enabled,amount) then
         local restored=self:_restore_override(action)
         return restored,restored and "Player control restored." or "Player control restoration failed; choose Disable all to retry."
     end
@@ -520,13 +577,19 @@ function T:apply(action,enabled,amount)
     if not self.ready or not self.available[action] then
         return false,(action=="pbz_health" or action=="pbz_heal") and self.health_reason or "This Phantom Blade Zero control is unavailable in the current session."
     end
-    if action=="pbz_heal" or action=="pbz_refill_shachi" then
-        if enabled~=nil or amount~=nil then return false,"Refill actions do not accept toggle states or amounts." end
-        local ok,message=self:_refill(action=="pbz_heal" and "pbz_health" or "pbz_stamina")
+    if Progression.editors[action] then return Progression.apply(self,action,enabled,amount) end
+    if Pack.actions[action] then return Pack.apply(self,action,enabled,amount) end
+    if Mobility.actions[action] then return Mobility.apply(self,action,enabled,amount) end
+    if action=="pbz_cleanse" or action=="pbz_clean_guard" then
+        local ok=self:_buildup(true)
+        if enabled then self.flags[action]=ok end
+        return ok,ok and "Buildup cleared. / 已清空异常积累。" or "Unable to verify all buildup meters. Check the player."
+    end
+    if C.refills[action] then
+        local ok,message=self:_refill(C.refills[action])
         return ok,ok and "Resource refilled once. / 已单次补满。" or message or "Resource refill could not be verified."
     end
     if overrides[action] then
-        if overrides[action].boolean and enabled~=true then return false,"An explicit toggle state is required." end
         return self:_apply_override(action,amount)
     end
     if resources[action] then
@@ -564,12 +627,16 @@ function T:tick(reuse_refresh)
     if self.damage and not self.flags.pbz_damage then self:_restore_damage(true) end
     for id in pairs(overrides) do if self.overrides[id] and not self.flags[id] then self:_restore_override(id,true) end end
     if not self.ready then return end
+    Pack.tick(self)
+    if self.flags.pbz_clean_guard and not self:_buildup(true) then self.flags.pbz_clean_guard=false end
     for feature in pairs(resources) do
         if self.flags[feature] and (not self.available[feature] or not self:_refill(feature)) then self.flags[feature]=false end
     end
 end
 function M.new()
-    return setmetatable({identity="",next_discovery=0,available={},ready=false,overrides={},
-        flags={pbz_health=false,pbz_stamina=false,pbz_damage=false,pbz_guard=false,pbz_speed=false,pbz_regen=false,pbz_walk=false,pbz_jump=false,pbz_gravity=false}},T)
+    local flags={pbz_damage=false}
+    for id in pairs(C.toggles) do flags[id]=false end
+    for id in pairs(overrides) do flags[id]=false end
+    return setmetatable({identity="",next_discovery=0,available={},ready=false,overrides={},flags=flags},T)
 end
 return M

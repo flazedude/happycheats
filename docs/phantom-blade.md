@@ -1,10 +1,23 @@
 # Phantom Blade Zero
 
-Independent package **1.0.4** ships trainer **0.1.7** for Steam build **26936481**. See the [current loader and binding checks](phantom-blade-26936481.md). All 11 controls use the existing shared menu. HappyCheats **0.3.69+** is required. The client EXE stays unchanged. [English release notes](cheats/phantom-blade-zero/1.0.4.en.txt) · [中文更新说明](cheats/phantom-blade-zero/1.0.4.zh.txt)
+Independent package **1.0.5** ships trainer **0.1.8** for Steam build **26936481** (1.0304629). Its 54 controls use the existing shared menu in HappyCheats **0.3.69+**. The client EXE is unchanged. [English release notes](cheats/phantom-blade-zero/1.0.5.en.txt) · [中文更新说明](cheats/phantom-blade-zero/1.0.5.zh.txt) · [Loader checks](phantom-blade-26936481.md)
 
 AppID **4115450** uses Unreal Engine **5.7.4**. The module pins the actual `platform/steam/PBZ.exe` SHA-256; the small `steam/PBZ.exe` is a launcher and is not a menu or trainer target. Different executable hashes require a compatibility review.
 
-## Controls
+## 43 new controls in 1.0.5
+
+**Back up your saves first.** The game may autosave inventory, progression and travel changes. Disable all stops automatic effects and requests restoration of reversible settings. It cannot undo completed refills, cleared buildup, progression edits or travel.
+
+| Area | Controls | What to expect |
+| --- | --- | --- |
+| [Combat](phantom-blade-combat-evidence.md) · 9 | Minimum health 1, Sha-Chi attack 1–20×, physical and elemental amplification, physical, elemental and poise resistance, clear or suppress buildup | Lethal hits can still kill. Clearing eight buildup meters can leave an already active effect in place. |
+| [Resources](phantom-blade-combat-evidence.md) · 15 | Remove Sha-Chi recovery delay, reduce heavy attack cost, scale ultimate gain 1–10×. Each of shield, ultimate gauge, ultimate charges, Spirit Shadow, equipped medicine and Sha-Chi weapon ammo has an automatic mode and a one-time refill. | Skill cooldowns are separate. Medicine uses each equipped item's current capacity. One slot can change before another fails. Automatic ammo watches for depletion or a drop. A full weapon may report no confirmed increase. |
+| [Progression](phantom-blade-progression-evidence.md) · 9 | Set level 1–999, XP, power score, Remnant Dust or coins 0–9,999,999, Awakening or corrosion 0–999,999, or remaining days 1–66. Adjust Remnant Dust gain. | Enter an absolute value for each one-time edit. Awakening respects the current cap. Counters require matching player fields. The game may recalculate values and skip normal level rewards. |
+| [Movement](phantom-blade-mobility-evidence.md) · 10 | Sprint and acceleration 1–5×, jump count 1–10×, full air control, two save and two return buttons, forward 3 m and undo last teleport | Use nearby loaded ground on foot. Player or world changes clear saved locations. A ground check cannot ensure a clear path or prevent skipped triggers. Undo applies once to the last confirmed move. |
+
+Set a multiplier to **1×** or an additive bonus to **0** to restore the captured value if still owned. Each bonus point adds 0.01 to the underlying stat, up to 100 points for combat and heavy attacks or 900 for dust. The final effect depends on the game's formulas. Only toggles can be requested again automatically after a load. Manual actions and numeric edits require explicit input each time.
+
+## Existing controls
 
 | Control | Input | Behavior |
 | --- | --- | --- |
@@ -21,9 +34,9 @@ AppID **4115450** uses Unreal Engine **5.7.4**. The module pins the actual `plat
 | Reduced gravity | Numeric control, 1–5× reduction | Divides the owned movement component's gravity scale by the selected factor. |
 | Disable all | F10 or button | Cancels requested restoration, stops refills, and restores reversible changes only while the trainer still owns their applied values. |
 
-Numeric changes stay inactive until applied; applying 1× requests restoration. All controls remain clickable, with operation-time errors for unavailable targets. New client processes start with no remembered requests. Requested toggle states survive loads and player/session changes through the existing client command path, after the new session is connected, ready and the feature is available. Explicit Off and **Disable all** cancel pending restoration. The two manual refill actions are never replayed. Normal stat recalculation, equipment changes or other gameplay effects may cancel attack and regeneration overrides. Resource refills are not undone when disabled.
+Controls stay clickable and report errors when a target is unavailable. Requested toggles can resume through the existing client command path after a load or player change once the new session is connected, ready and the feature is available. Explicit Off and **Disable all** cancel pending restoration. A new client process starts with no remembered requests. Equipment changes and stat recalculation can cancel overrides.
 
-Research used [WeMod's 50-option page](https://www.wemod.com/cheats/phantom-blade-zero-trainers) and [Cheat Happens' 53-option page](https://www.cheathappens.com/83549-PC-Phantom-Blade-Zero-trainer). The implemented eleven controls above are grounded in this game's reflected bindings; the reference lists do not establish support for every option in this trainer.
+Research used [WeMod's 50-option page](https://www.wemod.com/cheats/phantom-blade-zero-trainers) and [Cheat Happens' 53-option page](https://www.cheathappens.com/83549-PC-Phantom-Blade-Zero-trainer). Reference names do not imply identical behavior. Guaranteed one-hit kills, automatic counters, full invulnerability, global unlocks and flight are outside this release.
 
 ## Installation and shared menu
 
@@ -39,15 +52,22 @@ Use the existing [shared menu](in-game-menu.md): **Ctrl+Del**, or enable **Xbox 
 
 ## Validation
 
-Health uses a reflected native function with the validated player passed explicitly. Sha-Chi, attack and regeneration use reflected current-value writes while preserving their base values, as documented in [binding evidence](phantom-blade-bindings.md) and [expansion evidence](phantom-blade-expansion.md). Other added controls use reflected properties on the owned pawn or movement component, with readback and conditional restoration. Lua contains no hard-coded game offsets or save-file editor. Offline tests cover command/session gates, installation ownership, recovery failures, resource/player checks, numeric controls and shared-menu/controller routing. No game was launched or attached and no save was changed for 1.0.4. Live effects remain unverified on this build.
+Health uses a reflected native function with the validated player passed explicitly. Sha-Chi, attack and regeneration use reflected current-value writes while preserving their base values, as documented in [binding evidence](phantom-blade-bindings.md) and [expansion evidence](phantom-blade-expansion.md). Other added controls use reflected properties on the owned pawn or movement component, with readback and conditional restoration. Lua contains no hard-coded game offsets or save-file editor. Offline tests cover command/session gates, installation ownership, recovery failures, resource/player checks, numeric controls and shared-menu/controller routing. For 1.0.5 the offline checks include 127 executable comparisons, simulated command and readback tests, bilingual UI checks and an installation upgrade on a temporary copy of 1.0.4. No game was launched or attached and no save was changed. Live effects remain unverified on this build.
 
-On 31 October 2026, the 0.1.1 log and fresh heartbeat confirmed loader/Lua startup; a retained traceback identified `K2_GetPawn` member lookup failing before invocation. The 0.1.2 property path subsequently reached readiness in the user's running game. The user then reported ineffective health recovery despite enabled/full-health telemetry. Static analysis confirms the old direct write bypassed the game's attribute base, aggregation and notifications. The user confirmed health recovery after restarting with trainer 0.1.3 on the earlier build. Physical-controller input and display over real gameplay remain unverified. Trainer 0.1.7 still needs in-game confirmation.
+On 31 October 2026, the 0.1.1 log and fresh heartbeat confirmed loader/Lua startup; a retained traceback identified `K2_GetPawn` member lookup failing before invocation. The 0.1.2 property path subsequently reached readiness in the user's running game. The user then reported ineffective health recovery despite enabled/full-health telemetry. Static analysis confirms the old direct write bypassed the game's attribute base, aggregation and notifications. The user confirmed health recovery after restarting with trainer 0.1.3 on the earlier build. Physical-controller input and display over real gameplay remain unverified. Trainer 0.1.8 still needs in-game confirmation.
 
 ## 中文
 
-独立包 **1.0.4** / 修改器 **0.1.7** 适配 Steam 构建 **26936481**，需要 HappyCheats **0.3.69+**。本次更新修正了加载器的对象数组定位，客户端及 EXE 保持不变。保留持续恢复生命、持续恢复杀气和 1–20 倍攻击力，以及玩家伤害防护、单次恢复生命/杀气、玩家动作速度、杀气恢复倍率、移动速度上限、跳跃初速度和降低重力，共 11 项。玩家动作/移动/跳跃及重力控制范围为 1–5 倍，杀气恢复为 1–10 倍；动作速度不改变世界速度。
+独立包 **1.0.5** / 修改器 **0.1.8** 适配 Steam 构建 **26936481**，需要 HappyCheats **0.3.69+**。保留原有 11 项功能，新增 43 项，共 54 项。客户端及 EXE 保持不变。
 
-伤害防护并非完全无敌，游戏脚本或技能可能绕过；移动逻辑及动画也可能绕过移动设置。属性重算可能取消攻击力或杀气恢复倍率。设为 1 或“关闭全部”（F10）会请求恢复仍由修改器持有的原值。开关请求可通过现有客户端路径在载入后的新会话就绪时恢复；明确关闭或“关闭全部”会取消待恢复请求，单次恢复操作不会重放。
+**使用前请备份存档。** 游戏可能自动保存或重新计算数值。“关闭全部”（F10）可停止自动效果，并尝试恢复仍由修改器控制的设置。已完成的补充、异常积累清理、进度修改和移动不会被撤销。
+
+- 战斗新增 9 项，包括最低生命、杀气攻击、物理与元素增幅、物理与元素及韧性抗性，以及单次清空或持续抑制八种异常积累。致命攻击仍可能导致死亡，已生效的异常可能保留。
+- 资源新增 15 项，可取消杀气恢复延迟、降低重击消耗、调整绝技充能速率，单次或持续补充护盾、绝技能量、绝技次数、灵影、已装备的药品和杀气武器弹药。
+- 进度新增 9 项，可设置等级、经验、战力、觉醒值、侵蚀值、剩余天数、残尘和铜钱，并可调整残尘获取加成。单次修改请填写目标值。觉醒值受当前上限限制。
+- 移动新增 10 项，可调整冲刺速度、跳跃次数、加速度与空中操控，保存或返回两个位置、前移 3 米或撤销上次传送。请在已加载的附近地面使用，移动可能跳过剧情触发点。更换角色或场景后位置记录会清空。
+
+倍率设为 1、加成设为 0 可请求恢复原值。载入后仅开关请求可在新会话就绪时恢复，明确关闭或“关闭全部”会取消待恢复请求。单次操作和数值修改不会自动重放。
 
 关闭游戏后，在游戏库排序旁选择“更新”，一次完成下载、校验及安装。Ctrl+Del 或按住 Menu 350 毫秒后点按 RB 可开关统一菜单；菜单使用鼠标与键盘操作，支持窗口 / 无边框模式。控件始终可点击，不可用时显示具体操作错误；新启动的客户端不会记住上次请求。本次仅进行静态/元数据及离线模拟验证，未启动或连接游戏、未改存档；实际效果及实体手柄操作仍未验证。
 

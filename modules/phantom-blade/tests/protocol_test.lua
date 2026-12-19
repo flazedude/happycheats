@@ -40,6 +40,31 @@ for action,maximum in pairs({pbz_speed=5,pbz_regen=10,pbz_walk=5,pbz_jump=5,pbz_
     end
     check(parse(command(action,"0",nil,1).."amount=2\n")==nil,"Duplicate numeric amount: "..action)
 end
+local count=0
+for action in pairs(P.controls.actions) do
+    local range=P.controls.amounts[action]
+    local toggle=P.controls.toggles[action]
+    count=count+1
+    if range then
+        for _,value in ipairs({range.min,range.max}) do
+            local parsed=assert(parse(command(action,"0",nil,value)))
+            check(parsed.amount==value,action.." loses the numeric value")
+            check(not parse(command(action,"1",nil,value)),action.." cannot latch")
+        end
+        for _,value in ipairs({range.min-1,range.max+1,"1e3","0.5","NaN","-1"}) do
+            check(not parse(command(action,"0",nil,value)),action.." accepts invalid amount")
+        end
+        if not range.default then check(not parse(command(action)),action.." must require explicit input") end
+        if P.controls.progression.editors[action] then
+            for _,value in ipairs({0,1}) do check(not P.controls.cleanup(action,false,value),"stat edit is not cleanup") end
+        else check(P.controls.cleanup(action,false,range.reset),action.." missing numeric reset") end
+    else
+        check(parse(command(action))~=nil,action.." rejected action")
+        check(not parse(command(action,"0",nil,1)),action.." accepts extraneous amount")
+        check((parse(command(action,"1"))~=nil)==(toggle==true),action.." wrong toggle support")
+    end
+end
+check(count==55,"All 54 controls plus Disable all are available on the wire")
 check(parse(command(),"previous-session")==nil,"Previous session rejected")
 check(parse(command(),nil,108)~=nil,"Eight-second age boundary accepted")
 check(parse(command(),nil,109)==nil,"Expired command rejected")

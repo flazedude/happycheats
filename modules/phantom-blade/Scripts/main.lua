@@ -1,14 +1,14 @@
--- HappyCheats Phantom Blade Zero 0.1.7. UObject access stays on the game thread.
+-- HappyCheats Phantom Blade Zero 0.1.8. UObject access stays on the game thread.
 local source = debug.getinfo(1,"S").source:gsub("^@",""):gsub("\\","/")
 local scripts = assert(source:match("^(.*)/[^/]+$"))
 local bridge = scripts .. "/../bridge/"
 local P = dofile(scripts .. "/protocol.lua")
-local trainer = dofile(scripts .. "/bindings.lua").new()
+local trainer = assert(loadfile(scripts .. "/bindings.lua"))(P.controls).new()
 local boot = tostring(os.time()) .. "-" .. tostring({}):gsub("[^%w]","")
 local serial, identity, session = 0, nil, boot .. "-0"
 local seen = {}
 local last_command, last_success, last_message = "", false, ""
-local status = {schema_version=1, version="0.1.7", session_id=session, ready=false,
+local status = {schema_version=1, version="0.1.8", session_id=session, ready=false,
     message="Phantom Blade Zero trainer starting; waiting for the game thread.", enabled={}, values={}, available={}}
 local published_at, published_controls, reported_connection
 local function publish()
@@ -42,9 +42,7 @@ local function refresh()
 end
 local function permitted(action, enabled, amount)
     -- Cleanup is allowed while a connected player's gameplay is temporarily unavailable.
-    if action == "disable_all" or amount == 1 and (action == "pbz_damage" or action == "pbz_speed" or action == "pbz_regen"
-        or action == "pbz_walk" or action == "pbz_jump" or action == "pbz_gravity") then return true end
-    if enabled == false and (action == "pbz_health" or action == "pbz_stamina" or action == "pbz_guard") then return true end
+    if P.controls.cleanup(action,enabled,amount) then return true end
     if not status.ready then return false, status.message end
     if status.available[action] ~= true then return false, "This Phantom Blade Zero control is unavailable." end
     return true
@@ -66,7 +64,7 @@ local function tick()
             if not allowed then last_success, last_message = false, why
             else
                 local enabled
-                if command.action == "pbz_health" or command.action == "pbz_stamina" or command.action == "pbz_guard" then enabled=command.enabled end
+                if P.controls.toggles[command.action] then enabled=command.enabled end
                 local ok, success, message = pcall(function() return trainer:apply(command.action, enabled, command.amount) end)
                 last_success = ok and success == true
                 last_message = ok and tostring(message) or "Phantom Blade Zero command failed: " .. tostring(success)
@@ -125,4 +123,4 @@ for _, shortcut in ipairs({{Key.F1,"pbz_health"}, {Key.F2,"pbz_stamina"}, {Key.F
         if not queued then hotkey_pending = false; print("[HappyCheats] Hotkey scheduling failed: " .. tostring(reason) .. "\n") end
     end)
 end
-print("[HappyCheats] Phantom Blade Zero 0.1.7 loaded. All toggles start off.\n")
+print("[HappyCheats] Phantom Blade Zero 0.1.8 loaded. All toggles start off.\n")

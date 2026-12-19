@@ -1,0 +1,14 @@
+Phantom Blade Zero — independent cheat 1.0.5
+
+Trainer 0.1.8 adds 43 controls for Steam build 26936481 (1.0304629), bringing the total to 54.
+
+• Combat includes a minimum health setting, Sha-Chi attack, physical and elemental amplification, three resistances, and status buildup clearing. Lethal hits can still kill you.
+• Refill shields, ultimate gauge and charges, Spirit Shadow, equipped medicines and Sha-Chi ammunition. Adjust heavy attack cost, recovery delay and charge gain.
+• Set level, XP, Awakening, power score, corrosion, remaining days, dust and coins. Adjust dust gain.
+• Adjust sprint, jumps, acceleration and air control. Save two positions, return, move forward 3 m or undo the last move in the current session.
+
+Back up your saves first. The game may autosave or recalculate edits. Disable all stops automatic effects. It cannot undo refills, progression or travel. Moving may skip triggers.
+
+Close the game. In HappyCheats 0.3.69 or later, select Update beside Library Sort and update Phantom Blade Zero. The client EXE and other games stay unchanged.
+
+Executable checks, simulated commands, menu tests and an upgrade from a copy of 1.0.4 passed offline. Live gameplay and save persistence remain unverified.

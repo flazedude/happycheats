@@ -933,5 +933,76 @@ test("an exhausted restoration lease is purged after its original pawn becomes i
     equal(f.trainer:apply("pbz_guard",true),true)
     equal(replacement.bCanBeDamaged,false)
 end)
+local C=dofile("modules/phantom-blade/Scripts/controls.lua")
+local function attribute(f,key,value) f.pawn.base[key]=value; f.attrs[key]=value end
+for id,spec in pairs(C.resources) do
+    if id~="pbz_health" and id~="pbz_stamina" then
+        test(id.." follows its own cap and never repeats a manual refill",function()
+            local f=fixture(); attribute(f,spec[1],1); attribute(f,spec[2],5)
+            local _,available=ready(f); equal(available[id],true); equal(available[spec[3]],true)
+            equal(f.trainer:apply(spec[3]),true); equal(f.attrs[spec[1]],5)
+            f.attrs[spec[1]]=2; f.trainer:tick(); equal(f.attrs[spec[1]],2)
+            equal(f.trainer:apply(id,true),true); equal(f.attrs[spec[1]],5)
+            f.attrs[spec[2]]=9; f.trainer:tick(); equal(f.attrs[spec[1]],9)
+            f.trainer:tick(); equal(#f.writes,3)
+            f.attrs[spec[1]]=1; f.noop=spec[1]; f.trainer:tick()
+            equal(f.trainer:enabled()[id],false); f.trainer:tick(); equal(#f.writes,4)
+            f.noop=nil; f.attrs[spec[2]]=0; local _,missing=ready(f)
+            equal(missing[id],false); equal(missing[spec[3]],false)
+            equal(f.trainer:apply(spec[3]),false); equal(#f.writes,4)
+            equal(f.trainer:apply(id,false),true)
+        end)
+    end
+end
+for id,spec in pairs(C.overrides) do
+    if spec.bonus or spec.fixed~=nil and not spec.boolean or spec.integer
+        or id=="pbz_shachi_attack" or id=="pbz_charge_rate" or id=="pbz_sprint" or id=="pbz_acceleration" then
+        test(id.." reads back, restores and yields to game recalculation",function()
+            local f=fixture()
+            local target=spec.attribute and f.attrs or spec.movement and f.pawn.CharacterMovement.properties or f.pawn.properties
+            local original=(spec.bonus or id=="pbz_floor" or id=="pbz_air") and 0 or 2
+            if spec.attribute then attribute(f,spec.field,original) else target[spec.field]=original end
+            local function change(on)
+                if spec.fixed~=nil then return f.trainer:apply(id,on) end
+                return f.trainer:apply(id,nil,on and (spec.bonus and 1 or 3) or C.amounts[id].reset)
+            end
+            local _,available=ready(f); equal(available[id],true)
+            equal(change(true),true); equal(target[spec.field],spec.fixed or spec.bonus and 0.01 or 6)
+            local values=ready(f); equal(f.trainer:enabled()[id],true)
+            if spec.bonus then equal(values[id],"1") end
+            equal(change(false),true); equal(target[spec.field],original)
+            equal(change(true),true); equal(f.trainer:disable_all(),true)
+            equal(target[spec.field],original); equal(f.trainer:enabled()[id],false)
+            equal(change(true),true); target[spec.field]=spec.integer and 4 or 0.25
+            f.trainer:tick(); equal(f.trainer:enabled()[id],false)
+            equal(f.trainer:disable_all(),true); equal(target[spec.field],spec.integer and 4 or 0.25)
+            if spec.attribute then equal(f.pawn.base[spec.field],original) end
+        end)
+    end
+end
+
+test("status buildup preflights all fields and stops immediately after loss of ownership",function()
+    local f=fixture()
+    for _,field in ipairs(C.buildup) do attribute(f,field,8) end
+    f.missing_data[C.buildup[8]]=true
+    ready(f); equal(f.trainer:apply("pbz_cleanse"),false); equal(#f.writes,0)
+    f.missing_data={}; equal(f.trainer:apply("pbz_cleanse"),true); equal(#f.writes,8)
+    f.attrs[C.buildup[1]]=2; f.trainer:tick(); equal(#f.writes,8)
+    equal(f.trainer:apply("pbz_clean_guard",true),true); equal(#f.writes,9)
+    f.attrs[C.buildup[1]]=2; f.attrs[C.buildup[2]]=3
+    f.after_write=function() f.controller.Pawn=nil end
+    f.trainer:tick(); equal(#f.writes,10); equal(f.attrs[C.buildup[2]],3)
+    equal(f.trainer:enabled().pbz_clean_guard,false)
+end)
+test("jump count rejects excessive and non-integer caps",function()
+    local f=fixture(); f.pawn.properties.JumpMaxCount=30; ready(f)
+    equal(f.trainer:apply("pbz_jumps",nil,10),false)
+    f.pawn.properties.JumpMaxCount=1.2
+    equal(f.trainer:apply("pbz_jumps",nil,2),false); equal(f.property_writes,nil)
+end)
+test("health floor never reduces an existing higher floor",function()
+    local f=fixture(); attribute(f,"Health_Min",5); ready(f)
+    equal(f.trainer:apply("pbz_floor",true),false); equal(f.attrs.Health_Min,5)
+end)
 assert(failures==0,tostring(failures).." Phantom Blade binding fixture(s) failed")
 print("Phantom Blade Zero bindings: "..checks.." assertions passed")
