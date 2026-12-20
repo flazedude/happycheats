@@ -4,11 +4,11 @@ A Windows trainer library with 21 bundled games, English / 中文, and one share
 
 **[Download HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [Latest release](https://github.com/flazedude/happycheats/releases/latest) · [Changelog](CHANGELOG.md) · [中文说明](README.zh-CN.md)
 
-## Latest version · 0.3.75
+## Latest version · 0.3.76
 
-HappyCheats now finds JACK-PC and GPD-PC when their home LAN addresses change. Client and Library updates still check GitHub for newer signed releases and can download there if the LAN is offline. Use **Updates → Restart & install** to get this version on existing PCs. Only PCs serving downloads need the [LAN host setup](docs/lan-updates.md).
+The Library opens on **Installed** by default. It shows trainers for games HappyCheats finds on this PC, even before you install a trainer. Choose **All games** above Sort to browse the full Library. If a game is missing, select it there and use **Find in Steam** or **Browse folder**. Each PC remembers your choice.
 
-[Full release notes](docs/releases/0.3.75.en.txt)
+[Full release notes](docs/releases/0.3.76.en.txt)
 
 **[Livin' the Cream](docs/livin-cream.md)** supports the inspected IL2CPP build with direct per-operation dispatch. The complete client includes package 1.0.5.
 

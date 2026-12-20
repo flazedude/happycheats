@@ -1,0 +1,9 @@
+HappyCheats 0.3.76 — Installed games in the Library
+
+The Library now opens on Installed by default. Games detected on this PC appear even before you install their trainers.
+
+Choose All games above Sort to browse every trainer. If HappyCheats missed a game, select it there and use Find in Steam or Browse folder. Each PC remembers the view you choose. Search, sorting and the count follow the visible games.
+
+The complete client still includes all 21 trainers. Use Updates → Restart & install to upgrade.
+
+Offline checks covered installation detection, missing executables, saved preferences, search and the English and Chinese layouts at 800×480. No games were launched.

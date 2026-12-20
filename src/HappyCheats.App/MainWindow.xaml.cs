@@ -61,6 +61,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private bool _messageIsError;
     private GameItem? _selected;
     private string _librarySort = "az";
+    private bool _discoveringGames;
+    public bool InstalledOnly { get; private set; } = true;
+    public bool AllGames => !InstalledOnly;
     private Dictionary<string, string> _paths = new();
     private readonly string _settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HappyCheats", "settings.json");
     public ObservableCollection<GameItem> Games { get; } = new();
@@ -182,7 +185,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeComponent();
         if (!captureMode) WindowLayout.Attach(this);
         SizeChanged += (_, _) => { Notify(nameof(IsCompactLayout)); Notify(nameof(SidebarWidth)); };
-        DataContext = this;
         try
         {
             if (File.Exists(_settingsPath)) _paths = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(_settingsPath)) ?? new();
@@ -194,8 +196,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Localization.Language = _paths.TryGetValue("__language", out var language) && language == "en" ? "en" : "zh";
         Labels.Refresh();
         if (_paths.TryGetValue("__xbox_shortcuts", out var controllerSetting) && bool.TryParse(controllerSetting, out var enabled)) _controllerEnabled = enabled;
+        InstalledOnly = _paths.GetValueOrDefault("__library_filter") != "all";
+        DataContext = this;
+        CollectionViewSource.GetDefaultView(Games).Filter = MatchesLibrary;
         SetLibrarySort(_paths.GetValueOrDefault("__library_sort", "az"), persist: false);
-        Library.SelectedIndex = 0;
+        // WPF may defer binding ItemsSource until the window is shown.
+        if (AllGames) Library.SelectedIndex = 0;
+        Activated += (_, _) => { if (_initialized && !_busy && InstalledOnly) RefreshLibrary(); };
         _pollTimer.Tick += async (_, _) => await PollAsync();
         _controllerTimer.Tick += async (_, _) => await PollControllerAsync();
         Closing += (_, e) => { if (_installingUpdate && !_updateHandoff) { e.Cancel = true; _updateWindow?.Activate(); } };
@@ -208,7 +215,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _initialized = true;
         _isolatedUpdates |= preview;
         EnsureUpdateSession();
-        if (preview) { SetMessage("Preview: launch a game to connect its trainer."); return; }
+        if (preview)
+        {
+            // Preview deliberately skips discovery. Keep the whole catalog available for screenshots.
+            SetInstalledOnly(false, persist: false);
+            SetMessage("Preview: launch a game to connect its trainer.");
+            return;
+        }
+        _discoveringGames = true;
         _busy = true;
         RefreshBindings();
         await Task.WhenAll(Games.Select(async game =>
@@ -224,7 +238,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
             catch (Exception error) { game.Status = TrainerStatus.Offline(error.Message); }
         }));
+        _discoveringGames = false;
         _busy = false;
+        RefreshLibrary();
         SetMessage(_selected?.Status.Message ?? "Choose a game to get started.");
         RefreshBindings();
         if (!_captureMode)
@@ -397,7 +413,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public void SelectGame(string id)
     {
         var game = Games.FirstOrDefault(g => string.Equals(g.Id, id, StringComparison.OrdinalIgnoreCase));
-        if (game != null) Library.SelectedItem = game;
+        if (game == null) return;
+        if (!game.SearchText.Contains(SearchBox.Text.Trim(), StringComparison.OrdinalIgnoreCase)) SearchBox.Clear();
+        if (InstalledOnly && !game.GameIsInstalled) SetInstalledOnly(false, persist: false);
+        Library.SelectedItem = game;
     }
 
     public void SetLanguage(string language, bool persist = true)
@@ -409,7 +428,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _updateWindow?.RefreshLanguage();
         _cheatWindow?.RefreshLanguage();
         RefreshBindings();
-        CollectionViewSource.GetDefaultView(Games).Refresh();
+        RefreshLibrary();
     }
 
     private void LanguageClicked(object sender, RoutedEventArgs e)
@@ -436,9 +455,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void GameSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (Library.SelectedItem is not GameItem game) return;
+        if (Library.SelectedItem is GameItem game) SelectLibraryItem(game);
+    }
+
+    private void SelectLibraryItem(GameItem? game)
+    {
+        if (_selected == game) return;
         _controlEpoch++;
-        if (_selected != game && _selected?.Id == "elden-ring")
+        if (_selected?.Id == "elden-ring" && game?.Id != "elden-ring")
         {
             _selected.Module.Deactivate();
             _selected.Status = TrainerStatus.Offline("Elden Ring trainer disconnected. Connect again to enable controls.");
@@ -447,11 +471,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _overlayRequested = false;
         _gameWindow = IntPtr.Zero;
         _gameOverlay?.Hide();
-        _controller.Profile = game.Id is "onimusha" or "dawnwalker" ? game.Id : "shared";
+        _controller.Profile = game?.Id is "onimusha" or "dawnwalker" ? game.Id : "shared";
         _controllerProcessIds.Clear();
         _controller.Poll(false);
         DetailScroll.ScrollToTop();
         Features.Clear();
+        if (game == null)
+        {
+            SetMessage("Choose a game to get started.");
+            RefreshBindings();
+            return;
+        }
         foreach (var definition in game.Module.Definition.Features.Where(f => f.Id != "disable_all"))
         {
             var feature = new FeatureItem(definition, game.Id);
@@ -459,13 +489,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         SetMessage(_initialized ? game.Status.Message : "Finding your games in Steam…");
         RefreshBindings();
-    }
-
-    private void SearchChanged(object sender, TextChangedEventArgs e)
-    {
-        if (Library == null) return;
-        var view = CollectionViewSource.GetDefaultView(Games);
-        view.Filter = item => item is GameItem game && game.SearchText.Contains(SearchBox.Text.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     public void SetLibrarySort(string sort, bool persist = true)
@@ -482,6 +505,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             view.SortDescriptions.Add(new SortDescription(nameof(GameItem.Id), ListSortDirection.Ascending));
         }
         if (persist) { _paths["__library_sort"] = _librarySort; SaveSettings(); }
+        EnsureLibrarySelection();
         Notify(nameof(LibrarySortAscending));
         Notify(nameof(LibrarySortDescending));
     }
@@ -504,6 +528,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 var discovered = await game.Module.DiscoverAsync(installation.Directory);
                 if (_busy || epoch != _controlEpoch) return;
                 game.Installation = discovered; installation = discovered; game.Changed();
+                if (InstalledOnly && !game.GameIsInstalled) { RefreshLibrary(); return; }
             }
             var previous = game.Status;
             game.Toggles.Observe(game.Module.Definition.Features, previous);
@@ -589,6 +614,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private async Task DiscoverAsync(GameItem game, string? directory = null)
     {
         game.Installation = await game.Module.DiscoverAsync(directory);
+        RefreshLibrary();
         game.Status = game.Installation.IsInstalled ? await game.Module.ReadStatusAsync(game.Installation) : TrainerStatus.Offline(game.Installation.Message);
         game.Toggles.Observe(game.Module.Definition.Features, game.Status);
         if (game.Installation.IsInstalled && !_captureMode)
@@ -1040,6 +1066,9 @@ public sealed class GameItem : INotifyPropertyChanged
     internal ToggleContinuity Toggles { get; set; } = new();
     public IGameModule Module { get; }
     public GameInstallation? Installation { get; set; }
+    public bool GameIsInstalled => Installation is { IsInstalled: true } installation
+        && Directory.Exists(installation.Directory)
+        && (Module.GameExecutables.Count == 0 || Module.GameExecutables.Any(executable => File.Exists(Path.Combine(installation.Directory, executable))));
     public TrainerStatus Status { get; set; } = TrainerStatus.Offline();
     public string? LoadedCheatVersion { get; internal set; }
     public string? DownloadedCheatVersion { get; internal set; }
@@ -1066,7 +1095,7 @@ public sealed class GameItem : INotifyPropertyChanged
     public string IconUri => GameArtwork.IconUri(Id).AbsoluteUri;
     public string LogoUri => GameArtwork.LogoUri(Id).AbsoluteUri;
     public string HeroLine => Localization.GameDescription(Module.Definition);
-    public string LibraryDetail => Installation?.IsInstalled == true
+    public string LibraryDetail => GameIsInstalled
         ? Localization.Choose($"{Module.Definition.Features.Count(f => f.Id != "disable_all")} controls · Installed", $"{Module.Definition.Features.Count(f => f.Id != "disable_all")} 项功能 · 游戏已安装")
         : Localization.Choose($"{Module.Definition.Features.Count(f => f.Id != "disable_all")} trainer controls", $"{Module.Definition.Features.Count(f => f.Id != "disable_all")} 项修改器功能");
     public Brush TileBrush => ThemeManager.Brush("RaisedBrush");

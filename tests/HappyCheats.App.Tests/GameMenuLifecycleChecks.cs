@@ -28,6 +28,7 @@ internal static class GameMenuLifecycleChecks
             ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
         try
         {
+            main.SetInstalledOnly(false, persist: false); // Inert modules have no game executables on disk.
             Drain(main);
             main.Games.Clear();
             var firstGame = Item(first);

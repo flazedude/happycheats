@@ -96,8 +96,8 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
             games.TryGetValue(release.Id, out var game);
             var missingFromLibrary = game == null;
             var pendingAddition = !_bundled.ContainsKey(release.Id) && installed.ContainsKey(release.Id)
-                && (game == null || !GameIsInstalled(game) || game.Installation?.TrainerInstalled != true);
-            if (game != null && !GameIsInstalled(game) && !pendingAddition && !_unfinished.Contains(release.Id + "/" + release.Version)) continue;
+                && (game == null || !game.GameIsInstalled || game.Installation?.TrainerInstalled != true);
+            if (game != null && !game.GameIsInstalled && !pendingAddition && !_unfinished.Contains(release.Id + "/" + release.Version)) continue;
             var name = game?.Name ?? release.Name;
             _names[release.Id] = name;
             var current = installed.GetValueOrDefault(release.Id);
@@ -109,10 +109,6 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
             if (row.IsUpdate || pending) Rows.Add(row);
         }
     }
-
-    private static bool GameIsInstalled(GameItem game) => game.Installation is { IsInstalled: true } installation
-        && Directory.Exists(installation.Directory)
-        && (game.Module.GameExecutables.Count == 0 || game.Module.GameExecutables.Any(executable => File.Exists(Path.Combine(installation.Directory, executable))));
 
     public Task CheckAsync() => OperateAsync(async () =>
     {
@@ -145,7 +141,7 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
             row = Rows.SingleOrDefault(x => x.Id == row.Id) ?? throw new IOException(Localization.Choose("No trainer update is available for this installed game. Check again or use its Library setup action.", "此已安装游戏暂无修改器更新，请重新检查或使用游戏库中的安装操作。"));
         }
         var existing = _games().SingleOrDefault(game => game.Id == row.Id);
-        if (existing != null && !GameIsInstalled(existing) && !row.PendingSetup)
+        if (existing != null && !existing.GameIsInstalled && !row.PendingSetup)
             throw new IOException(Localization.Choose("Game installation not found. Use Find in Steam or Browse folder in Library, then check for updates again.", "未找到游戏安装目录。请在游戏库中点击“在 Steam 中查找”或“浏览目录”，然后重新检查更新。"));
         if (row.Release == null) throw new IOException(Localization.Choose("No trainer package is published for this game yet. Use Install / update in its Library page.", "此游戏尚未发布独立修改器包，请在游戏页面点击“安装 / 更新”。"));
         if (row.InstalledVersion != null && ReleaseVersion.Parse(row.InstalledVersion).CompareTo(ReleaseVersion.Parse(row.Release.Version)) > 0)

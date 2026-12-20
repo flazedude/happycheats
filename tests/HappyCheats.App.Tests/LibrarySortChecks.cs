@@ -41,6 +41,7 @@ internal static class LibrarySortChecks
                 context + ": radio indicators differ from the active sort.");
         }
 
+        check(!main.InstalledOnly, "The isolated preview should show every game without running discovery.");
         CheckOrder(reverse: false, "Fresh settings");
         check(main.Selected?.Id == expected[0], "Default selection must be the first alphabetically displayed game.");
         main.SelectGame("stardew");
@@ -118,8 +119,9 @@ internal static class LibrarySortChecks
                         $"{language}/{theme}: library sort button has no accessible name.");
                 }
                 busy.SetValue(main, true); refresh.Invoke(main, null); Layout(main);
-                check(ascending.IsEnabled && descending.IsEnabled && library.IsEnabled,
-                    $"{language}/{theme}: library and sorting must stay clickable while the client is busy.");
+                check(ascending.IsEnabled && descending.IsEnabled && library.IsEnabled
+                    && ((RadioButton)main.FindName("InstalledGamesButton")).IsEnabled && ((RadioButton)main.FindName("AllGamesButton")).IsEnabled,
+                    $"{language}/{theme}: library, filtering and sorting must stay clickable while the client is busy.");
                 busy.SetValue(main, originalBusy); refresh.Invoke(main, null); Layout(main);
                 check(ascending.IsEnabled && descending.IsEnabled, "Sort controls did not recover after busy state.");
                 if (artifacts != null) Capture(main, Path.Combine(artifacts, $"library-sort-{theme}-{language}-800x480.png"));
@@ -132,10 +134,113 @@ internal static class LibrarySortChecks
             main.SetLibrarySort("az", persist: false);
         }
 
+        ValidateFilter(main, artifacts, Click, check);
         ValidatePersistence(root, check);
         return new { Screen = "library-sorting", DefaultAscending = true, ActualRadioClickPath = true,
+            DefaultInstalledOnly = true, InstalledSearchAndRecovery = true,
             SearchPreserved = true, SelectedTrainerPreserved = true, EnglishAndChinese = true,
             NarrowLayoutAndBusyState = true, IsolatedSettingsRoundTrip = true, NoGameOrNetworkActions = true };
+    }
+
+    private static void ValidateFilter(MainWindow main, string? artifacts, Action<RadioButton> click, Action<bool, string> check)
+    {
+        var library = (ListBox)main.FindName("Library");
+        var search = (TextBox)main.FindName("SearchBox");
+        var installed = (RadioButton)main.FindName("InstalledGamesButton");
+        var all = (RadioButton)main.FindName("AllGamesButton");
+        var empty = (FrameworkElement)main.FindName("LibraryEmptyState");
+        var recovery = (Button)main.FindName("ShowAllGamesButton");
+        var count = (TextBlock)main.FindName("LibraryCount");
+        var originals = main.Games.ToDictionary(game => game, game => game.Installation);
+        var parents = main.Games.Single(game => game.Id == "chinese-parents");
+        var farm = main.Games.Single(game => game.Id == "stardew");
+        var missing = main.Games.Single(game => game.Id == "onimusha");
+        var folder = Directory.CreateTempSubdirectory("HappyCheats-library-");
+        var parentsExe = Path.Combine(folder.FullName, "game.exe");
+        var farmExe = Path.Combine(folder.FullName, "Stardew Valley.exe");
+        void Expect(params GameItem[] games)
+        {
+            Layout(main);
+            check(library.Items.Cast<GameItem>().SequenceEqual(games), "Wrong library rows for " + search.Text);
+            check(int.TryParse(count.Text, out var value) && value == games.Length, "Library count did not follow visible rows.");
+            check(installed.IsChecked == main.InstalledOnly && all.IsChecked == !main.InstalledOnly,
+                "Library filter buttons disagree with the active filter.");
+            check(empty.IsVisible == (games.Length == 0), "Library empty state disagrees with visible rows.");
+            if (games.Length != 0)
+                check(main.Selected is { } current && games.Contains(current) && ReferenceEquals(library.SelectedItem, current),
+                    "Selection points outside the filtered list.");
+        }
+        try
+        {
+            foreach (var game in main.Games) game.Installation = null;
+            parents.Installation = new(folder.FullName, "fixture", true, false, false, false, "Unsupported build");
+            farm.Installation = new(folder.FullName, "fixture", false, true, false, true, "");
+            missing.Installation = new(Path.Combine(folder.FullName, "deleted"), "fixture", true, true, false, true, "");
+            File.WriteAllText(farmExe, "inert");
+            click(installed);
+            Expect(); // Missing declared executable, and an executable without a positive discovery.
+            check(main.Selected == null && main.Features.Count == 0, "Empty Installed view kept stale trainer controls.");
+            var captions = new HashSet<string>();
+            foreach (var language in new[] { "en", "zh" })
+            {
+                main.SetLanguage(language, persist: false);
+                Layout(main);
+                var surface = (FrameworkElement)main.Content;
+                foreach (var button in new ContentControl[] { installed, all, recovery })
+                {
+                    var bounds = button.TransformToAncestor(surface).TransformBounds(new Rect(button.RenderSize));
+                    check(button.IsVisible && button.IsEnabled && bounds.Width > 0 && bounds.Height > 0
+                        && new Rect(surface.RenderSize).Contains(bounds), $"{language}: {button.Name} clipped at 800x480.");
+                    check(button.Content is string text && !string.IsNullOrWhiteSpace(text) && captions.Add(button.Name + text),
+                        $"{language}: {button.Name} lacks a localized caption.");
+                }
+                if (artifacts != null) Capture(main, Path.Combine(artifacts, $"library-empty-{language}-800x480.png"));
+            }
+            recovery.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Layout(main);
+            check(!main.InstalledOnly && library.Items.Count == originals.Count && !empty.IsVisible, "Show all games did not restore the catalog.");
+            File.WriteAllText(parentsExe, "inert");
+            farm.Installation = farm.Installation! with { IsInstalled = true };
+            main.SelectGame(missing.Id);
+            click(installed);
+            Expect(parents, farm);
+            main.SelectGame(farm.Id);
+            click((RadioButton)main.FindName("SortDescendingButton"));
+            Expect(farm, parents);
+            if (artifacts != null) Capture(main, Path.Combine(artifacts, "library-installed-zh-800x480.png"));
+            search.Text = " 星露谷 ";
+            Expect(farm);
+            search.Text = "onimusha";
+            Expect();
+            recovery.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Expect(farm, parents);
+            check(main.InstalledOnly && search.Text == "", "Clear search changed the active filter or retained the query.");
+            search.Text = "onimusha";
+            click(all);
+            Expect(missing);
+            check(search.Text == "onimusha" && main.LibrarySortDescending, "Switching filters reset search or sort.");
+            search.Clear();
+            installed.SetCurrentValue(RadioButton.IsCheckedProperty, true);
+            Expect(farm, parents);
+            main.SelectGame(farm.Id);
+            File.Delete(farmExe);
+            main.RefreshLibrary();
+            Expect(parents);
+            parents.Installation = null;
+            main.RefreshLibrary();
+            Expect();
+        }
+        finally
+        {
+            foreach (var (game, original) in originals) game.Installation = original;
+            search.Clear();
+            main.SetInstalledOnly(false, persist: false);
+            main.SetLibrarySort("az", persist: false);
+            main.SelectGame(farm.Id);
+            File.Delete(farmExe);
+            File.Delete(parentsExe);
+            folder.Delete();
+        }
     }
 
     private static void ValidatePersistence(string root, Action<bool, string> check)
@@ -152,14 +257,18 @@ internal static class LibrarySortChecks
         MainWindow? fixture = null;
         try
         {
-            // Construct only: no Show or InitializeAsync, so no game discovery, status polling or network checks.
+            // Unshown fixtures and preview mode skip game discovery, polling and network checks.
             fixture = new MainWindow(dataRoot: root, settingsPath: settings);
             // Unshown WPF windows still defer ItemsSource/SelectedIndex bindings to the dispatcher.
             Layout(fixture);
             check(fixture.LibrarySortAscending, "Existing settings without a sort must default to A to Z.");
+            check(fixture.InstalledOnly && ((ListBox)fixture.FindName("Library")).Items.Count == 0,
+                "Existing settings without a filter must start on Installed before discovery.");
+            fixture.SetInstalledOnly(false);
             fixture.SetLibrarySort("za");
             fixture.Close(); fixture = null;
             var saved = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(settings))!;
+            check(saved.GetValueOrDefault("__library_filter") == "all", "All games preference was not saved.");
             check(saved.GetValueOrDefault("__library_sort") == "za", "Z to A preference was not saved.");
             check(original.All(pair => saved.GetValueOrDefault(pair.Key) == pair.Value), "Saving sort changed unrelated preferences or game paths.");
             fixture = new MainWindow(dataRoot: root, settingsPath: settings);
@@ -167,7 +276,8 @@ internal static class LibrarySortChecks
             var beforeBindings = Describe(fixture, library);
             Layout(fixture);
             var descending = fixture.Games.OrderByDescending(game => game.Module.Definition.Name, StringComparer.InvariantCulture).ToArray();
-            check(fixture.LibrarySortDescending && library.Items.Cast<GameItem>().SequenceEqual(descending)
+            check(!fixture.InstalledOnly && ((RadioButton)fixture.FindName("AllGamesButton")).IsChecked == true
+                && fixture.LibrarySortDescending && library.Items.Cast<GameItem>().SequenceEqual(descending)
                 && ReferenceEquals(fixture.Selected, descending[0]),
                 "Saved Z to A preference or its initial selection was not restored. Before binding drain: " + beforeBindings
                 + "; after: " + Describe(fixture, library) + "; expected=" + string.Join(",", descending.Select(game => game.Id)));
@@ -184,7 +294,23 @@ internal static class LibrarySortChecks
                 .SequenceEqual(fixture.Games.OrderBy(game => game.Module.Definition.Name, StringComparer.InvariantCulture).Select(game => game.Id)),
                 "Invalid saved sort must safely fall back to A to Z. Actual: " + Describe(fixture, (ListBox)fixture.FindName("Library")));
             check(File.ReadAllText(settings) == before, "Reading an invalid preference rewrote the settings file.");
+            fixture.SetInstalledOnly(true);
             fixture.Close(); fixture = null;
+            saved = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(settings))!;
+            check(saved.GetValueOrDefault("__library_filter") == "installed", "Installed games preference was not saved.");
+            foreach (var filter in new[] { "installed", "invalid-old-value" })
+            {
+                saved["__library_filter"] = filter;
+                File.WriteAllText(settings, JsonSerializer.Serialize(saved));
+                fixture = new MainWindow(dataRoot: root, settingsPath: settings);
+                Layout(fixture);
+                check(fixture.InstalledOnly, "Installed or unknown filter should show installed games only.");
+                fixture.InitializeAsync(preview: true).GetAwaiter().GetResult();
+                Layout(fixture);
+                check(!fixture.InstalledOnly && File.ReadAllText(settings) == JsonSerializer.Serialize(saved),
+                    "Opening a preview should show All without writing filter preferences.");
+                fixture.Close(); fixture = null;
+            }
         }
         finally
         {

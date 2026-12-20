@@ -55,6 +55,7 @@ internal static class Program
             Check(app.Windows.Count == 1, "App startup unexpectedly created another window.");
             if (args.Contains("--toggle-continuity")) Results.Add(ToggleContinuityChecks.Run(main, root));
             else if (args.Contains("--clickable")) Results.Add(ClickableControlsChecks.Run(main, root));
+            else if (args.Contains("--library")) Results.Add(LibrarySortChecks.Run(main, root, artifacts, Check));
             else if (args.Contains("--cheat-updates")) Results.Add(CheatUpdateUiChecks.Run(main, artifacts));
             else if (args.Contains("--crimson"))
             {

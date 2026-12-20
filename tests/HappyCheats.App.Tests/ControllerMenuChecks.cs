@@ -39,6 +39,7 @@ internal static class ControllerMenuChecks
         var fixtures = new List<FixtureModule>();
         try
         {
+            main.SetInstalledOnly(false, persist: false); // Exercise every module without real installations.
             Drain(main);
             var checkbox = LogicalDescendants(main).OfType<CheckBox>().Single(control =>
                 BindingOperations.GetBinding(control, ToggleButton.IsCheckedProperty)?.Path.Path == nameof(MainWindow.ControllerEnabled));

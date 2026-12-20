@@ -1,6 +1,5 @@
 using System.IO;
 using System.Windows;
-using System.Windows.Data;
 using System.Windows.Controls;
 using HappyCheats.Core;
 using HappyCheats.Core.Cheats;
@@ -120,8 +119,8 @@ public partial class MainWindow
                     transferred = true;
                 }
                 throw new IOException(Localization.Choose(
-                $"{release.Name} downloaded, but its game folder was not found. Select the game in Library, use Find in Steam or Browse folder, then click Update again to finish.",
-                $"《{release.Name}》修改器已下载，但未找到游戏目录。请在游戏库中选择游戏，点击“在 Steam 中查找”或“浏览目录”，然后再次点击“更新”完成安装。"));
+                $"{release.Name} downloaded, but its game folder was not found. Choose All games in Library, select the game, use Find in Steam or Browse folder, then click Update again to finish.",
+                $"《{release.Name}》修改器已下载，但未找到游戏目录。请在游戏库的“全部游戏”中选择游戏，点击“在 Steam 中查找”或“浏览目录”，然后再次点击“更新”完成安装。"));
             }
             RequireClosed(installation, release.Name);
             if (!installation.Compatible) throw new IOException(Localization.Message(installation.Message));
@@ -144,7 +143,6 @@ public partial class MainWindow
             var item = new GameItem(replacement) { Installation = installation,
                 Toggles = previous?.Toggles ?? new(),
                 Status = await replacement.ReadStatusAsync(installation), LoadedCheatVersion = release.Version };
-            var selected = _selected == previous && previous != null;
             if (previous != null) Games[Games.IndexOf(previous)] = item;
             else Games.Add(item);
             transferred = true;
@@ -154,8 +152,7 @@ public partial class MainWindow
             RefreshCheatVersions();
             item.DownloadedCheatVersion = release.Version;
             item.Changed();
-            CollectionViewSource.GetDefaultView(Games).Refresh();
-            if (selected) Library.SelectedItem = item;
+            RefreshLibrary();
             var message = release.Id == "elden-ring" ? Localization.Choose(
                 "Elden Ring trainer updated. Use Offline launch, then Connect trainer after loading your game.", "艾尔登法环修改器已更新。请离线启动游戏，加载后点击“连接修改器”。")
                 : Localization.Choose($"{release.Name} {release.Version} updated and installed. Ready to play — launch the game from Library.",
@@ -171,8 +168,8 @@ public partial class MainWindow
                 Games.Add(new GameItem(replacement) { Installation = discovered,
                     LoadedCheatVersion = release.Version, Status = TrainerStatus.Offline(error.Message) });
                 transferred = true;
-                CollectionViewSource.GetDefaultView(Games).Refresh();
             }
+            RefreshLibrary();
             throw;
         }
         finally

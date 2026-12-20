@@ -2,7 +2,15 @@
 
 **[Download the latest release / 下载最新版本](https://github.com/flazedude/happycheats/releases/latest)** · [Home](README.md) · [中文首页](README.zh-CN.md)
 
-## Latest · 0.3.75
+## Latest · 0.3.76
+
+The Library defaults to games installed on this PC. Switch to **All games** to browse every trainer. Search, sorting and the count follow your view, and each PC remembers it.
+
+游戏库默认只显示本机已安装的游戏。选择“全部游戏”可浏览所有修改器。搜索、排序和数量会随筛选结果更新，每台电脑单独记住你的选择。
+
+[English](docs/releases/0.3.76.en.txt) · [中文](docs/releases/0.3.76.zh.txt)
+
+## 0.3.75
 
 Client and trainer updates find both LAN mirrors after DHCP address changes. GitHub remains available for checks and downloads. The updated host task follows the current home LAN address.
 

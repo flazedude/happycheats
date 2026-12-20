@@ -4,11 +4,11 @@ Windows 游戏修改器合集，内置 21 款游戏、中英双语和统一游�
 
 **[下载 HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [最新发行版](https://github.com/flazedude/happycheats/releases/latest) · [更新日志](CHANGELOG.md) · [English](README.md)
 
-## 最新版本 · 0.3.75
+## 最新版本 · 0.3.76
 
-家庭局域网 IP 地址变化后，HappyCheats 现在能自动找到 JACK-PC 和 GPD-PC。客户端和游戏库仍会检查 GitHub 上的最新签名版本，局域网不可用时可从 GitHub 下载。其他电脑在“客户端更新”中选择“重启并安装”即可。只有提供下载的电脑才需要[更新局域网服务](docs/lan-updates.md)。
+游戏库默认选择“已安装”，只显示本机已检测到的游戏，即使尚未安装对应的修改器也会显示。点击排序上方的“全部游戏”可查看完整列表。如果有游戏未被识别，请在完整列表中选择它，再点击“扫描 Steam”或“选择文件夹”。每台电脑会单独记住你的选择。
 
-[完整更新说明](docs/releases/0.3.75.zh.txt)
+[完整更新说明](docs/releases/0.3.76.zh.txt)
 
 **[甜蜜冰淇淋](docs/livin-cream.md)** 支持已检查的 IL2CPP 版本，直接分发各项操作。本次完整客户端包含 1.0.5 包。
 
