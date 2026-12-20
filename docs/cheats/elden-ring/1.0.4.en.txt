@@ -1,0 +1,7 @@
+Elden Ring 1.0.4 • Installation detection
+
+HappyCheats now keeps the detected game folder and Steam build visible when Windows denies access to the running game. Updates still require the game to be closed. The trainer continues to check the executable and the offline session before connecting.
+
+If an older trainer shows a missing folder, close Elden Ring and choose Library → All games → Elden Ring → Find in Steam. Then choose Update beside Sort. Requires HappyCheats 0.3.69 or newer. The client EXE and all 36 controls are unchanged.
+
+Checked discovery on Steam build 25827938 with the game closed. Offline tests simulated denied access, a rescan, an unsupported executable and a missing folder. No game was launched or connected and no saves were accessed.

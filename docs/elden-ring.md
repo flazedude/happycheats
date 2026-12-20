@@ -1,16 +1,18 @@
 # Elden Ring
 
-HappyCheats **Elden Ring 1.0.3** provides **36 controls** for offline single-player on Steam (App ID 1245620). The experimental runtime and profile **0.3.0** target worldwide App **1.17.2**, Windows file **2.7.2.0**. Nightreign is a different game.
+HappyCheats **Elden Ring 1.0.4** provides **36 controls** for offline single-player on Steam (App ID 1245620). The experimental runtime and profile **0.3.0** target worldwide App **1.17.2**, Windows file **2.7.2.0**. Nightreign is a different game.
 
 **Back up your save before editing your character.** The game may autosave changes to runes, level, attributes and location. Level and each base attribute are separate fields. Changing one leaves the others alone and can make a character inconsistent. Keep modified characters offline. There is no guarantee against penalties if you later go online.
 
 ## Install and connect
 
-1. Close Elden Ring. In HappyCheats **0.3.69 or newer**, open **Library → Update** beside Sort and update Elden Ring. This independent package leaves the client version and standalone EXE unchanged.
+1. Close Elden Ring. If an older trainer reports a missing installation, choose **Library → All games → Elden Ring → Find in Steam** while the game is closed. In HappyCheats **0.3.69 or newer**, open **Library → Update** beside Sort and update Elden Ring. This independent package leaves the client version and standalone EXE unchanged.
 2. Keep Steam running under the account that owns the game. Use **Find in Steam** or select the installation folder or its `Game` subfolder.
 3. Choose **Offline launch**. Load an offline single-player character and choose **Connect trainer**. Keep the page open. Leaving it disconnects the memory session. Reconnecting always takes an explicit click.
 4. Use the client buttons or the shared menu. Press **Ctrl+Del**, or with Xbox shortcuts enabled, **hold Menu (☰) for 350 ms, then tap RB**. Mouse and keyboard operate the menu in windowed or borderless play. Buttons remain clickable and report unmet requirements when used.
 5. Use **Disable all** to stop toggles, or **Disconnect trainer** to end the connection. Close the game before returning to ordinary Steam launch.
+
+If Windows denies access to a running game, version 1.0.4 keeps the detected folder and Steam build visible. HappyCheats treats the game as running until it can confirm that it is closed. Close Elden Ring yourself before updating. A detected folder alone does not establish a trainer connection.
 
 ## Choosing protection
 

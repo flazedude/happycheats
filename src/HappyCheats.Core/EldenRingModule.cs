@@ -71,17 +71,28 @@ public sealed class EldenRingModule(string baseDirectory) : IGameModule, IFeatur
     private static (string Directory, string Build) FindGame(string? directory) => FindSteam("1245620", Executable,
         string.IsNullOrWhiteSpace(directory) ? null : NormalizeDirectory(directory));
 
-    public Task<GameInstallation> DiscoverAsync(string? directory = null) => Task.Run(() =>
+    public Task<GameInstallation> DiscoverAsync(string? directory = null) =>
+        Task.Run(() => Discover(directory, static root => Processes(root, Executable).Length > 0));
+
+    internal GameInstallation Discover(string? directory, Func<string, bool> isRunning)
     {
         try
         {
             var game = FindGame(directory);
-            var running = Processes(game.Directory, Executable).Length > 0;
+            bool running;
+            var message = "Bundled Elden Ring trainer ready. Offline launch, then Connect trainer. Gameplay is unverified.";
+            try { running = isRunning(game.Directory); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception)
+            {
+                // A protected process can deny inspection after Steam has already located the game.
+                // Treat it as running for update safety. Connect still checks process ownership itself.
+                running = true;
+                message = "Elden Ring found. Cannot inspect the running game. Close it, then use Offline launch before connecting. / 已找到艾尔登法环。无法检查运行中的游戏，请关闭游戏后使用离线启动，再连接修改器。";
+            }
             try
             {
                 EldenRingProfile.Load(package).VerifyExecutable(SafePath(game.Directory, Executable));
-                lock (gate) return new GameInstallation(game.Directory, game.Build, true, connection != null, running, true,
-                    "Bundled Elden Ring trainer ready. Offline launch, then Connect trainer. Gameplay is unverified.");
+                lock (gate) return new GameInstallation(game.Directory, game.Build, true, connection != null, running, true, message);
             }
             catch (Exception error) when (Expected(error))
             {
@@ -92,7 +103,7 @@ public sealed class EldenRingModule(string baseDirectory) : IGameModule, IFeatur
         {
             return new GameInstallation(directory ?? "", "", false, false, false, false, error.Message);
         }
-    });
+    }
 
     public Task InstallAsync(GameInstallation installation, IProgress<string>? progress = null) => Task.Run(() =>
     {

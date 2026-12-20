@@ -33,6 +33,38 @@ internal static class EldenRingTests
             Assert(EldenRingModule.NormalizeDirectory(Path.Combine(fixture.Game, "Game")) == fixture.Game);
             Assert(File.ReadAllText(fixture.Executable) == "fixture, not executable");
         });
+        Run("Elden Ring keeps a verified installation when running game inspection is denied", () =>
+        {
+            using var fixture = new Fixture();
+            fixture.CreatePackage();
+            fixture.VersionedExecutable(2, 7, 2, 0);
+            using var module = new EldenRingModule(fixture.Root);
+            var before = ModuleIO.Hash(fixture.Executable);
+            var found = module.Discover(Path.GetDirectoryName(fixture.Executable), root =>
+            {
+                Assert(root == fixture.Game);
+                throw new IOException("Cannot inspect the running game.", new System.ComponentModel.Win32Exception(5));
+            });
+            Assert(found.Directory == fixture.Game && found.IsInstalled && found.Compatible && found.IsRunning);
+            Assert(!found.TrainerInstalled && module.ConnectedProcessId == 0);
+            Assert(found.Message.Contains("Cannot inspect the running game") && found.Message.Contains("Offline launch"));
+            var closed = module.Discover(found.Directory, _ => false);
+            Assert(closed.IsInstalled && closed.Compatible && !closed.IsRunning && !closed.TrainerInstalled);
+            Assert(!closed.Message.Contains("Cannot inspect the running game"));
+            Assert(before == ModuleIO.Hash(fixture.Executable));
+        });
+        Run("Elden Ring process inspection failures cannot hide an unsupported build or invent a folder", () =>
+        {
+            using var fixture = new Fixture();
+            fixture.CreatePackage();
+            fixture.VersionedExecutable(2, 7, 1, 0);
+            using var module = new EldenRingModule(fixture.Root);
+            var found = module.Discover(fixture.Game, _ => throw new UnauthorizedAccessException());
+            Assert(found.IsInstalled && found.IsRunning && !found.Compatible && !found.TrainerInstalled);
+            Assert(found.Message.Contains("Unsupported Elden Ring executable"));
+            var missing = module.Discover(Path.Combine(fixture.Root, "missing"), _ => throw new Exception("Unexpected probe"));
+            Assert(!missing.IsInstalled && !missing.Compatible && !missing.IsRunning);
+        });
         Run("Elden Ring missing payload blocks discovery readiness without writing game files", () =>
         {
             using var fixture = new Fixture();
