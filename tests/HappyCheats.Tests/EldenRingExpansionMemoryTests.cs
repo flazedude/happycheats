@@ -2,12 +2,16 @@ using HappyCheats.Core.EldenRing;
 
 namespace HappyCheats.Tests;
 
-internal static class EldenRingExpansionMemoryTests
+internal static partial class EldenRingExpansionMemoryTests
 {
     private static int passed, failed;
     internal static int RunAll()
     {
         passed = failed = 0;
+        RunEditorTests();
+        RunExtraRefillTests();
+        RunFlagTests();
+        RunPositionTests();
         Run("rune edits change only the verified current rune count", () =>
         {
             using var f = new Fixture();

@@ -15,14 +15,14 @@ internal static class EldenRingTests
             using var module = new EldenRingModule(".");
             var definition = module.Definition;
             Assert(definition.Id == "elden-ring" && definition.AppId == "1245620");
-            Assert(definition.Features.Select(feature => feature.Id).SequenceEqual(new[] { "er_health", "er_fp", "er_stamina", "er_restore", "er_damage_protection", "er_consumables", "er_runes" }));
-            Assert(definition.Features.Take(3).All(feature => feature.IsToggle));
-            Assert(!definition.Features.Last().IsToggle);
+            Assert(definition.Features.Count == 36 && definition.Features.Select(f => f.Id).Distinct().Count() == 36);
+            Assert(definition.Features.Take(4).Select(f => f.Id).SequenceEqual(new[] { "er_health", "er_fp", "er_stamina", "er_restore" }));
+            Assert(definition.Features.Count(f => f.IsToggle) == 16 && definition.Features.Count(f => f.Number != null) == 12);
             Assert(definition.Features.Take(4).Select(feature => feature.Hotkey).Distinct().Count() == 4);
             Assert(definition.Features.Skip(4).All(feature => feature.Hotkey == ""));
-            Assert(definition.Features.Skip(4).Take(2).All(feature => feature.IsToggle));
-            Assert(module is IFeatureValueModule && definition.Features.Last().Number is { Minimum: 0, Maximum: 999_999_999, Step: 1 });
-            Assert(definition.Features.Last().ChoiceValueKey == "Runes / 卢恩");
+            var runes = definition.Features.Single(item => item.Id == "er_runes");
+            Assert(module is IFeatureValueModule && runes.Number is { Minimum: 0, Maximum: 999_999_999, Step: 1 });
+            Assert(runes.ChoiceValueKey == "Runes / 卢恩");
             Assert(definition.Features[0].Description.Contains("lethal damage", StringComparison.OrdinalIgnoreCase));
         });
         Run("Elden Ring accepts root and Game folder selections without editing either", () =>
@@ -312,6 +312,84 @@ internal static class EldenRingTests
             Assert(!status.Ready);
             AssertOff(status);
         });
+        Run("every advertised toggle has an explicit command and independent Off", () =>
+        {
+            foreach (var toggle in EldenRingModule.Catalog.Features.Where(f => f.IsToggle))
+            {
+                var runtime = new FakeRuntime();
+                using var session = new EldenRingSession(runtime);
+                Fails(() => EldenRingSession.ValidateCommand(toggle.Id, null));
+                var status = session.Command(session.Poll(), toggle.Id, true);
+                Assert(status.Enabled[toggle.Id] && status.Enabled.Values.Count(on => on) == 1);
+                Assert(session.Poll().Enabled[toggle.Id]);
+                AssertOff(session.Command(status, toggle.Id, false));
+                var count = runtime.Extra.Count + runtime.Writes.Count + runtime.FlagWrites.Count;
+                AssertOff(session.Poll());
+                Assert(count == runtime.Extra.Count + runtime.Writes.Count + runtime.FlagWrites.Count);
+            }
+        });
+        Run("one-shot commands and editors dispatch once and never replay after replacement", () =>
+        {
+            foreach (var action in EldenRingModule.Catalog.Features.Where(f => !f.IsToggle))
+            {
+                var runtime = new FakeRuntime();
+                using var session = new EldenRingSession(runtime);
+                var before = session.Poll();
+                Fails(() => EldenRingSession.ValidateCommand(action.Id, true));
+                if (action.Number is { } range)
+                {
+                    Fails(() => EldenRingSession.ValidateCommand(action.Id, null));
+                    foreach (var invalid in new[] { range.Minimum - 1, range.Maximum + 1, range.Minimum + 0.1m })
+                        Fails(() => EldenRingSession.ValidateValue(action.Id, invalid));
+                    AssertOff(session.SetValue(before, action.Id, decimal.ToInt32(range.DefaultValue)));
+                }
+                else AssertOff(session.Command(before, action.Id, null));
+                if (action.Id is "er_heal_once" or "er_fp_once" or "er_stamina_once")
+                    Assert(runtime.Writes.Single() == (action.Id == "er_heal_once", action.Id == "er_fp_once", action.Id == "er_stamina_once"));
+                AssertOff(session.Poll());
+                runtime.State = Live("new-player");
+                AssertOff(session.Poll());
+                if (action.Number != null) Fails(() => session.SetValue(before, action.Id, decimal.ToInt32(action.Number.DefaultValue)));
+                else Fails(() => session.Command(before, action.Id, null));
+                Assert(runtime.Extra.Count + runtime.Writes.Count + runtime.RuneWrites.Count == 1);
+                if (runtime.Extra.Count != 0) Assert(runtime.Extra.Single() == action.Id);
+            }
+        });
+        Run("temporarily missing poise pauses that request without dropping health or repeating writes", () =>
+        {
+            var runtime = new FakeRuntime();
+            using var session = new EldenRingSession(runtime);
+            var status = session.Command(session.Poll(), "er_health", true);
+            status = session.Command(status, "er_poise", true);
+            runtime.State = runtime.State with { ExtraValues = new Dictionary<string, string> { ["available_er_poise"] = "false" } };
+            var waiting = session.Poll();
+            Assert(waiting.Connected && waiting.Ready && waiting.Enabled["er_health"] && !waiting.Enabled["er_poise"]);
+            Assert(waiting.SessionId != status.SessionId && waiting.SessionId == session.Poll().SessionId);
+            Assert(waiting.Values["available_er_poise"] == "false" && runtime.Extra.Count == 1);
+            runtime.State = runtime.State with { ExtraValues = null };
+            var ready = session.Poll();
+            Assert(!ready.Enabled["er_poise"] && runtime.Extra.Count == 1);
+            Assert(session.Command(ready, "er_poise", true).Enabled["er_poise"] && runtime.Extra.Count == 2);
+        });
+        Run("invulnerability recovers cleared bits and stops through loading until restored explicitly", () =>
+        {
+            var runtime = new FakeRuntime();
+            using var session = new EldenRingSession(runtime);
+            var current = session.Command(session.Poll(), "er_invulnerability", true);
+            Assert(session.Poll().Enabled["er_invulnerability"] && runtime.FlagWrites.Count == 1);
+            runtime.State = runtime.State with { ResourceFlags = 1 };
+            Assert(session.Poll().Enabled["er_invulnerability"] && runtime.FlagWrites.Count == 2);
+            runtime.State = new(false, "");
+            AssertOff(session.Poll());
+            AssertOff(session.Command(current, "er_invulnerability", false));
+            runtime.State = Live();
+            AssertOff(session.Poll());
+            Assert(runtime.FlagWrites.Select(write => write.Enabled).SequenceEqual(new[] { true, true, false }));
+            current = session.Command(session.Poll(), "er_invulnerability", true);
+            session.Command(current, "er_free_fp", true);
+            AssertOff(session.Command(current, "disable_all", null));
+            Assert(runtime.State.ResourceFlags == 0);
+        });
         Run("Elden Ring command schema rejects unknown, missing and extraneous toggle intent", () =>
         {
             foreach (var feature in new[] { "er_health", "er_fp", "er_stamina", "er_damage_protection", "er_consumables" })
@@ -589,6 +667,11 @@ internal static class EldenRingTests
         public bool IgnoreFlags, FlagsError, CleanupError;
         public Func<EldenRingState, EldenRingState>? AfterRefill;
         public List<(bool Health, bool FP, bool Stamina)> Writes { get; } = [];
+        public List<string> Extra { get; } = [];
+        public EldenRingState SetEditor(EldenRingState expected, string feature, int value) { Extra.Add(feature); return State; }
+        public EldenRingState Position(EldenRingState expected, string feature) { Extra.Add(feature); return State; }
+        public void ClearPositions() { }
+        public EldenRingState RefillExtra(EldenRingState expected, string feature) { Extra.Add(feature); return State; }
         public List<int> RuneWrites { get; } = [];
         public List<(string Feature, bool Enabled)> FlagWrites { get; } = [];
         public EldenRingState Read() => ReadError ? throw new IOException("fixture read failed") : State;
@@ -609,14 +692,20 @@ internal static class EldenRingTests
         {
             if (FlagsError) throw new IOException("fixture flag failed");
             FlagWrites.Add((featureId, enabled));
-            if (!IgnoreFlags) State = featureId == "er_damage_protection"
+            if (IgnoreFlags) return State;
+            if (EldenRingMemory.ResourceMasks.TryGetValue(featureId, out var mask))
+            {
+                var flags = State.ResourceFlags ?? 0;
+                State = State with { ResourceFlags = (byte)(enabled ? flags | mask : flags & ~mask) };
+            }
+            else State = featureId == "er_damage_protection"
                 ? State with { DamageProtected = enabled } : State with { UnlimitedConsumables = enabled };
             return State;
         }
         public void ReleasePlayerFlags()
         {
             if (CleanupError) throw new IOException("fixture cleanup failed");
-            State = State with { DamageProtected = false, UnlimitedConsumables = false };
+            State = State with { DamageProtected = false, UnlimitedConsumables = false, ResourceFlags = 0 };
         }
         public void Dispose() => Disposals++;
     }
@@ -711,13 +800,13 @@ internal static class EldenRingTests
         {
             Directory.CreateDirectory(Package);
             ModuleIO.WriteJson(Path.Combine(Package, "profile.json"), new {
-                schemaVersion = 1, id = "elden-ring-ww-2.7.2.0-controls-v2", fileVersion,
+                schemaVersion = 1, id = "elden-ring-ww-2.7.2.0-controls-v3", fileVersion,
                 gameVersion = "1.17.2", gameplayVerified
             });
             File.WriteAllText(Path.Combine(Package, "ThirdPartyNotices.txt"), "Fixture notices.");
             Manifest();
         }
-        public void Manifest(string[]? paths = null, string version = "0.2.0")
+        public void Manifest(string[]? paths = null, string version = "0.3.0")
         {
             paths ??= ["profile.json", "ThirdPartyNotices.txt"];
             ModuleIO.WriteJson(Path.Combine(Package, "package.json"), new {

@@ -8,16 +8,33 @@ namespace HappyCheats.Core.EldenRing;
 
 public sealed record EldenRingState(bool Ready, string Context, int Health = 0, int MaxHealth = 0,
     int FP = 0, int MaxFP = 0, int Stamina = 0, int MaxStamina = 0,
-    int? Runes = null, bool DamageProtected = false, bool UnlimitedConsumables = false);
+    int? Runes = null, bool DamageProtected = false, bool UnlimitedConsumables = false, byte? ResourceFlags = null,
+    IReadOnlyDictionary<string, string>? ExtraValues = null)
+{
+    internal bool HasPlayerFlags { get; init; }
+    internal bool FlagActive(string id) => id switch
+    {
+        "er_damage_protection" => DamageProtected,
+        "er_consumables" => UnlimitedConsumables,
+        _ => ResourceFlags is byte flags && EldenRingMemory.ResourceMasks.TryGetValue(id, out var mask) && (flags & mask) == mask
+    };
+}
 
 /// <summary>Guarded resource, rune and owned debug-flag operations for a verified offline local player.</summary>
-public sealed class EldenRingMemory : IDisposable
+public sealed partial class EldenRingMemory : IDisposable
 {
     public const int MaximumRunes = 999999999;
     // Layout facts are independently described by the pinned fromsoftware-rs and Grand Archives sources.
     internal const int PlayerFlagsOffset = 0x538, PlayerGameDataOffset = 0x580,
         MainPlayerGameDataOffset = 0x8, RuneCountOffset = 0x6C;
     private const uint DamageProtectionMask = 1u << 3, ConsumablesMask = 1u << 16;
+    private const int ResourceFlagsOffset = 0x19B;
+    internal static readonly IReadOnlyDictionary<string, byte> ResourceMasks = new Dictionary<string, byte>
+    {
+        ["er_invulnerability"] = 0x03, // NoDead + NoDamage, distinct from the incoming-hit flag
+        ["er_free_fp"] = 0x04,
+        ["er_free_stamina"] = 0x08
+    };
     internal interface IMemory : IDisposable
     {
         byte[] Read(long address, int length);
@@ -28,8 +45,8 @@ public sealed class EldenRingMemory : IDisposable
     private readonly long image;
     private bool disposed;
     private readonly object gate = new();
-    private string flagsOwner = "";
-    private readonly Dictionary<uint, bool> originalFlags = [];
+    private sealed record OwnedFlag(string Owner, long Data, uint Original);
+    private readonly Dictionary<string, OwnedFlag> originalFlags = [];
     internal EldenRingMemory(IMemory memory, long image) { this.memory = memory; this.image = image; }
 
     public static EldenRingMemory Open(int processId, DateTime started, string executablePath, EldenRingProfile profile)
@@ -56,8 +73,23 @@ public sealed class EldenRingMemory : IDisposable
         }
     }
 
-    public EldenRingState Read() { lock (gate) return Capture().State; }
-    private sealed record CaptureResult(EldenRingState State, long Data, long Player = 0, string PlayerContext = "");
+    public EldenRingState Read() { lock (gate) return WithStatusValues(Capture()); }
+
+    private EldenRingState WithStatusValues(CaptureResult capture)
+    {
+        if (!capture.State.Ready) return capture.State;
+        var values = new Dictionary<string, string>();
+        ReadEditorValues(capture, values);
+        // Let the shared client wait to restore only the toggles whose current targets are missing.
+        if (capture.PlayerContext.Length == 0 || !capture.State.HasPlayerFlags)
+            values["available_er_damage_protection"] = values["available_er_consumables"] = "false";
+        if (capture.PlayerContext.Length == 0 || capture.State.ResourceFlags == null)
+            foreach (var id in ResourceMasks.Keys) values["available_" + id] = "false";
+        ReadRefillAvailability(capture, values);
+        return capture.State with { ExtraValues = values };
+    }
+
+    private sealed record CaptureResult(EldenRingState State, long Data, long Player = 0, long Modules = 0, string PlayerContext = "");
     private CaptureResult Capture()
     {
         var capture = CaptureCore();
@@ -70,18 +102,25 @@ public sealed class EldenRingMemory : IDisposable
         }
         // Absence is not proof of replacement. Keep original-bit bookkeeping, without ever
         // dereferencing the remembered address, until a current player can be identified again.
-        if (flagsOwner.Length != 0 && capture.PlayerContext.Length != 0 && flagsOwner != capture.PlayerContext)
-        {
-            originalFlags.Clear();
-            flagsOwner = "";
-        }
         if (capture.Player == 0) return capture;
+        if (capture.PlayerContext.Length != 0 && originalFlags.Count != 0)
+        {
+            foreach (var (id, owned) in originalFlags.ToArray())
+                if (owned.Owner != capture.PlayerContext || (owned.Data != 0 && capture.Data != 0 && owned.Data != capture.Data))
+                    originalFlags.Remove(id);
+        }
         var state = capture.State;
+        if (capture.Data != 0)
+        {
+            state = state with { Context = $"{state.Context}:{capture.PlayerContext}" };
+            try { state = state with { ResourceFlags = memory.Read(capture.Data + ResourceFlagsOffset, 1)[0] }; }
+            catch (Exception error) when (OptionalTargetError(error)) { }
+        }
         // New optional targets cannot veto the original resource-only controls.
         try
         {
             var flags = UInt32(capture.Player + PlayerFlagsOffset);
-            state = state with { DamageProtected = (flags & DamageProtectionMask) != 0,
+            state = state with { HasPlayerFlags = true, DamageProtected = (flags & DamageProtectionMask) != 0,
                 UnlimitedConsumables = (flags & ConsumablesMask) != 0 };
         }
         catch (Exception error) when (OptionalTargetError(error)) { }
@@ -135,7 +174,7 @@ public sealed class EldenRingMemory : IDisposable
         var sp = BitConverter.ToInt32(bytes, 0x1C); var maxSp = BitConverter.ToInt32(bytes, 0x20);
         ValidateResource(hp, maxHp); ValidateResource(fp, maxFp); ValidateResource(sp, maxSp);
         var context = $"{game:X}:{session:X}:{steam:X}:{world:X}:{player:X}:{modules:X}:{data:X}";
-        return new(new(hp > 0, context, hp, maxHp, fp, maxFp, sp, maxSp), data, player);
+        return new(new(hp > 0, context, hp, maxHp, fp, maxFp, sp, maxSp), data, player, modules);
     }
 
     internal static void ValidateResource(int current, int maximum)
@@ -157,17 +196,33 @@ public sealed class EldenRingMemory : IDisposable
     }
 
     private sealed record RuneLocation(long PlayerData, long Address, int Runes);
-    private RuneLocation RuneTarget(CaptureResult capture)
+    private long OwnedModule(CaptureResult capture, int offset, string name)
     {
-        if (capture.Player == 0) throw new IOException("Elden Ring rune target is unavailable. Load a local character.");
+        if (capture.Modules == 0 || capture.Player == 0)
+            throw new IOException($"Elden Ring {name} is unavailable. Load a local character.");
+        var module = Pointer(capture.Modules + offset);
+        if (module == 0 || Pointer(module + 8) != capture.Player)
+            throw new IOException($"Elden Ring {name} does not belong to the local character.");
+        return module;
+    }
+
+    private long MainPlayerData(CaptureResult capture)
+    {
+        if (capture.Player == 0) throw new IOException("Elden Ring character data is unavailable. Load a local character.");
         var manager = Pointer(image + EldenRingProfile.GameDataRva);
-        if (manager == 0) throw new IOException("Elden Ring GameDataMan rune target is unavailable.");
+        if (manager == 0) throw new IOException("Elden Ring GameDataMan player data is unavailable.");
         var data = Pointer(manager + MainPlayerGameDataOffset);
         if (data == 0 || Pointer(capture.Player + PlayerGameDataOffset) != data)
-            throw new IOException("Elden Ring rune data does not match the current local character.");
+            throw new IOException("Elden Ring player data does not match the current local character.");
         // PlayerGameData::game_data_man_index and is_main_player positively identify the host slot.
         if (Int32(data + 0xD0) != 0 || memory.Read(data + 0x8F0, 1)[0] != 1)
-            throw new IOException("Elden Ring rune data is not the main local player's data.");
+            throw new IOException("Elden Ring player data is not the main local player's data.");
+        return data;
+    }
+
+    private RuneLocation RuneTarget(CaptureResult capture)
+    {
+        var data = MainPlayerData(capture);
         var runes = Int32(data + RuneCountOffset);
         if (runes is < 0 or > MaximumRunes) throw new IOException("Elden Ring rune count is outside the supported range.");
         return new(data, data + RuneCountOffset, runes);
@@ -196,57 +251,59 @@ public sealed class EldenRingMemory : IDisposable
         }
     }
 
-    private static uint FlagMask(string featureId) => featureId switch
-    {
-        "er_damage_protection" => DamageProtectionMask,
-        "er_consumables" => ConsumablesMask,
-        _ => throw new ArgumentException("Unknown Elden Ring player flag.", nameof(featureId))
-    };
+    internal static bool IsPlayerFlag(string id) =>
+        id is "er_damage_protection" or "er_consumables" || ResourceMasks.ContainsKey(id);
 
     public EldenRingState SetPlayerFlag(EldenRingState expected, string featureId, bool enabled)
     {
-        var mask = FlagMask(featureId);
+        bool resource = ResourceMasks.TryGetValue(featureId, out var resourceMask);
+        uint mask = featureId switch
+        {
+            "er_damage_protection" => DamageProtectionMask,
+            "er_consumables" => ConsumablesMask,
+            _ when resource => resourceMask,
+            _ => throw new ArgumentException("Unknown Elden Ring player flag.", nameof(featureId))
+        };
+        long Address(CaptureResult c) => resource ? c.Data + ResourceFlagsOffset : c.Player + PlayerFlagsOffset;
+        uint ReadFlags(CaptureResult c) => resource ? memory.Read(Address(c), 1)[0] : UInt32(Address(c));
         lock (gate)
         {
             var capture = enabled ? CheckedCapture(expected) : Capture();
-            if (!enabled && !originalFlags.ContainsKey(mask)) return capture.State;
+            originalFlags.TryGetValue(featureId, out var owned);
+            if (!enabled && owned == null) return capture.State;
             var owner = capture.PlayerContext;
-            if (capture.Player == 0 || owner.Length == 0)
+            if (owner.Length == 0 || (resource && capture.Data == 0))
             {
                 if (!enabled) return capture.State;
                 throw new IOException("Elden Ring player effect identity is unavailable. Wait for the local character to finish loading.");
             }
-            var before = UInt32(capture.Player + PlayerFlagsOffset);
-            if (enabled && !originalFlags.ContainsKey(mask))
-            {
-                flagsOwner = owner;
-                originalFlags.Add(mask, (before & mask) != 0);
-            }
-            var set = enabled || originalFlags[mask];
-            var after = set ? before | mask : before & ~mask;
+            var before = ReadFlags(capture);
+            // Record partial originals as well, e.g. NoDead could already be set without NoDamage.
+            owned ??= new OwnedFlag(owner, resource ? capture.Data : 0, before & mask);
+            var desired = enabled ? mask : owned.Original;
+            var after = (before & ~mask) | desired;
+            bool SameTarget(CaptureResult c) => c.PlayerContext == owner && Address(c) == Address(capture);
             if (after != before)
             {
-                WriteValue(capture.Player + PlayerFlagsOffset, BitConverter.GetBytes(after), () =>
+                byte[] bytes = resource ? [(byte)after] : BitConverter.GetBytes(after);
+                WriteValue(Address(capture), bytes, () =>
                 {
                     var fresh = enabled ? CheckedCapture(expected) : Capture();
-                    if (fresh.Player != capture.Player || fresh.PlayerContext != owner || flagsOwner != owner
-                        || UInt32(fresh.Player + PlayerFlagsOffset) != before)
+                    if (!SameTarget(fresh) || ReadFlags(fresh) != before)
                         throw new IOException("Elden Ring player flags changed before the write. Refresh and retry this control.");
-                });
+                }, beforeWrite: () => originalFlags[featureId] = owned);
             }
+            else if (enabled) originalFlags[featureId] = owned;
+
             var result = Capture();
-            if (result.PlayerContext == owner && result.Player == capture.Player
-                && ((UInt32(result.Player + PlayerFlagsOffset) & mask) != 0) != set)
-                throw new IOException("Elden Ring player flag change was not confirmed.");
-            // Absence after a write is not readback confirmation. Keep the original bit until
-            // this same current identity is readable again (or Capture confirms replacement).
-            if (!enabled && result.PlayerContext == owner && result.Player == capture.Player)
+            if (SameTarget(result))
             {
-                originalFlags.Remove(mask);
-                if (originalFlags.Count == 0) flagsOwner = "";
+                if ((ReadFlags(result) & mask) != desired)
+                    throw new IOException("Elden Ring player flag change was not confirmed.");
+                if (!enabled) originalFlags.Remove(featureId);
             }
-            if (enabled && (!result.State.Ready || result.State.Context != expected.Context || result.PlayerContext != owner || result.Player != capture.Player
-                || (UInt32(result.Player + PlayerFlagsOffset) & mask) == 0))
+            if (enabled && (!result.State.Ready || result.State.Context != expected.Context ||
+                !SameTarget(result) || !result.State.FlagActive(featureId)))
                 throw new IOException("Elden Ring player flag activation was not confirmed.");
             return result.State;
         }
@@ -256,22 +313,20 @@ public sealed class EldenRingMemory : IDisposable
     {
         lock (gate)
         {
-            if (originalFlags.Count == 0) return;
             List<Exception> failures = [];
-            foreach (var mask in originalFlags.Keys.ToArray())
+            foreach (var id in originalFlags.Keys.ToArray())
             {
-                try { SetPlayerFlag(new(false, ""), mask == DamageProtectionMask ? "er_damage_protection" : "er_consumables", false); }
-                catch (Exception error) when (error is IOException or Win32Exception or InvalidOperationException)
-                { failures.Add(error); }
+                try { SetPlayerFlag(new(false, ""), id, false); }
+                catch (Exception error) when (OptionalTargetError(error)) { failures.Add(error); }
             }
             if (failures.Count != 0) throw new IOException("Elden Ring player effect cleanup was not confirmed for this offline character.", new AggregateException(failures));
         }
     }
 
-    private void WriteValue(long address, byte[] bytes, Action validate)
+    private void WriteValue(long address, byte[] bytes, Action validate, Action? beforeWrite = null)
     {
-        if (memory is NativeMemory native) native.WriteGuarded(address, bytes, validate);
-        else { validate(); memory.Write(address, bytes); }
+        if (memory is NativeMemory native) native.WriteGuarded(address, bytes, validate, beforeWrite);
+        else { validate(); beforeWrite?.Invoke(); memory.Write(address, bytes); }
     }
     private CaptureResult CheckedCapture(EldenRingState expected)
     {
@@ -450,13 +505,13 @@ public sealed class EldenRingMemory : IDisposable
             return bytes;
         }
         public void Write(long address, byte[] value) => throw new InvalidOperationException("Elden Ring writes require a fresh character guard.");
-        internal void WriteGuarded(long address, byte[] value, Action validateCharacter)
+        internal void WriteGuarded(long address, byte[] value, Action validateCharacter, Action? beforeWrite = null)
         {
             CheckEnvironment();
-            if (value.Length != 4 || VirtualQueryEx(handle, (nint)address, out var region, (nuint)Marshal.SizeOf<MemoryRegion>()) == 0
+            if (value.Length is not (1 or 4 or 12) || VirtualQueryEx(handle, (nint)address, out var region, (nuint)Marshal.SizeOf<MemoryRegion>()) == 0
                 || region.State != 0x1000 || region.Type != 0x20000 || (region.Protect & 0x100) != 0
                 || (region.Protect & 0xFF) is not (0x04 or 0x08) || address < region.BaseAddress.ToInt64()
-                || (ulong)(address - region.BaseAddress.ToInt64()) + 4 > region.RegionSize)
+                || (ulong)(address - region.BaseAddress.ToInt64()) + (ulong)value.Length > region.RegionSize)
                 throw new IOException("Elden Ring trainer target is not writable local player data.");
             validateCharacter();
             using var writer = OpenProcess(0x438, false, pid);
@@ -465,7 +520,9 @@ public sealed class EldenRingMemory : IDisposable
                 || DateTime.FromFileTimeUtc(creation) != started)
                 throw new IOException("Elden Ring process changed before the trainer write.");
             validateCharacter();
-            if (!WriteProcessMemory(writer, (nint)address, value, 4, out var written) || written != 4)
+            // Only claim ownership once both guards have passed. The write itself can be interrupted.
+            beforeWrite?.Invoke();
+            if (!WriteProcessMemory(writer, (nint)address, value, (nuint)value.Length, out var written) || written != (nuint)value.Length)
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot write the offline Elden Ring trainer target.");
         }
         public void Dispose() => handle.Dispose();

@@ -1,68 +1,82 @@
 # Elden Ring
 
-HappyCheats provides an experimental offline trainer for Steam Elden Ring (App ID 1245620). Nightreign is a different game and is unsupported. Elden Ring uses the existing shared client and companion menu.
+HappyCheats **Elden Ring 1.0.3** provides **36 controls** for offline single-player on Steam (App ID 1245620). The experimental runtime and profile **0.3.0** target worldwide App **1.17.2**, Windows file **2.7.2.0**. Nightreign is a different game.
 
-Independent package **1.0.2**, runtime/profile **0.2.0**, adds incoming-hit protection, no consumable consumption and a one-shot rune value editor to the existing resource refills. The worldwide target remains **1.17.2 / file 2.7.2.0**. Download the independent Elden Ring package through Library Update; the HappyCheats client version and complete EXE are unchanged. Requires client **0.3.69** or newer.
+**Back up your save before editing your character.** The game may autosave changes to runes, level, attributes and location. Level and each base attribute are separate fields. Changing one leaves the others alone and can make a character inconsistent. Keep modified characters offline. There is no guarantee against penalties if you later go online.
 
-## Controls
+## Install and connect
 
-| Control | Shortcut | Effect |
-| --- | --- | --- |
-| Refill health | F1 (client focused) | Periodically refill the living local character's current HP. Lethal damage can still kill. |
-| Refill FP | F2 (client focused) | Periodically refill current FP to the current maximum. |
-| Refill stamina | F3 (client focused) | Periodically refill current stamina to the current maximum. |
-| Restore all resources | F4 (client focused) | Refill HP, FP and stamina once. |
-| Incoming-hit protection | Menu/client button | Enable the local player's incoming-hit protection flag. Other damage and death mechanisms are not covered by a blanket invulnerability claim. Gameplay behavior is unverified. |
-| No consumable consumption | Menu/client button | Enable the local player's no-consumption flag. Which consumables, ammunition or other item uses it affects remains unverified. |
-| Set runes | Numeric editor | Set the current rune balance once to a whole number from 0 to 999,999,999. This is an absolute value, not an amount to add. |
-| Disable all | F12 (client focused) | Turn off periodic refills and flag toggles, and cancel pending toggle restoration. Rune edits are not undone. |
+1. Close Elden Ring. In HappyCheats **0.3.69 or newer**, open **Library → Update** beside Sort and update Elden Ring. This independent package leaves the client version and standalone EXE unchanged.
+2. Keep Steam running under the account that owns the game. Use **Find in Steam** or select the installation folder or its `Game` subfolder.
+3. Choose **Offline launch**. Load an offline single-player character and choose **Connect trainer**. Keep the page open. Leaving it disconnects the memory session. Reconnecting always takes an explicit click.
+4. Use the client buttons or the shared menu. Press **Ctrl+Del**, or with Xbox shortcuts enabled, **hold Menu (☰) for 350 ms, then tap RB**. Mouse and keyboard operate the menu in windowed or borderless play. Buttons remain clickable and report unmet requirements when used.
+5. Use **Disable all** to stop toggles, or **Disconnect trainer** to end the connection. Close the game before returning to ordinary Steam launch.
 
-Keep HappyCheats open on the Elden Ring page. Health, FP and stamina refills run periodically; they do not remove costs, and lethal damage can kill between refills. Incoming-hit protection is a separate experimental control. Maximum resource values and attributes are unchanged. The rune editor changes the current balance only when explicitly applied; normal gameplay can save that balance.
+## Choosing protection
 
-From client **0.3.69**, requested toggle states remain On through loading, death, character/session replacement and disconnection within the current client process. The shared client shows **On · waiting to restore** until the new session is connected, ready and the feature is available, then restores the request through the module's normal command path. Explicit Off and Disable all cancel pending restoration. Failed restoration is reported and logged without an endless retry loop; Off then On retries it. A new client process starts with no remembered requests. Restore all resources and Set runes are one-shot actions and are never automatically replayed.
+| Control | Effect and limits |
+| --- | --- |
+| **Invulnerability** | Activates the local character's No Damage and No Death flags together. Falls, instant kills and scripted deaths remain unverified. |
+| Damage protection | Enables the separate incoming-hit flag. It can be used independently of Invulnerability. |
+| Refill health (F1) | Periodically restores a living character's HP. A lethal hit between refills can still kill. |
+| Refill poise | Periodically restores current poise to its equipment-dependent maximum. Heavy hits can still stagger you. |
+| Seven resistance toggles | Periodically clear buildup for poison, scarlet rot, bleed, death blight, frostbite, sleep or madness. Pick any combination. |
+| Clear all buildup | Clears the seven meters once. Ailments can still trigger between checks and effects already active can persist. |
 
-Leaving the Elden Ring page disconnects the memory session. Returning to it still requires an explicit **Connect trainer** before pending toggles can restore. F1–F4 and F12 work while **HappyCheats has focus**. For operation while the game has focus, open the shared **Ctrl+Del / Menu+RB** menu and click its controls. This is a pre-existing limitation of independently downloaded Elden Ring modules on the current client; this package leaves the client and its keyboard hook unchanged. The three new controls use the client buttons and shared menu and have no direct function-key shortcut.
+## Resources and editors
 
-Flag cleanup restores only the bits owned by this connection when the same local player can still be verified. During a temporary player absence, cleanup can remain pending until that same player returns while connected. A verified replacement releases the former ownership record. Cleanup always resolves a fresh player target and never writes a saved pointer after disappearance or replacement. If deactivation during a page change or client exit cannot confirm cleanup, it records the failure locally. Rune edits do not change level or the game's total-earned-runes field.
+| Controls | Effect and limits |
+| --- | --- |
+| Refill FP (F2) and Refill stamina (F3) | Periodically top up just that resource. |
+| No FP cost and No stamina cost | Set separate cost-suppression flags. Minimum resource requirements may still apply. |
+| Restore all resources (F4) | Refill HP, FP and stamina once. |
+| Heal once, Restore FP once and Restore stamina once | Refill just the selected resource once. Maximums stay unchanged. |
+| Unlimited consumables | Set the player's no-consumption flag. Specific flask, ammunition and quest-item coverage is unverified. |
+| Set runes and Add runes | Replace the current balance with 0–999,999,999 or add a positive amount within the same balance limit. Lifetime runes stay unchanged. |
+| Player animation speed | Set the local animation rate once, from 50% to 200%. Apply 100 to restore normal speed. |
+| Eight base attributes | Set Vigor, Mind, Endurance, Strength, Dexterity, Intelligence, Faith or Arcane independently to 1–99. Derived values may need a game refresh. |
+| Set level | Set the displayed character level to 1–713. No attribute points are allocated and no rune costs are calculated. |
 
-The shared menu opens with **Ctrl+Del**, or, with Xbox shortcuts enabled, **hold Menu (☰) for 350 ms, then tap RB**. Use mouse/keyboard for its controls and rune editor. The menu supports windowed/borderless display; these offline checks do not establish exclusive-fullscreen, live-game or physical-controller behavior. All controls remain clickable while disconnected, unavailable or busy; execution reports an error if its requirements are not met.
+All numeric controls take whole numbers. Check the current value before applying an edit. **Disable all (F12)** stops toggles and cancels pending restoration. Completed numeric edits, resource grants and travel are one-time actions and remain in effect.
 
-## Connecting
+## Local travel
 
-1. Close the game if it was started normally through Steam. Keep Steam running under the account that owns the game.
-2. Choose Elden Ring in HappyCheats. Use **Find in Steam**, or select the Elden Ring root or its `Game` folder.
-3. Choose **Offline launch**. This starts `Game/eldenring.exe` with the Steam application ID in its child environment. It does not rename an executable, replace Easy Anti-Cheat, install a service, or change game files.
-4. Load an offline single-player character, then choose **Connect trainer**. Connection and writes must pass the version, offline-session, anti-cheat and operation-specific target checks. Buttons remain clickable and report any unmet requirement.
-5. Use **Disconnect trainer** or leave the Elden Ring page to release the connection. Close the game before returning to ordinary Steam launch.
+**Save position** remembers one spot in the current connection. **Return to position** moves the character there. **Undo teleport** returns once to the spot before the last return. Saving a new spot clears the previous undo point. Loading, death, character replacement or disconnection clears both points.
 
-Elden Ring uses [Easy Anti-Cheat](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-1101). Selecting the game's offline menu option alone does not remove the protected Steam launch. HappyCheats rejects protected launchers/EAC and detected online or Seamless Co-op sessions. It does not hide from, disable, patch or unload a running anti-cheat component. The direct executable and application-ID launch follows the approach documented in the [ModEngine2 launcher source](https://github.com/soulsmods/ModEngine2/blob/main/launcher/launcher.cpp); application identity alone is not proof of an offline session, so runtime checks are also required.
+Stand still on solid ground, on foot. Both points must be in the same area and coordinate frame, within 100 local units. The trainer rejects mounted travel, airborne starts and stale map data. It checks the written position but cannot confirm that a platform is still present or the destination is safe. Use only nearby spots you can see are clear.
 
-Use these controls only for offline play. There is no guarantee against account penalties if you later take a modified gameplay session online. Setup does not edit save files; the game can still autosave normal gameplay outcomes while refills are used.
+## How the controls behave
 
-## Compatibility and validation
+Requested toggles survive loads, location changes, replacement and disconnects in the current client process. **On · waiting to restore** means the effect is pending. The shared client restores through the ordinary command path only once connected, ready and available. Off and Disable all cancel pending requests. Restoration failures are reported and logged, with Off then On available for a new attempt. No one-time action is replayed. Restarting HappyCheats starts with no requests.
 
-The current profile targets **App Ver. 1.17.2** (worldwide Windows executable version **2.7.2.0**). It was checked against maintained, pinned modding sources and the installed Steam build 25827938 on 9 November 2026. Other versions are rejected. The runtime checks process identity, executable metadata, memory signatures, pointers, resource ranges and the offline state. Missing or ambiguous evidence blocks controls. Updating the game can require a new trainer release. Source references and pinned revisions are included in the payload's `profile.json` and `ThirdPartyNotices.txt`.
+Flag cleanup restores the original bits only when the owning character and, for resource flags, the owning resource module can still be verified. A temporary absence can defer cleanup until the same player returns. A verified replacement discards old ownership. Cleanup always resolves a fresh target. Unconfirmed cleanup on exit or page change is logged locally.
 
-The existing client's `MainWindow.CivilizationShortcutScope` identifies Elden Ring through a concrete `EldenRingModule` type check. An independently downloaded module is loaded in a separate assembly load context, so that type identity does not match the client's original module type. The game-focused F-key hook therefore does not acquire its Elden Ring scope for that downloaded module. Client-focused F1–F4/F12 and the metadata-driven shared menu remain the available paths; this game-only package does not change the frozen host.
+On independently downloaded modules, **F1–F4 and F12 require HappyCheats to have focus**. The current game-focused hook checks a concrete module type across separate assembly contexts. Use the shared menu for in-game clicks. The installed client may still refer to refills in its summary and confirmations. The individual controls carry their own English and Chinese labels.
 
-Validation covers isolated memory fixtures, session and command handling, anti-cheat/online rejection, numeric metadata and English/Chinese UI with the shared menu. The installed executable and unique signature targets previously passed read-only checks on 9 November 2026. For the 21 November expansion, the game was not launched or attached and no save was changed. Gameplay effects, item-consumption coverage, live-game menu behavior, physical-controller behavior and connectivity from a second PC remain unverified. Fixture success is not gameplay verification.
+## Scope and verification
+
+The public [Cheat Happens](https://www.cheathappens.com/76837-pc-elden-ring-trainer) and [WeMod / Wand](https://wand.com/games/elden-ring) lists informed feature selection. This package focuses on verified local character fields. It does not add enemy damage or AI changes, stealth, loot or inventory multipliers, weight overrides, world time, global speed, flight, extra jumps, free-coordinate editing or cross-map travel. The source references for field layouts are pinned in [the profile](../modules/elden-ring/profile.json) and [notices](../modules/elden-ring/ThirdPartyNotices.txt).
+
+Elden Ring uses [Easy Anti-Cheat](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-1101). HappyCheats refuses protected launchers, EAC, detected online sessions and Seamless Co-op. Its existing [direct launch approach](https://github.com/soulsmods/ModEngine2/blob/main/launcher/launcher.cpp) sets Steam application identity for the child process and leaves game files and anti-cheat components unchanged. Connection and writes require positive offline, identity and build checks.
+
+On 20 December 2026 the installed executable matched the [recorded file version, hash, signature targets and image layout](../tools/InspectEldenRing/verified-build.json) in a read-only check. Synthetic tests cover the offline guards, owned flags, gauges, numeric limits, local travel, cleanup, client and shared-menu dispatch, language and theme changes. No game was launched or attached and no saves were accessed. Actual gameplay, physical controllers, exclusive fullscreen and landing safety remain unverified.
 
 ## 中文说明
 
-这是 Steam《艾尔登法环》的实验性离线修改器，面向 **App Ver. 1.17.2（全球版 Windows 程序版本 2.7.2.0）**，不支持其他版本或《黑夜君临》。运行时/配置 **0.2.0** 保留 F1 定期补满生命、F2 补满专注值、F3 补满精力、F4 一次补满三种资源，并增加“来袭攻击保护”“消耗品不消耗”和“设置卢恩”。前三种补满功能不取消资源消耗，生命补满并非无敌，致命伤害仍可能导致死亡。
+独立修改器 **1.0.3**（运行时和配置 **0.3.0**）提供 **36 项功能**，仅支持 Steam《艾尔登法环》全球版 1.17.2（程序版本 2.7.2.0）的离线单人模式，不支持《黑夜君临》。关闭游戏，在 HappyCheats 0.3.69 或更高版本的游戏库中选择「更新」并更新本游戏。无需更换客户端或独立 EXE。
 
-来袭攻击保护使用本地角色的受击保护标志，不保证防止其他伤害或所有死亡机制。消耗品不消耗使用本地角色的不消耗标志；具体覆盖哪些消耗品、弹药或其他物品使用，尚未在游戏中验证。设置卢恩通过数值框将当前余额一次性设为 **0 至 999,999,999 的整数**，不是增加指定数量；正常游戏可能保存该余额。三项新功能通过客户端按钮或统一菜单操作，没有新增 F5/F6 快捷键。F12 关闭持续功能并取消等待恢复的请求，不撤销已经完成的卢恩修改。
+**编辑角色前请先备份存档。** 游戏可能自动保存卢恩、属性、等级和位置的变化。等级与各项基础属性独立修改，可能出现数值不匹配。请将修改过的角色保留在离线模式。
 
-从客户端 **0.3.69** 起，当前客户端进程会保留加载、死亡、角色/会话变化或断开连接前的开启请求；效果未确认时显示“已开启 · 等待恢复”。只有新会话已连接、已就绪且功能可用后，才通过原有模块指令恢复。主动关闭或“关闭全部”会取消恢复。恢复失败会报告并记录，不会无限重试；可关闭后重新开启来重试。新启动的客户端不会记住旧请求。恢复全部资源、设置卢恩等单次操作绝不会自动重放。
+保持 Steam 运行，选择「离线启动」，载入单人角色后点击「连接修改器」，保持本页打开。切换页面后需要手动重新连接。检测到受保护的启动器、Easy Anti-Cheat、联网或无缝联机时会拒绝操作。安装过程不修改游戏文件或反作弊组件。
 
-请保持 HappyCheats 的本游戏页面打开；切换页面会断开内存连接，返回后仍需明确点击“连接修改器”，之后才会恢复待处理的开关。F1–F4 和 F12 需在 **HappyCheats 获得焦点时**使用。游戏获得焦点时，请打开统一菜单后点击相应功能：按 **Ctrl+Del**，或启用 Xbox 快捷键后，**按住 Menu（☰）350 毫秒再点按 RB**。菜单使用鼠标和键盘操作，支持窗口/无边框模式。所有控件保持可点击，执行条件不满足时会显示错误。
+- **无敌**同时开启无伤和不死标志。原有伤害防护单独控制受击。F1 定期补满生命，仍可能受到致命伤害。坠落和剧情死亡尚未验证。
+- F2、F3 分别定期补满专注值、精力，F4 一次补满三种资源。也可以只补充其中一种，或分别开启专注值和精力不消耗。消耗品不减对圣杯瓶、弹药等的覆盖范围尚未验证。
+- 可定期补满强韧度，分别抵抗中毒、猩红腐败、出血、咒死、冻伤、催眠和发狂，或一次清除全部累积值。两次检查之间仍可能触发异常状态，已经生效的状态也可能持续。
+- 可设置或增加卢恩，余额范围为 0 至 999,999,999。可分别设置八项基础属性（1–99）及等级（1–713）。玩家动作速度可设为 50% 至 200%，输入 100 恢复正常。数值均为整数。
+- 在平地站稳后可记录位置、返回记录位置或单次撤销传送。须下马，在相同区域和坐标系内且距离不超过 100 个单位。重新记录将清除撤销点。加载、死亡、更换角色或断开连接将清除位置记录。请先确认落点安全。
 
-关闭标志功能或断开连接时，仅在仍能验证同一本地角色的情况下恢复本连接拥有的标志位。角色暂时消失时，可在保持连接期间等待同一角色返回后清理；确认角色已替换则放弃旧角色的归属记录。清理始终重新解析当前角色，角色消失或替换后不会写入保存的旧指针。切换页面或退出客户端时若无法确认清理成功，会在本地记录失败。卢恩编辑不修改等级或游戏的累计获得卢恩字段。
+F1–F4 和 F12 需要客户端获得焦点。游戏获得焦点时可使用 Ctrl+Del 或按住 Xbox 手柄 Menu（☰）350 毫秒再点按 RB 打开统一菜单，使用键盘和鼠标操作。适用于窗口或无边框模式。旧版客户端的概述和操作提示可能仍使用「恢复」等字样，请以功能行的中英文说明为准。
 
-现有客户端的 `MainWindow.CivilizationShortcutScope` 使用具体 `EldenRingModule` 类型来识别游戏；独立下载的模块位于另一个程序集加载上下文中，类型身份与客户端原始模块不同，因此游戏获得焦点时的 F 键钩子无法取得其艾尔登法环作用域。这是此前独立模块已有的限制，本次仅更新游戏包，未修改客户端或键盘钩子。可在客户端获得焦点时使用 F1–F4/F12，或通过统一菜单操作。
+本次客户端运行期间，加载或更换角色后，待恢复的开关会显示「已开启 · 等待恢复」。连接、就绪且目标可用后才尝试恢复。失败会报告并记录，可先关闭再开启重试。主动关闭或 F12「关闭全部」取消恢复，不撤销已执行的单次操作。数值编辑、传送和单次补充不会自动重放。重新启动客户端后不会保留之前的请求。
 
-先关闭通过 Steam 正常启动的游戏，保持 Steam 运行，在 HappyCheats 中选择“离线启动”，载入离线单人角色后选择“连接修改器”。启动方式不替换游戏文件或反作弊组件。只有受支持版本、明确的离线状态、反作弊及当前操作目标检查全部通过后才能写入。检测到 Easy Anti-Cheat、受保护启动器、联网或无缝联机时拒绝工作。此说明供用户自行使用；本次开发不会启动游戏或连接其进程。
-
-仅限离线使用。安装流程不直接修改存档文件；游戏仍可能自动保存正常游玩和卢恩编辑产生的结果，因此不保证以后联网时不会受到处罚。2026 年 11 月 21 日扩展仅进行隔离内存、指令、数值和界面检查；没有启动游戏、连接游戏进程或修改存档。真实游戏效果、物品不消耗覆盖范围、实际游戏内菜单、实体手柄及另一台电脑的局域网连接均未验证。
-
-Current independent compatibility review: [9 November 2026](compatibility-20261109.md).
+2026 年 12 月 20 日仅进行了程序文件只读检查、模拟内存和界面测试，未启动或连接游戏，也未访问存档。实际效果、实体手柄、独占全屏和落点安全均未验证。

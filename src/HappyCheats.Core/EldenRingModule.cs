@@ -27,7 +27,7 @@ public sealed class EldenRingModule(string baseDirectory) : IGameModule, IFeatur
         }
     }
     public IReadOnlyList<string> GameExecutables { get; } = [Executable];
-    public const string TrainerVersion = "0.2.0";
+    public const string TrainerVersion = "0.3.0";
     public const string Executable = "Game/eldenring.exe";
     private readonly string package = Path.Combine(baseDirectory, "payload", "elden-ring");
     private readonly object gate = new();
@@ -38,15 +38,26 @@ public sealed class EldenRingModule(string baseDirectory) : IGameModule, IFeatur
     // Read by the low-level shortcut hook: never wait for a memory operation here.
     public int ConnectedProcessId => Volatile.Read(ref connectedProcessId);
 
-    public GameDefinition Definition { get; } = new("elden-ring", "Elden Ring", "OFFLINE SINGLE PLAYER", "1245620", "ER",
-        "Experimental offline resource refills and player controls. Easy Anti-Cheat, online sessions and Seamless Co-op are unsupported. Start Steam, choose Offline launch, load a character and Connect trainer. Keep this page open. Setup does not edit saves; the game may save rune changes. Gameplay effects are unverified.", [
+    public GameDefinition Definition => Catalog;
+    internal static GameDefinition Catalog { get; } = new("elden-ring", "Elden Ring", "OFFLINE SINGLE PLAYER", "1245620", "ER",
+        "Experimental offline resource refills and player controls. Easy Anti-Cheat, online sessions and Seamless Co-op are unsupported. Start Steam, choose Offline launch, load a character and Connect trainer. Keep this page open. The game may autosave rune, level and attribute changes. Back up your save before editing. Gameplay effects are unverified.", [
         new("er_health", "Refill health", "Periodically refill a living character's HP while this page is open. Not invulnerability; lethal damage can still kill.", "F1", true, "Resources"),
         new("er_fp", "Refill FP", "Periodically refill your current FP while this page is open. Does not change maximum FP.", "F2", true, "Resources"),
         new("er_stamina", "Refill stamina", "Periodically refill your current stamina while this page is open. Does not change maximum stamina.", "F3", true, "Resources"),
         new("er_restore", "Restore all resources", "Refill current HP, FP and stamina once for a living offline character.", "F4", false, "Resources"),
+        new("er_invulnerability", "Invulnerability / 无敌", "Enable the local character’s No Damage and No Death flags together. Falls and scripted deaths are unverified. / 同时开启本地角色的无伤和不死标志。坠落和剧情死亡尚未验证。", "", true, "Resources"),
+        new("er_free_fp", "No FP cost / 专注值不消耗", "Prevent FP spending. Spells may still require enough FP to cast. / 阻止消耗专注值。施法仍可能要求足够的专注值。", "", true, "Resources"),
+        new("er_free_stamina", "No stamina cost / 精力不消耗", "Prevent stamina spending during actions. / 阻止动作消耗精力。", "", true, "Resources"),
         new("er_damage_protection", "Damage protection / 伤害防护", "Experimental protection against incoming hits to your character. Protection from falls, scripted deaths and status effects is unverified. / 实验性玩家受击防护；尚未验证坠落、剧情死亡及异常状态的防护效果。", "", true, "Resources"),
         new("er_consumables", "Unlimited consumables / 消耗品不减", "Prevent consumable depletion for your character. Flask, ammunition and quest-item coverage is unverified. / 防止玩家使用消耗品时数量减少；尚未验证圣杯瓶、弹药和任务物品的适用范围。", "", true, "Resources"),
-        new("er_runes", "Set runes / 设置卢恩", "Set the current character's rune balance once. The game may save this change; it is never replayed after loading. / 一次设置当前角色的卢恩数量；游戏可能保存此改动，加载后不会重复执行。", "", false, "Resources", ChoiceValueKey: "Runes / 卢恩", Number: new FeatureNumber(0, 999_999_999, 10_000, Unit: "runes / 卢恩"))]);
+        new("er_heal_once", "Heal once / 回满生命", "Refill only your current HP once. / 仅补满一次当前生命值。", "", false, "Resources"),
+        new("er_fp_once", "Restore FP once / 回满专注值", "Refill only your current FP once. / 仅补满一次当前专注值。", "", false, "Resources"),
+        new("er_stamina_once", "Restore stamina once / 回满精力", "Refill only your current stamina once. / 仅补满一次当前精力。", "", false, "Resources"),
+        new("er_runes", "Set runes / 设置卢恩", "Set the current character's rune balance once. The game may save this change; it is never replayed after loading. / 一次设置当前角色的卢恩数量；游戏可能保存此改动，加载后不会重复执行。", "", false, "Resources", ChoiceValueKey: "Runes / 卢恩", Number: new FeatureNumber(0, 999_999_999, 10_000, Unit: "runes / 卢恩")),
+        .. EldenRingMemory.Editors,
+        .. EldenRingMemory.ExtraRefills,
+        .. EldenRingMemory.PositionControls
+    ]);
 
     internal static string NormalizeDirectory(string directory)
     {
@@ -183,6 +194,7 @@ public sealed class EldenRingModule(string baseDirectory) : IGameModule, IFeatur
                     RequireUnprotectedEnvironment();
                     connection.Command(status, featureId, enabled);
                 }
+                catch (EldenRingPositionUnavailableException) { throw; }
                 catch (Exception error) { StopAfterFailure(error); throw; }
             }
         });
@@ -190,7 +202,7 @@ public sealed class EldenRingModule(string baseDirectory) : IGameModule, IFeatur
 
     public Task SetValueAsync(GameInstallation installation, TrainerStatus status, string featureId, decimal value)
     {
-        var runes = EldenRingSession.ValidateValue(featureId, value);
+        var number = EldenRingSession.ValidateValue(featureId, value);
         return Task.Run(() =>
         {
             lock (gate)
@@ -198,9 +210,9 @@ public sealed class EldenRingModule(string baseDirectory) : IGameModule, IFeatur
                 try
                 {
                     if (connection == null || !installation.IsInstalled || !SameDirectory(installation.Directory, connectedDirectory))
-                        throw new InvalidOperationException("Connect the offline Elden Ring trainer before setting runes. / 请先连接离线修改器，再设置卢恩。");
+                        throw new InvalidOperationException("Connect the offline Elden Ring trainer before editing values. / 请先连接离线修改器，再修改数值。");
                     RequireUnprotectedEnvironment();
-                    connection.SetRunes(status, runes);
+                    connection.SetValue(status, featureId, number);
                 }
                 catch (Exception error) { StopAfterFailure(error); throw; }
             }
@@ -232,6 +244,10 @@ public sealed class EldenRingModule(string baseDirectory) : IGameModule, IFeatur
         public EldenRingState Read() => memory.Read();
         public EldenRingState Refill(EldenRingState expected, bool health, bool fp, bool stamina) => memory.Refill(expected, health, fp, stamina);
         public EldenRingState SetRunes(EldenRingState expected, int value) => memory.SetRunes(expected, value);
+        public EldenRingState SetEditor(EldenRingState expected, string feature, int value) => memory.SetEditor(expected, feature, value);
+        public EldenRingState RefillExtra(EldenRingState expected, string feature) => memory.RefillExtra(expected, feature);
+        public EldenRingState Position(EldenRingState expected, string feature) => memory.Position(expected, feature);
+        public void ClearPositions() => memory.ClearPositions();
         public EldenRingState SetPlayerFlag(EldenRingState expected, string featureId, bool enabled) => memory.SetPlayerFlag(expected, featureId, enabled);
         public void ReleasePlayerFlags() => memory.ReleasePlayerFlags();
         public void Dispose() => memory.Dispose();

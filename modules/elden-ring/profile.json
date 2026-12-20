@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "elden-ring-ww-2.7.2.0-controls-v2",
+  "id": "elden-ring-ww-2.7.2.0-controls-v3",
   "gameVersion": "1.17.2",
   "fileVersion": "2.7.2.0",
   "region": "worldwide",
@@ -11,7 +11,18 @@
     "stamina-refill",
     "incoming-hit-protection",
     "no-item-consumption",
-    "set-runes"
+    "set-runes",
+    "invulnerability",
+    "no-fp-cost",
+    "no-stamina-cost",
+    "individual-resource-actions",
+    "add-runes",
+    "animation-speed",
+    "base-attributes-and-level",
+    "poise-refill",
+    "seven-resistance-refills",
+    "clear-all-buildup",
+    "local-position-save-return-undo"
   ],
   "globals": {
     "WorldChrMan": "0x3D6D018",
@@ -29,7 +40,9 @@
     "zero Steam sessions",
     "no EAC/protected launcher or known co-op/mod-loader modules",
     "operation-specific local player ownership and value ranges",
-    "original toggle bits restored only for the verified owning character"
+    "original toggle bits restored only for the verified owning character and resource module",
+    "numeric bounds and current values verified before one-shot edits",
+    "on-foot local position bookmarks require solid ground, matching map and coordinate frame, and distance at most 100"
   ],
   "sources": [
     {
@@ -43,6 +56,10 @@
     {
       "repository": "veeenu/eldenring-practice-tool",
       "commit": "cf2e638dfd3182abd12d0e85315914d039a76e58"
+    },
+    {
+      "repository": "samjviana/souls_vision",
+      "commit": "19eb9c05a6e472f085eb00b4d524717638c6d35d"
     },
     {
       "repository": "The-Grand-Archives/Elden-Ring-CT-TGA",

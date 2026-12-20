@@ -1,4 +1,4 @@
-HappyCheats Elden Ring offline controls 0.2.0
+HappyCheats Elden Ring offline controls 0.3.0
 Original managed implementation compiled into HappyCheats.Core; no third-party game or trainer binaries, Cheat Engine scripts or injected code are included.
 Interface facts were checked against these primary sources:
 
@@ -7,11 +7,12 @@ https://github.com/vswarte/fromsoftware-rs/tree/57023153d786c4b13fe95d9170e6dcd9
 crates/eldenring/src/rva.rs and rva/rva_ww.rs: exact worldwide file 2.7.2.0 and PlayerIns vtable, GameMan/GameDataMan RVAs.
 crates/eldenring/src/cs/game_man.rs: offline mode byte, server-enabled boolean and local/remote event world enum.
 crates/eldenring/src/cs/session_manager.rs: lobby and protocol None=0 states.
-crates/eldenring/src/cs/chr_ins/module/data.rs: current/max health, FP, stamina and resource owner.
+crates/eldenring/src/cs/chr_ins/module/data.rs: current/max health, FP, stamina, resource owner and debug flags at 0x19B.
+crates/eldenring/src/cs/chr_ins/module.rs and module/{behavior,toughness,physics,ride}.rs: module ownership and local animation, poise, physics and riding state.
 crates/eldenring/src/cs/chr_ins.rs: per-character ChrIns.debug_flags (0x538), ChrDebugFlags.disabled_hit (bit 3), infinite_consumables (bit 16), and PlayerIns.player_game_data (0x580).
 crates/eldenring/src/cs/game_data_man.rs: GameDataMan.main_player_game_data (0x8).
 crates/eldenring/src/cs/player_game_data.rs: PlayerGameData.rune_count (0x6C), game_data_man_index (0xD0), and is_main_player (0x8F0).
-Only the local player's two flag bits are changed; global WorldChrManDbgFlags and its All* flags are not used. The rune target is cross-checked against the player's own data and the main-player game-data pointer.
+The eight base attributes span 0x3C to 0x58. Level is at 0x68. The rune and attribute targets must agree with the main-player game-data pointer. The trainer uses only local character flags, leaving global WorldChrManDbgFlags unchanged.
 
 MIT License
 
@@ -39,6 +40,7 @@ SOFTWARE.
 elden-x, commit 363961dac2858b6bad9ced3900d2b1b0026aee0f (MIT):
 https://github.com/ThomasJClark/elden-x/tree/363961dac2858b6bad9ced3900d2b1b0026aee0f
 include/elden-x/chr/world_chr_man_er.hpp: main player offset 0x1E508.
+include/elden-x/chr/chrmodules.hpp: character module owner.
 include/elden-x/session.hpp: empty remote player range and Steam session count layout.
 include/elden-x/game_man.hpp and src/elden-x/game_man.cpp: online-state byte and GameMan signature.
 
@@ -68,12 +70,20 @@ Numeric addresses were cross-checked against the pinned current Elden Ring Pract
 https://github.com/veeenu/eldenring-practice-tool/blob/cf2e638dfd3182abd12d0e85315914d039a76e58/lib/libeldenring/src/codegen/base_addresses.rs
 WorldChrMan RVA 0x3D6D018; CSSessionManager RVA 0x3D81560; GameMan RVA 0x3D709A8; GameDataMan RVA 0x3D64FB8.
 The repository is AGPL-3.0; no implementation code is copied or linked. Only interface facts are referenced.
+Practice Tool pointers.rs and character_stats.rs provide independent checks for the local position, map ID, animation speed and numeric editing ranges.
 Historical release 1.9.7 documents in-game 1.17.1 as executable 2.7.1; the current 2.7.2 mapping above supersedes its addresses.
 
 The Grand Archives table 1.19.1, commit 7926205c5a2ed236dd31278c4f5579c964ceec35:
 https://github.com/The-Grand-Archives/Elden-Ring-CT-TGA/tree/7926205c5a2ed236dd31278c4f5579c964ceec35
 Statistics/Character entries independently confirm WorldChrMan->0x10EF8->0->0x190->0 and current fields 0x138/0x148/0x154.
 Hero/Character Flags/No Hit.xml independently confirms the local-character 0x538 bit 3, and NoGoodsConsume.xml confirms 0x53A bit 0 (the same u32 bit 16).
+Hero/Character Flags/NoDead, NoDamage, NoFPConsumption and NoStaminaConsumption describe the four low bits of CSChrDataModule+0x19B. Hero/Attributes, Hero/Resistances, Hero/Toughness and Hero/Animation confirm the individual field layouts. Local Coords and the position helpers confirm the 12-byte XYZ vector at physics+0x70.
 Main .cea documents unique GameDataMan/GameMan signatures. No table/scripts are distributed.
 
-This profile is experimental. Source layouts and fixtures were validated offline; actual gameplay was not tested. During the 21 November 2026 expansion, no game was launched or attached and no save was changed. Incoming-hit protection does not promise protection from every damage or death mechanism, and no-consumption coverage has not been established in gameplay.
+Souls Vision (layout and interpretation of remaining resistance only):
+https://github.com/samjviana/souls_vision/tree/19eb9c05a6e472f085eb00b4d524717638c6d35d
+structs/chr_resist_module.h and overlay.cpp independently describe status buildup as maximum minus remaining resistance.
+
+The public option lists at https://www.cheathappens.com/76837-pc-elden-ring-trainer and https://wand.com/games/elden-ring were used for feature comparison only.
+
+This profile is experimental. The 20 December 2026 checks used static image inspection and isolated fixtures. No game was launched or attached and no save was changed. Actual gameplay, falls, scripted deaths, consumable coverage and landing safety remain unverified.

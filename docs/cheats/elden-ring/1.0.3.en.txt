@@ -1,0 +1,14 @@
+Elden Ring 1.0.3 • 36 offline controls
+
+Adds 29 controls for worldwide App 1.17.2 (file 2.7.2.0). Invulnerability sets the local player's No Damage and No Death flags together. The existing incoming-hit protection and periodic HP refill remain separate. Falls, scripted deaths and actual gameplay effects are unverified.
+
+• Stop FP or stamina spending independently. Refill HP, FP or stamina once, or keep poise topped up.
+• Reduce buildup for poison, scarlet rot, bleed, death blight, frostbite, sleep and madness independently. Clear all seven meters once. Effects can trigger between polls, and active ailments can persist.
+• Add runes, set each of the eight base attributes or level, and adjust player animation speed from 50 to 200 percent. Apply 100 for normal speed.
+• Save a position, return to it or undo the last return once. Stand still on solid ground, on foot, within 100 units in the same area. Loading and disconnecting clear bookmarks. Check the landing spot first.
+
+Back up your save before using the editors. The game may autosave changes. Level and base attributes are edited separately and can become inconsistent. Disable all stops toggles. It does not undo one-time edits or travel. One-time actions never replay after a load.
+
+Close Elden Ring and use Library → Update → Elden Ring. Requires HappyCheats 0.3.69 or newer. The client and standalone EXE are unchanged. Use Offline launch, load a solo character, then Connect trainer. Keep this page open. Use the client or shared Ctrl+Del menu (Xbox Menu held for 350 ms, then RB). F1–F4 and F12 require client focus with a downloaded module.
+
+Validation used read-only executable checks and synthetic memory and UI tests. No game was launched or attached and no saves were accessed. Live effects, landing safety and physical controllers remain unverified.

@@ -34,15 +34,39 @@ internal static class EldenRingUiChecks
             assertions++;
             if (!condition) throw new InvalidOperationException("Elden Ring UI: " + message);
         }
-        Check(game.Module is EldenRingModule && definition.AppId == "1245620", "the catalog must expose the Steam module");
-        Check(definition.Features.Select(feature => feature.Id).SequenceEqual(new[] {
-                "er_health", "er_fp", "er_stamina", "er_restore", "er_damage_protection", "er_consumables", "er_runes" })
-            && definition.Features.Count(feature => feature.IsToggle) == 5, "expected five toggles, one restore action and one rune editor");
-        Check(definition.Features.Select(feature => feature.Hotkey).SequenceEqual(new[] { "F1", "F2", "F3", "F4", "", "", "" }),
+        Check(game.Module is EldenRingModule && game.Module is IFeatureValueModule && definition.AppId == "1245620",
+            "the catalog must expose the Steam module and its value controls");
+        string[] toggles = ["er_health", "er_fp", "er_stamina", "er_invulnerability", "er_free_fp", "er_free_stamina",
+            "er_damage_protection", "er_consumables", "er_poise", "er_resist_poison", "er_resist_rot", "er_resist_bleed",
+            "er_resist_deathblight", "er_resist_frost", "er_resist_sleep", "er_resist_madness"];
+        string[] actions = ["er_restore", "er_heal_once", "er_fp_once", "er_stamina_once", "er_clear_buildup",
+            "er_save_position", "er_teleport", "er_undo_teleport"];
+        string[] numbers = ["er_runes", "er_add_runes", "er_speed", "er_vigor", "er_mind", "er_endurance",
+            "er_strength", "er_dexterity", "er_intelligence", "er_faith", "er_arcane", "er_level"];
+        Check(definition.Features.Where(f => f.IsToggle).Select(f => f.Id).Order().SequenceEqual(toggles.Order())
+            && definition.Features.Where(f => !f.IsToggle && f.Number == null).Select(f => f.Id).Order().SequenceEqual(actions.Order())
+            && definition.Features.Where(f => f.Number != null).Select(f => f.Id).Order().SequenceEqual(numbers.Order())
+            && definition.Features.Count == 36, "expected 16 toggles, eight actions and 12 editors");
+        Check(definition.Features.Take(4).Select(f => f.Id).SequenceEqual(new[] { "er_health", "er_fp", "er_stamina", "er_restore" })
+            && definition.Features.Take(4).Select(f => f.Hotkey).SequenceEqual(new[] { "F1", "F2", "F3", "F4" })
+            && definition.Features.Skip(4).All(feature => feature.Hotkey == ""),
             "new controls must not advertise unsupported shortcuts on existing clients");
-        var runeDefinition = definition.Features.Single(feature => feature.Id == "er_runes");
-        Check(runeDefinition is { IsToggle: false, ChoiceValueKey: "Runes / 卢恩", Number: { Minimum: 0, Maximum: 999999999, Step: 1 } },
-            "runes must expose a bounded whole-number one-shot editor through existing metadata");
+        foreach (var id in numbers) {
+            var editor = definition.Features.Single(f => f.Id == id);
+            var (min, max) = id switch {
+                "er_runes" => (0, 999_999_999), "er_add_runes" => (1, 999_999_999),
+                "er_speed" => (50, 200), "er_level" => (1, 713), _ => (1, 99)
+            };
+            Check(!editor.IsToggle && !string.IsNullOrWhiteSpace(editor.ChoiceValueKey)
+                && editor.Number is { Step: 1 } range && range.Minimum == min && range.Maximum == max
+                && range.DefaultValue >= min && range.DefaultValue <= max, "incorrect editor metadata for " + id);
+        }
+        Check(definition.Features.Single(f => f.Id == "er_runes").ChoiceValueKey == "Runes / 卢恩"
+            && definition.Features.Where(f => f.Number != null).Select(f => f.ChoiceValueKey).Distinct().Count() == numbers.Length,
+            "editors must distinguish absolute runes, added runes and individual attribute values");
+        static bool Bilingual(string label) => label.Any(char.IsAsciiLetter) && label.Any(character => character is >= '\u3400' and <= '\u9fff');
+        Check(definition.Features.Skip(4).All(f => Bilingual(f.Name) && Bilingual(f.Description)),
+            "every independently added control needs English and Chinese metadata");
         foreach (var uri in new[] { GameArtwork.IconUri(game.Id), GameArtwork.LogoUri(game.Id) }) {
             var image = BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             Check(image.PixelWidth > 0 && image.PixelHeight > 0, "bundled artwork did not load");
@@ -86,7 +110,7 @@ internal static class EldenRingUiChecks
             Check(module.Commands.SequenceEqual(new[] { "er_health=True", "er_health=False", "er_fp=True", "er_stamina=True", "er_restore=" }),
                 "shortcuts routed incorrectly or failed to use confirmed toggle state");
             Update(module.Status with { Ready = false });
-            Check(main.CanDisableAll && FeatureButtons(main).All(button => button.IsEnabled),
+            Check(main.CanDisableAll && FeatureButtons(main).All(button => button.IsEnabled) && ClientEditors(main).All(input => input.IsEnabled),
                 "gameplay readiness must not grey out client controls");
             Apply("F12");
             Check(module.Commands.Last() == "disable_all=" && module.Status.Enabled.Values.All(enabled => !enabled), "F12 failed to stop refill effects");
@@ -94,7 +118,8 @@ internal static class EldenRingUiChecks
                 Update(status, working: status.Connected);
                 var before = module.Commands.Count;
                 Apply("F1"); Apply("F4"); Apply("F12");
-                Check(FeatureButtons(main).All(button => button.IsEnabled) && module.Commands.Count == before,
+                Check(FeatureButtons(main).All(button => button.IsEnabled) && ClientEditors(main).All(input => input.IsEnabled)
+                    && module.Commands.Count == before,
                     "disconnected/busy controls must remain clickable while scoped shortcuts retain their guards");
             }
             Update(ready);
@@ -115,32 +140,43 @@ internal static class EldenRingUiChecks
             fixture.Installation = module.Installation;
             Update(ready);
 
-            foreach (var featureId in new[] { "er_damage_protection", "er_consumables" }) {
-                var button = FeatureButtons(main).Single(button => ((FeatureItem)button.Tag).Definition.Id == featureId);
+            void Dispatch(Button button, string expected)
+            {
+                var count = module.Commands.Count;
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Check(module.Commands.Last() == featureId + "=True", "the new toggle button did not dispatch its explicit On state");
-                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Check(module.Commands.Last() == featureId + "=False", "the new toggle button did not dispatch its explicit Off state");
+                Check(module.Commands.Count == count + 1 && module.Commands.Last() == expected,
+                    "expected exactly one fixture command for " + expected);
             }
-
-            var runes = main.Features.Single(feature => feature.Definition.Id == "er_runes");
-            var sendNumber = typeof(MainWindow).GetMethod("SendNumberAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            void ApplyRunes() => ((Task)sendNumber.Invoke(main, new object[] { runes })!).GetAwaiter().GetResult();
-            runes.NumberText = "123456";
-            ApplyRunes();
-            Check(module.Commands.Last() == "er_runes=123456" && module.Status.Values["Runes / 卢恩"] == "123456",
-                "the client numeric path failed to dispatch the explicit rune value");
+            var clientEditors = ClientEditors(main).ToDictionary(input => ((FeatureItem)input.DataContext).Definition.Id);
+            Check(clientEditors.Keys.Order().SequenceEqual(numbers.Order()), "the client omitted a numeric editor");
+            foreach (var button in FeatureButtons(main)) {
+                var item = (FeatureItem)button.Tag;
+                var id = item.Definition.Id;
+                if (item.Definition.Number is { } range) {
+                    var editor = clientEditors[id];
+                    var before = module.Commands.Count;
+                    foreach (var invalid in new[] { range.Minimum - 1, range.Maximum + 1, range.Minimum + 0.5m }) {
+                        TypeValue(editor, invalid.ToString(CultureInfo.InvariantCulture));
+                        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Check(module.Commands.Count == before && item.NumberErrorVisibility == Visibility.Visible,
+                            "invalid input reached the module or lacked feedback for " + id);
+                    }
+                    var value = id == "er_runes" ? "123456" : (range.Maximum - 1).ToString(CultureInfo.InvariantCulture);
+                    TypeValue(editor, value);
+                    Dispatch(button, id + "=" + value);
+                    Check(id == "er_add_runes" ? item.ConfirmedNumberVisibility == Visibility.Collapsed
+                        : item.ConfirmedNumberLabel.EndsWith(value, StringComparison.Ordinal), "wrong confirmed value for " + id);
+                }
+                else if (item.Definition.IsToggle) {
+                    Dispatch(button, id + "=True");
+                    Dispatch(button, id + "=False");
+                }
+                else Dispatch(button, id + "=");
+            }
             var formattedRunes = MainWindow.FormatValues(module.Status.Values, "elden-ring");
             Check(formattedRunes.Contains("Runes / 卢恩", StringComparison.Ordinal) && formattedRunes.Contains("123456", StringComparison.Ordinal)
-                && !formattedRunes.Contains("er_runes_value", StringComparison.Ordinal), "the frozen client exposed an internal rune value key");
-            var afterRuneEdit = module.Commands.Count;
-            foreach (var invalid in new[] { "-1", "1000000000", "1.5" }) {
-                runes.NumberText = invalid;
-                ApplyRunes();
-                Check(module.Commands.Count == afterRuneEdit, "an invalid rune edit reached the module");
-            }
-            runes.NumberText = "37";
-            CheckSharedMenu(fixture, ready, main.Features.ToArray(), Check);
+                && !formattedRunes.Contains("er_", StringComparison.Ordinal), "the client exposed an internal editor key");
+            CheckSharedMenu(main, fixture, main.Features.ToArray(), Check, Dispatch);
             Update(module.Status);
             typeof(MainWindow).GetMethod("SetMessage", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(main,
                 new object[] { "Synthetic UI fixture; no game launched or attached. Gameplay remains unverified.", false });
@@ -155,9 +191,7 @@ internal static class EldenRingUiChecks
                     Check(fixture.Name == "艾尔登法环" && main.Features.Where(feature => feature.Definition.Id is "er_health" or "er_fp" or "er_stamina" or "er_restore")
                         .All(feature => feature.Name != feature.Definition.Name && feature.Description != feature.Definition.Description),
                         "legacy Chinese names or descriptions are missing");
-                    Check(main.Features.Where(feature => feature.Definition.Id is "er_damage_protection" or "er_consumables" or "er_runes")
-                        .All(feature => feature.Name.Any(character => character is >= '\u3400' and <= '\u9fff')
-                            && feature.Description.Any(character => character is >= '\u3400' and <= '\u9fff')),
+                    Check(main.Features.Skip(4).All(feature => Bilingual(feature.Name) && Bilingual(feature.Description)),
                         "new controls must carry bilingual metadata on frozen clients");
                     Check(fixture.HeroLine.Contains("离线", StringComparison.Ordinal) && fixture.HeroLine.Contains("不是无敌", StringComparison.Ordinal)
                         && fixture.HeroLine.Contains("尚待游戏内验证", StringComparison.Ordinal), "overview omitted scope or validation limits");
@@ -172,7 +206,10 @@ internal static class EldenRingUiChecks
                     && resources.Contains("30 / 90", StringComparison.Ordinal) && !resources.Contains("er_stamina_value", StringComparison.Ordinal),
                     "the game-specific stamina key must render as a translated resource label");
                 var buttons = FeatureButtons(main);
-                Check(buttons.Length == 7 && buttons.All(button => button.IsEnabled), "all seven clickable feature buttons must render");
+                Check(buttons.Length == definition.Features.Count && buttons.All(button => button.IsEnabled),
+                    "all clickable feature buttons must render");
+                Check(ClientEditors(main).Length == numbers.Length && ClientEditors(main).All(editor => editor.IsEnabled
+                    && editor.Text == Draft((FeatureItem)editor.DataContext)), "client refresh lost a shared numeric draft");
                 if (artifacts != null) {
                     Capture(main, Path.Combine(artifacts, $"elden-ring-{theme}-{language}.png"));
                     ((ScrollViewer)main.FindName("DetailScroll")).ScrollToBottom(); main.UpdateLayout();
@@ -194,41 +231,70 @@ internal static class EldenRingUiChecks
             main.SetLanguage(originalLanguage, persist: false); main.SetTheme(originalTheme, persist: false);
             main.Games[gameIndex] = game; library.SelectedItem = originalSelection; refresh.Invoke(main, null);
         }
-        return new { Screen = "elden-ring", Assertions = assertions, Controls = 7, ScopedShortcuts = true,
+        return new { Screen = "elden-ring", Assertions = assertions, Controls = definition.Features.Count, ScopedShortcuts = true,
             OfflineLaunchGuards = true, EnglishAndChinese = true, LightAndDark = true, NoGameCommands = true,
-            NumericRuneEditor = true, SharedMenuMetadata = true };
+            NumericRuneEditor = true, NumericEditors = numbers.Length, SharedMenuMetadata = true, RetainedDrafts = true };
     }
 
     private static Button[] FeatureButtons(DependencyObject root) => Descendants<Button>(root).Where(button => button.Tag is FeatureItem).ToArray();
+    private static TextBox[] ClientEditors(MainWindow main) => Descendants<TextBox>(main)
+        .Where(input => input.DataContext is FeatureItem { Definition.Number: not null }).ToArray();
 
-    private static void CheckSharedMenu(GameItem game, TrainerStatus ready, FeatureItem[] features, Action<bool, string> check)
+    private static string Draft(FeatureItem feature) =>
+        (feature.Definition.Number!.Minimum + 37).ToString(CultureInfo.InvariantCulture);
+
+    private static void TypeValue(TextBox editor, string text)
     {
-        var sent = new List<string>();
-        var overlay = new GameOverlay(feature => { sent.Add(feature.Id); return Task.CompletedTask; },
+        editor.SetCurrentValue(TextBox.TextProperty, text);
+        editor.GetBindingExpression(TextBox.TextProperty)!.UpdateSource();
+    }
+
+    private static void CheckSharedMenu(MainWindow main, GameItem game, FeatureItem[] features, Action<bool, string> check,
+        Action<Button, string> dispatch)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var current = typeof(MainWindow).GetField("_gameOverlay", flags)!;
+        var original = current.GetValue(main);
+        var send = typeof(MainWindow).GetMethod("SendOverlayFeatureAsync", flags)!.CreateDelegate<Func<FeatureDefinition, Task>>(main);
+        var overlay = new GameOverlay(send,
             _ => throw new InvalidOperationException("Elden Ring has no choice controls."), () => { }) { Left = -32000, Top = -32000 };
         try {
-            overlay.Refresh(game, features, false, true, "Elden Ring synthetic menu fixture; no game connection");
+            current.SetValue(main, overlay);
+            overlay.Refresh(game, features, false, true, "Synthetic menu fixture, no game connected");
             overlay.Show(); overlay.UpdateLayout();
-            check(FeatureButtons(overlay).Select(button => ((FeatureItem)button.Tag).Definition.Id)
+            var buttons = FeatureButtons(overlay);
+            check(buttons.Select(button => ((FeatureItem)button.Tag).Definition.Id)
                 .SequenceEqual(features.Select(feature => feature.Definition.Id)), "shared menu omitted an Elden Ring control");
-            var editor = Descendants<TextBox>(overlay).Single(input => input.Tag is FeatureItem);
-            var runes = (FeatureItem)editor.Tag;
-            check(runes.Definition.Id == "er_runes" && editor.IsEnabled, "the shared menu must render one clickable rune editor");
-            editor.SetCurrentValue(TextBox.TextProperty, "37");
-            editor.GetBindingExpression(TextBox.TextProperty)!.UpdateSource();
+            TextBox[] Inputs() => Descendants<TextBox>(overlay).Where(input => input.Tag is FeatureItem).ToArray();
+            var editors = Inputs();
+            check(editors.Select(input => (FeatureItem)input.Tag).SequenceEqual(features.Where(f => f.Definition.Number != null)),
+                "shared menu numeric controls differ from the client's editors");
+            foreach (var editor in editors) TypeValue(editor, Draft((FeatureItem)editor.Tag));
             foreach (var unavailable in new[] { false, true }) {
-                foreach (var feature in features) feature.Update(ready with { Ready = !unavailable }, !unavailable);
+                foreach (var feature in features) feature.Update(game.Status with { Ready = !unavailable }, !unavailable);
                 overlay.Refresh(game, features, unavailable, true, "Synthetic refresh");
                 overlay.UpdateLayout();
-                check(ReferenceEquals(editor, Descendants<TextBox>(overlay).Single(input => input.Tag is FeatureItem))
-                    && editor.Text == "37" && runes.NumberText == "37", "menu refresh replaced the rune draft");
-                check(editor.IsEnabled && FeatureButtons(overlay).All(button => button.IsEnabled), "menu status disabled an Elden Ring control");
+                check(editors.SequenceEqual(Inputs()) && buttons.SequenceEqual(FeatureButtons(overlay)), "menu refresh replaced controls");
+                foreach (var editor in editors) {
+                    var item = (FeatureItem)editor.Tag;
+                    check(editor.IsEnabled && editor.Text == Draft(item) && item.NumberText == editor.Text,
+                        "menu refresh lost the draft for " + item.Definition.Id);
+                }
+                check(buttons.All(button => button.IsEnabled), "menu status disabled an Elden Ring control");
             }
-            var runeButton = FeatureButtons(overlay).Single(button => ((FeatureItem)button.Tag).Definition.Id == "er_runes");
-            runeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            check(sent.SequenceEqual(new[] { "er_runes" }), "the shared menu did not route the rune action through its common callback");
+            foreach (var feature in features) feature.Update(game.Status, true);
+            overlay.Refresh(game, features, false, true, "Ready for synthetic commands");
+            foreach (var button in buttons) {
+                var item = (FeatureItem)button.Tag;
+                var id = item.Definition.Id;
+                if (item.Definition.IsToggle) {
+                    dispatch(button, id + "=True");
+                    dispatch(button, id + "=False");
+                }
+                else dispatch(button, id + "=" + (item.Definition.Number == null ? "" : Draft(item)));
+            }
         }
-        finally { overlay.Close(); }
+        finally { current.SetValue(main, original); overlay.Close(); }
     }
 
     private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
@@ -267,9 +333,11 @@ internal static class EldenRingUiChecks
         public Task<TrainerStatus> ReadStatusAsync(GameInstallation installation) => Task.FromResult(Status);
         public Task SetValueAsync(GameInstallation installation, TrainerStatus status, string featureId, decimal value)
         {
-            if (featureId != "er_runes") throw new ArgumentException("Unknown Elden Ring fixture value.");
-            Commands.Add(featureId + "=" + value.ToString(CultureInfo.InvariantCulture));
-            Status = Status with { Values = new Dictionary<string, string>(Status.Values) { ["Runes / 卢恩"] = value.ToString(CultureInfo.InvariantCulture) } };
+            var feature = Definition.Features.Single(f => f.Id == featureId && f.Number != null);
+            var formatted = value.ToString(CultureInfo.InvariantCulture);
+            Commands.Add(featureId + "=" + formatted);
+            if (featureId != "er_add_runes")
+                Status = Status with { Values = new Dictionary<string, string>(Status.Values) { [feature.ChoiceValueKey!] = formatted } };
             return Task.CompletedTask;
         }
         public Task<GameInstallation> DiscoverAsync(string? directory = null) => throw new NotSupportedException();
