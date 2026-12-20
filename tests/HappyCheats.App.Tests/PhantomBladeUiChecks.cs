@@ -31,7 +31,7 @@ internal static class PhantomBladeUiChecks
         void Check(bool condition, string message) { assertions++; if (!condition) throw new InvalidOperationException("Phantom Blade UI: " + message); }
         Check(game.Module is PhantomBladeModule && game.Module is IFeatureValueModule && definition.AppId == "4115450", "Steam module is missing");
         Check(game.Module.GameExecutables.SequenceEqual(new[] { "platform/steam/PBZ.exe" }), "menu target must be the real executable, not the launcher");
-        Check(definition.Features.Count == 54 && definition.Features.Take(11).Select(f => f.Id).SequenceEqual(new[] { "pbz_health", "pbz_stamina", "pbz_damage", "pbz_guard", "pbz_heal", "pbz_refill_shachi", "pbz_speed", "pbz_regen", "pbz_walk", "pbz_jump", "pbz_gravity" }), "requested controls differ");
+        Check(definition.Features.Count == 56 && definition.Features.Take(11).Select(f => f.Id).SequenceEqual(new[] { "pbz_health", "pbz_stamina", "pbz_damage", "pbz_guard", "pbz_heal", "pbz_refill_shachi", "pbz_speed", "pbz_regen", "pbz_walk", "pbz_jump", "pbz_gravity" }), "requested controls differ");
         Check(definition.Features.Take(3).Select(f => f.Hotkey).SequenceEqual(new[] { "F1", "F2", "" })
             && definition.Features.Skip(3).All(f => f.Hotkey == ""), "new controls and damage editor must not advertise fixed-value hotkeys");
         Check(definition.Features[2].Number == new FeatureNumber(1, 20, 2, Unit: "×") && definition.Features[2].ChoiceValueKey == "pbz_damage", "multiplier range or confirmation key differs");

@@ -14,14 +14,14 @@ internal static class PhantomBladeTests
             var module = new PhantomBladeModule("."); var definition = module.Definition;
             Assert(definition.Id == "phantom-blade-zero" && definition.AppId == "4115450");
             Assert(PhantomBladeModule.SupportedSteamBuild == "26936481");
-            Assert(PhantomBladeModule.TrainerVersion == "0.1.8");
+            Assert(PhantomBladeModule.TrainerVersion == "0.1.9");
             Assert(PhantomBladeModule.SupportedExecutableHash == "044F0C0436EA59B09C542A06CF7EFDA6D79513C6694E8718C5DFFF57745D4BF7");
             Assert(module.GameExecutables.SequenceEqual(new[] { "platform/steam/PBZ.exe" }));
             Assert(definition.Features.Select(f => f.Id).SequenceEqual(new[] { "pbz_health", "pbz_stamina", "pbz_damage", "pbz_guard", "pbz_heal", "pbz_refill_shachi", "pbz_speed", "pbz_regen", "pbz_walk", "pbz_jump", "pbz_gravity",
                 "pbz_floor", "pbz_shachi_attack", "pbz_physical", "pbz_elemental", "pbz_resist_physical", "pbz_resist_elemental",
                 "pbz_resist_poise", "pbz_cleanse", "pbz_clean_guard", "pbz_no_delay", "pbz_heavy", "pbz_charge_rate",
                 "pbz_shield", "pbz_refill_shield", "pbz_ultimate", "pbz_refill_ultimate", "pbz_charges", "pbz_refill_charges",
-                "pbz_shadow", "pbz_refill_shadow", "pbz_medicine", "pbz_refill_medicine", "pbz_ammo", "pbz_refill_ammo",
+                "pbz_shadow", "pbz_refill_shadow", "pbz_medicine", "pbz_refill_medicine", "pbz_ammo", "pbz_refill_ammo", "pbz_items", "pbz_reforge",
                 "pbz_dust_bonus", "pbz_set_dust", "pbz_set_coin", "pbz_set_xp", "pbz_set_level", "pbz_set_power",
                 "pbz_set_awakening", "pbz_set_corrosion", "pbz_set_days", "pbz_sprint", "pbz_jumps", "pbz_acceleration",
                 "pbz_air", "pbz_save_1", "pbz_return_1", "pbz_save_2", "pbz_return_2", "pbz_forward",
@@ -33,6 +33,11 @@ internal static class PhantomBladeTests
             var damage = definition.Features[2];
             Assert(!damage.IsToggle && damage.Number == new FeatureNumber(1, 20, 2, Unit: "×"));
             Assert(definition.Features.Single(f => f.Id == "pbz_guard").IsToggle);
+            foreach (var id in new[] { "pbz_items", "pbz_reforge" }) {
+                var talisman = definition.Features.Single(f => f.Id == id);
+                Assert(talisman is { IsToggle: true, Group: "Resources", Number: null, Choices: null });
+                Assert(talisman.Description.Contains("before selling") && talisman.Description.Contains("出售前"));
+            }
             Assert(definition.Features.Where(f => f.Id is "pbz_heal" or "pbz_refill_shachi").All(f => !f.IsToggle && f.Number == null));
             foreach (var id in new[] { "pbz_speed", "pbz_regen", "pbz_walk", "pbz_jump", "pbz_gravity" }) {
                 var numeric = definition.Features.Single(f => f.Id == id);
@@ -141,6 +146,7 @@ internal static class PhantomBladeTests
             Assert(Parse(Status(pid: 0)).Status.Ready);
             Assert(!Parse(Status(pid: 99)).Status.Connected);
             Assert(!Parse(Status(version: "0.1.7")).Status.Connected);
+            Assert(!Parse(Status(version: "0.1.8")).Status.Connected);
             Assert(!Parse(Status(schema: 2)).Status.Connected);
             Assert(!Parse(Status(session: "bad\naction=pbz_health")).Status.Connected);
             var now = DateTime.UtcNow;
@@ -155,6 +161,23 @@ internal static class PhantomBladeTests
             Fails(() => Command(unavailable, unavailable, "pbz_health", true));
             Fails(() => Command(unavailable, unavailable, "pbz_damage", null, 2));
             Assert(Command(current, current, "pbz_health", true).Contains("action=pbz_health\nenabled=1\n"));
+        });
+        Run("Phantom Blade talisman toggles stop independently when one item is unavailable", () => {
+            var ready = Parse(Status()).Status;
+            const string reason = "Check the backpack. / 请检查背包。";
+            foreach (var (id, other) in new[] { ("pbz_items", "pbz_reforge"), ("pbz_reforge", "pbz_items") }) {
+                var unavailable = ready with {
+                    Enabled = new Dictionary<string, bool> { [id] = true },
+                    Values = new Dictionary<string, string>(ready.Values) { ["available_" + id] = "False", ["reason_" + id] = reason }
+                };
+                try {
+                    Command(unavailable, unavailable, id, true);
+                    throw new Exception("Expected talisman refill failure.");
+                } catch (InvalidOperationException error) { Assert(error.Message == reason); }
+                Assert(Command(unavailable, unavailable, id, false).Contains($"action={id}\nenabled=0\n"));
+                Assert(Command(unavailable, unavailable, other, true).Contains($"action={other}\nenabled=1\n"));
+                Assert(Command(unavailable, unavailable, "pbz_medicine", true).Contains("action=pbz_medicine\nenabled=1\n"));
+            }
         });
         Run("Phantom Blade explicit intent and current session gate every command", () => {
             var current = Parse(Status()).Status;
@@ -235,7 +258,7 @@ internal static class PhantomBladeTests
             var current = Parse(Status()).Status;
             var loading = current with { Ready = false, Values = new Dictionary<string, string>() };
             var controls = new PhantomBladeModule(".").Definition.Features;
-            Assert(controls.Count == 54 && controls.Select(f => f.Id).Distinct().Count() == 54);
+            Assert(controls.Count == 56 && controls.Select(f => f.Id).Distinct().Count() == 56);
             foreach (var feature in controls.Skip(11)) {
                 var id = feature.Id;
                 var stale = current with { SessionId = "stale-session" };

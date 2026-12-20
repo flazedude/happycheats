@@ -40,3 +40,19 @@ The [pinned UE4SS implementation](https://github.com/UE4SS-RE/RE-UE4SS/blob/2bfa
 * **Ammunition.** The current slot (C121B10) and `ShaqiWeapons` FName array (C121B90, C121BC8) identify the weapon. The trainer checks array length before indexing because [this loader can extend an array on an out-of-range read](https://github.com/UE4SS-RE/RE-UE4SS/blob/2bfa839fe2945f9230204145646b5be4ae84fde8/UE4SS/src/LuaType/LuaTArray.cpp#L206-L224). Automatic mode observes the equipped weapon and requests the game's restore on depletion or a count decrease for that same backpack, slot and weapon. The manual action requests one restore. Confirmation requires a measurable increase, so a full weapon may produce an unconfirmed result.
 
 A rejection, exception or uncertain readback stops the corresponding automatic mode. Turning off stops future refills. The game owns changes already made and may autosave them. The [offline fixtures](../modules/phantom-blade/tests/pack_test.lua) cover these checks, replacement, invalid input, explicit off and no replay. Live effects, save behavior, and the scope of the game's ammunition restore across other weapon slots remain unverified. No game process was launched or attached, and no save or installed game files were changed for this inspection.
+
+## Talismans
+
+For 1.0.6, the [build checks](../tools/InspectPhantomBlade/verified-build.json) include 13 more comparisons on Steam build 26936481, for a total of 140. The following item identifiers come from the `itemId` field in the linked item pages' data. They must match an actual backpack key and the corresponding object's `ItemID` at runtime. The executable checks establish the native schema only.
+
+| Resource | Reflected ID | Toggle |
+| --- | --- | --- |
+| [Traversal Talisman](https://pbz.gg/items/traversal-talisman/) | `Item_Traversing` | `pbz_items` |
+| [Weapon Reforge Talisman](https://pbz.gg/items/weapon-reforge-talisman/) | `Return_Weapon_1` | `pbz_reforge` |
+| [Phantom Reforge Talisman](https://pbz.gg/items/phantom-reforge-talisman/) | `Return_ShaqiWeapon_1` | `pbz_reforge` |
+
+The backpack's `Inventories` map has FName keys and PBZInventoryInfo object values (descriptors C121260, C121220 and C121298). The creation and load paths pass the backpack as the outer to 6923780. Field descriptors C0580D0, C058108 and C058140 identify the signed int32 `CurrentAmount`, signed int32 `HasMaxAmount` and FName `ItemID`. The native `GetUsePropAmount` query (DBE0388, wrapper 65E83C0, implementation 6951580) reads the same current amount that removal decrements at 696C2C8. The normal pickup path increments both counters at 6936517 and 693651E and can change the acquisition cycle. The trainer writes only the current amount, avoiding pickup events.
+
+[The pinned loader](https://github.com/UE4SS-RE/RE-UE4SS/blob/2bfa839fe2945f9230204145646b5be4ae84fde8/UE4SS/src/LuaType/LuaTMap.cpp#L113-L171) supplies remote key and value parameters. The trainer finishes iteration before querying the game or writing. It checks the living local player, backpack, owning object, matched key and native count. A one-unit decrease on a positive stack can be replenished. Starting at one adds a spare to cover travel before the next poll. The field and native getter must agree after the write, with the other counter unchanged. Uncertain outcomes stop the affected toggle. Reforge stacks can be updated independently, so one may already have changed if another fails.
+
+The [offline fixtures](../modules/phantom-blade/tests/pack_test.lua) cover simulated pickups and repeated uses, empty stacks, unrelated items, off and reset, ownership changes, readback failures and no automatic replay after a fault. They cannot verify the cooked item rows, timing across world changes, on-screen counts or autosaves in live play.

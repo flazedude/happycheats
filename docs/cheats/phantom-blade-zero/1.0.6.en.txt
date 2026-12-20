@@ -1,0 +1,12 @@
+Phantom Blade Zero 1.0.6 • Steam build 26936481
+
+Trainer 0.1.9 adds two independent toggles under Resources.
+
+• Unlimited Traversal Talismans replenishes the teleport scroll. Start with at least one. If you have only one, check that a spare appears before traveling.
+• Unlimited reforge talismans covers the Weapon and Phantom Reforge Talismans you own when enabled.
+
+Each toggle replaces single uses and keeps pickups. After a load, it uses the new backpack count. Empty stacks stay empty. Turn off before selling. Off and Disable all leave completed refills in place. Back up your save first because the game may autosave.
+
+With the game closed, choose Update beside Library Sort in HappyCheats 0.3.69 or later. The client EXE stays unchanged.
+
+Executable checks, simulated inventory tests and a temporary upgrade from 1.0.5 passed offline. Live travel, counts and persistence remain unverified.

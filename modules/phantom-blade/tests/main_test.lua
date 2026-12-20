@@ -48,7 +48,7 @@ function trainer:apply(action,enabled,amount)
     state.calls[#state.calls+1]={action=action,enabled=enabled,amount=amount}
     if state.apply_error then error("fixture dispatch failure") end
     if action=="disable_all" then return self:disable_all() end
-    if enabled==false and (action=="pbz_health" or action=="pbz_stamina" or action=="pbz_guard") then state.flags[action]=false; return true,"Off" end
+    if enabled==false and (action=="pbz_health" or action=="pbz_stamina" or action=="pbz_guard" or action=="pbz_items" or action=="pbz_reforge") then state.flags[action]=false; return true,"Off" end
     if action=="pbz_damage" and amount==1 then state.damage=1; state.flags.pbz_damage=false; return true,"Damage restored" end
     if new_numeric[action] then
         equal(enabled,nil,"Numeric wire state is stripped before binding dispatch")
@@ -151,7 +151,7 @@ equal(timers,1); equal(#jobs,0)
 for _,key in ipairs({1,2,10}) do equal(type(keys[key]),"function","Game-focus hotkeys registered") end
 local key_count=0; for _ in pairs(keys) do key_count=key_count+1 end
 equal(key_count,3,"No native menu or numeric-action hotkey")
-tick(); equal(latest.ready,true); equal(latest.version,"0.1.8"); equal(state.disables,1)
+tick(); equal(latest.ready,true); equal(latest.version,"0.1.9"); equal(state.disables,1)
 equal(refreshes,1,"One idle tick resolves native context only once")
 local published=publications
 tick(); tick(); tick(); equal(publications,published,"Stable polls coalesce status writes")
@@ -247,6 +247,13 @@ state.ready=true; state.key="expansion/player"; tick()
 queue("pbz_guard",100,true); tick(); equal(state.flags.pbz_guard,true)
 state.ready=false; queue("pbz_guard",101,false); tick(); equal(state.flags.pbz_guard,false)
 local request=102
+for _,id in ipairs({"pbz_items","pbz_reforge"}) do
+    state.flags[id]=false; state.available[id]=true; state.ready=true
+    queue(id,request,true); request=request+1; tick()
+    equal(latest.enabled[id],true)
+    state.ready=false; queue(id,request,false); request=request+1; tick()
+    equal(latest.enabled[id],false,"Off during load")
+end
 for id in pairs(new_numeric) do
     state.ready=true; queue(id,request,false,3); request=request+1; tick()
     equal(state.numeric[id],3); equal(latest.last_success,true)

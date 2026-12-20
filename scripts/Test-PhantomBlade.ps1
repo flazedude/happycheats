@@ -10,7 +10,7 @@ if (!$Python) {
 if ($LASTEXITCODE -ne 0) { throw 'Phantom Blade Zero Lua checks failed.' }
 $hcPackage = Join-Path $hcRoot 'payload\phantom-blade-zero'
 $hcManifest = Get-Content -LiteralPath (Join-Path $hcPackage 'package.json') -Raw | ConvertFrom-Json
-if ($hcManifest.version -ne '0.1.8' -or $hcManifest.app_id -ne '4115450' -or $hcManifest.steam_build -ne '26936481' -or $hcManifest.files.Count -ne 14 -or $hcManifest.executable_sha256 -ne '044F0C0436EA59B09C542A06CF7EFDA6D79513C6694E8718C5DFFF57745D4BF7') { throw 'Unexpected Phantom Blade Zero manifest.' }
+if ($hcManifest.version -ne '0.1.9' -or $hcManifest.app_id -ne '4115450' -or $hcManifest.steam_build -ne '26936481' -or $hcManifest.files.Count -ne 14 -or $hcManifest.executable_sha256 -ne '044F0C0436EA59B09C542A06CF7EFDA6D79513C6694E8718C5DFFF57745D4BF7') { throw 'Unexpected Phantom Blade Zero manifest.' }
 foreach ($hcFile in $hcManifest.files) {
     $hcPath = [IO.Path]::GetFullPath((Join-Path $hcPackage $hcFile.path))
     if (!$hcPath.StartsWith($hcPackage + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Phantom Blade payload path escapes its root.' }

@@ -76,6 +76,44 @@ local function fixture()
         if not t.noop then t.ammo=9 end
         if t.on_restore then t.on_restore() end
     end)
+    local info_class=object()
+    paths["/Script/ProjectPBZ.PBZInventoryInfo"]=info_class
+    local map=object()
+    bag.Inventories=map
+    t.stacks={}; t.writes=0; t.scans=0
+    function map:ForEach(visit)
+        t.scans=t.scans+1
+        t.iterating=true
+        for name,info in pairs(t.stacks) do
+            visit({get=function() return item(name) end},{get=function() return info end})
+        end
+        t.iterating=false
+    end
+    function t:stack(name,amount)
+        local info=object(info_class,bag)
+        info.id=name
+        info.HasMaxAmount=amount
+        info.amount=amount
+        self.stacks[name:lower()]=info
+        return setmetatable(info,{
+            __index=function(x,key)
+                if key=="CurrentAmount" then return x.amount end
+                if key=="ItemID" then return item(x.id) end
+            end,
+            __newindex=function(x,key,value)
+                assert(key=="CurrentAmount" and not t.iterating and value==x.amount+1)
+                t.writes=t.writes+1
+                if not t.noop then x.amount=value end
+                if t.after_write then t.after_write(x) end
+            end,
+        })
+    end
+    t.get_item=method("GetUsePropAmount",function(context,id)
+        assert(context==t.bag and not t.iterating)
+        local info=t.stacks[id:ToString():lower()]
+        if t.on_item then t.on_item(info) end
+        return t.override or (info and info.amount or 0)
+    end)
     local env=setmetatable({StaticFindObject=function(path) return paths[path] end},{__index=_G})
     local pack=assert(loadfile("modules/phantom-blade/Scripts/pack.lua","t",env))()
     pack.reset(t)
@@ -213,3 +251,110 @@ for _,failure in ipairs({
     assert(t.restores==1 and not t.flags.pbz_ammo)
 end
 print("PASS Phantom Blade equipped medicine and weapon ammunition fixtures")
+
+-- Only the original, positive stacks for the requested talismans are eligible.
+t,p=fixture()
+local travel=t:stack("Item_Traversing",1)
+local weapon=t:stack("Return_Weapon_1",1)
+local phantom=t:stack("Return_ShaqiWeapon_1",4)
+local unrelated=t:stack("Item_Traversing_1",1)
+p.refresh(t,{})
+p.tick(t)
+assert(t.calls==0 and t.scans==0 and t.writes==0)
+assert(not p.apply(t,"pbz_items",nil) and not p.apply(t,"pbz_reforge",true,1))
+assert(p.apply(t,"pbz_items",true))
+assert(travel.amount==2 and travel.HasMaxAmount==1 and t.writes==1 and weapon.amount==1)
+local scans=t.scans
+for _=1,10 do p.tick(t) end
+assert(t.scans==scans and t.writes==1)
+for _=1,8 do
+    travel.amount=1
+    p.tick(t)
+    assert(travel.amount==2 and travel.HasMaxAmount==1)
+end
+travel.amount=7; p.tick(t)
+travel.amount=6; p.tick(t)
+assert(travel.amount==7 and t.writes==10)
+assert(p.apply(t,"pbz_reforge",true) and weapon.amount==2 and phantom.amount==4)
+assert(p.apply(t,"pbz_items",false))
+travel.amount=6; weapon.amount=1; phantom.amount=3
+p.tick(t)
+assert(travel.amount==6 and weapon.amount==2 and phantom.amount==4 and unrelated.amount==1)
+p.reset(t)
+weapon.amount=1; p.tick(t)
+assert(weapon.amount==1 and not t.flags.pbz_reforge and next(t.pack_items)==nil)
+-- Re-enable against a new inventory after travel, discarding the old count.
+t.identity="new"
+travel=t:stack("Item_Traversing",1)
+assert(p.apply(t,"pbz_items",true) and travel.amount==2)
+t.ready=false
+assert(p.apply(t,"pbz_items",false) and not t.pack_items.pbz_items)
+
+t,p=fixture()
+t:stack("Item_Traversing_2",1)
+assert(not p.apply(t,"pbz_items",true))
+t:stack("Item_Traversing",0)
+assert(not p.apply(t,"pbz_items",true) and t.writes==0)
+t:stack("Return_Weapon_1",0)
+local only=t:stack("Return_ShaqiWeapon_1",1)
+assert(p.apply(t,"pbz_reforge",true) and only.amount==2 and t.writes==1)
+t.get_item.outer=object()
+p.refresh(t,{})
+assert(not t.available.pbz_items and not t.available.pbz_reforge and t.available.pbz_medicine)
+
+for _,change in ipairs({
+    function(x,i) i.outer=object() end,
+    function(x,i) i.class=object() end,
+    function(x,i) i.valid=false end,
+    function(x,i) i.id="Quest" end,
+    function(x,i) i.amount=1.5 end,
+    function(x,i) i.amount=-1 end,
+    function(x,i) i.amount=0/0 end,
+    function(x,i) i.HasMaxAmount=-1 end,
+    function(x) x.bag.Inventories.valid=false end,
+    function(x) x.health=0 end,
+    function(x) x.override=2 end,
+    function(x) x.on_item=function() x.identity="changed" end end,
+    function(x) x.on_item=function() x:stack("Item_Traversing",1) end end,
+    function(x) x.on_item=function() x.bag=object(x.bag.class,x.world) end end,
+}) do
+    t,p=fixture()
+    change(t,t:stack("Item_Traversing",1))
+    assert(not p.apply(t,"pbz_items",true) and t.writes==0 and not t.flags.pbz_items)
+end
+for _,failure in ipairs({
+    function(x) x.noop=true end,
+    function(x) x.after_write=function(i) i.HasMaxAmount=20 end end,
+    function(x) x.after_write=function() x.world=object() end end,
+    function(x) x.after_write=function() x.override=1 end end,
+    function(x) x.after_write=function() error("unknown result") end end,
+}) do
+    t,p=fixture()
+    travel=t:stack("Item_Traversing",2)
+    assert(p.apply(t,"pbz_items",true) and t.writes==0)
+    assert(p.apply(t,"pbz_medicine",true))
+    failure(t)
+    travel.amount=1
+    p.tick(t)
+    local values={}
+    p.refresh(t,values)
+    assert(not t.flags.pbz_items and values.reason_pbz_items)
+    for _=1,5 do p.tick(t) end
+    assert(t.writes==1)
+    assert(p.apply(t,"pbz_items",false) and not t.pack_faults.pbz_items)
+end
+for _,change in ipairs({
+    function(x,i) i.amount=0 end,
+    function(x,i) i.amount=2 end,
+    function(x,i) x.identity="changed" end,
+    function(x,i) x:stack("Item_Traversing",3) end,
+}) do
+    t,p=fixture()
+    travel=t:stack("Item_Traversing",4)
+    assert(p.apply(t,"pbz_items",true))
+    travel.amount=3
+    change(t,travel)
+    p.tick(t)
+    assert(not t.flags.pbz_items and t.writes==0)
+end
+print("PASS Phantom Blade independent traversal and reforge talisman fixtures")

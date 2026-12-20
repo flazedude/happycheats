@@ -37,7 +37,7 @@ local C = {
         pbz_acceleration={field="MaxAcceleration",movement=true,limit=5,label="Acceleration / 加速度"},
         pbz_air={field="AirControl",movement=true,fixed=1,ceiling=1,label="Air control / 空中操控"},
     },
-    toggles={pbz_clean_guard=true,pbz_medicine=true,pbz_ammo=true},
+    toggles={pbz_clean_guard=true,pbz_medicine=true,pbz_ammo=true,pbz_items=true,pbz_reforge=true},
     actions={pbz_cleanse=true,disable_all=true},
     refills={},
     amounts={pbz_damage={min=1,max=20,reset=1,default=2}},

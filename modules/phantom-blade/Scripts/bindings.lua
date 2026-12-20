@@ -506,6 +506,7 @@ function T:refresh()
     self.ready=true
     return true,pending_override and "Player control restoration failed; choose Disable all to retry."
         or self.damage and not self.flags.pbz_damage and "Attack restoration is pending; keep HappyCheats connected."
+        or values.reason_pbz_items or values.reason_pbz_reforge
         or "Experimental Phantom Blade Zero trainer connected. Gameplay effects are unverified.",values,self.available
 end
 function T:_refill(feature)
@@ -637,6 +638,6 @@ function M.new()
     local flags={pbz_damage=false}
     for id in pairs(C.toggles) do flags[id]=false end
     for id in pairs(overrides) do flags[id]=false end
-    return setmetatable({identity="",next_discovery=0,available={},ready=false,overrides={},flags=flags},T)
+    return setmetatable({identity="",next_discovery=0,available={},ready=false,overrides={},pack_items={},flags=flags},T)
 end
 return M

@@ -159,6 +159,16 @@ local function test(name, body)
     else failures=failures+1; print("FAIL Phantom Blade binding: "..name.."\n"..reason) end
 end
 
+test("talisman toggles accept Off before the first player session",function()
+    local f=fixture()
+    for _,id in ipairs({"pbz_items","pbz_reforge"}) do
+        equal(f.trainer:apply(id,false),true)
+        equal(f.trainer:enabled()[id],false)
+    end
+    equal(#f.writes,0)
+    equal(#f.native_calls,0)
+end)
+
 test("read-only startup and idle refresh never enable a cheat", function()
     local f=fixture()
     equal(#f.writes,0,"Constructing bindings is inert")

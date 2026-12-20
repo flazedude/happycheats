@@ -7,7 +7,7 @@ local function command(action,enabled,created,amount)
         (amount~=nil and "amount="..tostring(amount).."\n" or "")
 end
 local function parse(text,session,now) return P.parse(text,session or "test-session",now or 100) end
-for _,action in ipairs({"pbz_health","pbz_stamina","pbz_guard"}) do
+for _,action in ipairs({"pbz_health","pbz_stamina","pbz_guard","pbz_items","pbz_reforge"}) do
     for _,enabled in ipairs({"0","1"}) do
         local result=assert(parse(command(action,enabled)))
         check(result.action==action and result.enabled==(enabled=="1"),"Explicit toggle state")
@@ -64,7 +64,7 @@ for action in pairs(P.controls.actions) do
         check((parse(command(action,"1"))~=nil)==(toggle==true),action.." wrong toggle support")
     end
 end
-check(count==55,"All 54 controls plus Disable all are available on the wire")
+check(count==57,"All 56 controls plus Disable all are available on the wire")
 check(parse(command(),"previous-session")==nil,"Previous session rejected")
 check(parse(command(),nil,108)~=nil,"Eight-second age boundary accepted")
 check(parse(command(),nil,109)==nil,"Expired command rejected")

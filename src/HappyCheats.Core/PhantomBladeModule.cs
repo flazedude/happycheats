@@ -13,7 +13,7 @@ public sealed class PhantomBladeModule(string baseDirectory) : IGameModule, IFea
     public const string SupportedExecutableHash = "044F0C0436EA59B09C542A06CF7EFDA6D79513C6694E8718C5DFFF57745D4BF7";
     public const string SupportedSteamBuild = "26936481";
     public const string BridgeRoot = "platform/steam/ue4ss/Mods/HappyCheatsPhantomBlade/bridge/";
-    public const string TrainerVersion = "0.1.8";
+    public const string TrainerVersion = "0.1.9";
     private readonly string package = Path.Combine(baseDirectory, "payload", "phantom-blade-zero");
     private readonly SemaphoreSlim commandLock = new(1, 1);
     private readonly object inspectionLock = new();
@@ -62,6 +62,8 @@ public sealed class PhantomBladeModule(string baseDirectory) : IGameModule, IFea
             new("pbz_refill_medicine", "Refill medicine / 补满药品", "Restore equipped medicine uses once. The game may autosave changes. / 单次补充已装备药品的使用次数，游戏可能自动保存。", "", false, "Resources"),
             new("pbz_ammo", "Replenish weapon ammo / 持续补充武器弹药", "Request a refill when equipped Sha-Chi weapon ammo drops. The game may autosave. / 观察到杀气武器弹药减少时请求补充，游戏可能自动保存。", "", true, "Resources"),
             new("pbz_refill_ammo", "Refill weapon ammo / 补充武器弹药", "Use the game's refill for the current Sha-Chi weapon once. The game may autosave. / 调用游戏补充当前杀气武器弹药一次，游戏可能自动保存。", "", false, "Resources"),
+            new("pbz_items", "Unlimited Traversal Talismans / 无限穿行符", "Restock teleport scrolls you already own. If you have just one, the trainer adds a spare. Turn off before selling. The game may autosave. Untested in game. / 自动补充已有的穿行符（传送卷轴）。只有一张时会额外补一张。出售前请关闭。游戏可能自动保存，实际效果尚未验证。", "", true, "Resources"),
+            new("pbz_reforge", "Unlimited reforge talismans / 无限逆炼符与消退符", "Restock Weapon Reforge Talismans and Phantom Reforge Talismans you already own. Each type gets a spare if you have just one. Turn off before selling. The game may autosave. Untested in game. / 自动补充已有的兵刃逆炼符和影之消退符。每种符只有一张时会额外补一张。出售前请关闭。游戏可能自动保存，实际效果尚未验证。", "", true, "Resources"),
             Bonus("pbz_dust_bonus", "Remnant Dust gain bonus / 残尘获取加成", "Progression", 900),
             Edit("pbz_set_dust", "Remnant Dust / 残尘", 0, 9_999_999, 1000),
             Edit("pbz_set_coin", "Coins / 铜钱", 0, 9_999_999, 1000),

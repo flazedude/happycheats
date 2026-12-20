@@ -1,8 +1,19 @@
 # Phantom Blade Zero
 
-Independent package **1.0.5** ships trainer **0.1.8** for Steam build **26936481** (1.0304629). Its 54 controls use the existing shared menu in HappyCheats **0.3.69+**. The client EXE is unchanged. [English release notes](cheats/phantom-blade-zero/1.0.5.en.txt) · [中文更新说明](cheats/phantom-blade-zero/1.0.5.zh.txt) · [Loader checks](phantom-blade-26936481.md)
+Independent package **1.0.6** ships trainer **0.1.9** for Steam build **26936481** (1.0304629). Its 56 controls use the existing shared menu in HappyCheats **0.3.69+**. The client EXE is unchanged. [English release notes](cheats/phantom-blade-zero/1.0.6.en.txt) · [中文更新说明](cheats/phantom-blade-zero/1.0.6.zh.txt) · [Loader checks](phantom-blade-26936481.md)
 
 AppID **4115450** uses Unreal Engine **5.7.4**. The module pins the actual `platform/steam/PBZ.exe` SHA-256; the small `steam/PBZ.exe` is a launcher and is not a menu or trainer target. Different executable hashes require a compatibility review.
+
+## Unlimited talismans in 1.0.6
+
+With the game closed, select **Update** beside Library Sort and update Phantom Blade Zero. Back up your save before use. Open **Resources** in HappyCheats or the shared menu.
+
+- **Unlimited Traversal Talismans** protects the teleport scroll used to travel to a previously rung Bell. Start with at least one and check that the count reaches two before traveling. Reopen the inventory if the displayed count is stale.
+- **Unlimited reforge talismans** separately covers the Weapon and Phantom Reforge Talismans you have when you turn it on. If you obtain the other type later, turn the toggle off and on to include it.
+
+These controls keep a spare when only one remains and replenish an observed single use. Pickups increase the protected count. The game may load a new world before the next check. In that case the trainer starts from the new backpack's count once the toggle resumes. It never creates a missing stack or refills an empty one. Check the toggle after travel.
+
+Turn the relevant toggle off before selling. A single sale looks like a use. Off and **Disable all** stop future refills and leave completed changes in place. The game may autosave. [Inventory checks and limitations](phantom-blade-combat-evidence.md#talismans)
 
 ## 43 new controls in 1.0.5
 
@@ -54,11 +65,16 @@ Use the existing [shared menu](in-game-menu.md): **Ctrl+Del**, or enable **Xbox 
 
 Health uses a reflected native function with the validated player passed explicitly. Sha-Chi, attack and regeneration use reflected current-value writes while preserving their base values, as documented in [binding evidence](phantom-blade-bindings.md) and [expansion evidence](phantom-blade-expansion.md). Other added controls use reflected properties on the owned pawn or movement component, with readback and conditional restoration. Lua contains no hard-coded game offsets or save-file editor. Offline tests cover command/session gates, installation ownership, recovery failures, resource/player checks, numeric controls and shared-menu/controller routing. For 1.0.5 the offline checks include 127 executable comparisons, simulated command and readback tests, bilingual UI checks and an installation upgrade on a temporary copy of 1.0.4. No game was launched or attached and no save was changed. Live effects remain unverified on this build.
 
-On 31 October 2026, the 0.1.1 log and fresh heartbeat confirmed loader/Lua startup; a retained traceback identified `K2_GetPawn` member lookup failing before invocation. The 0.1.2 property path subsequently reached readiness in the user's running game. The user then reported ineffective health recovery despite enabled/full-health telemetry. Static analysis confirms the old direct write bypassed the game's attribute base, aggregation and notifications. The user confirmed health recovery after restarting with trainer 0.1.3 on the earlier build. Physical-controller input and display over real gameplay remain unverified. Trainer 0.1.8 still needs in-game confirmation.
+On 31 October 2026, the 0.1.1 log and fresh heartbeat confirmed loader/Lua startup; a retained traceback identified `K2_GetPawn` member lookup failing before invocation. The 0.1.2 property path subsequently reached readiness in the user's running game. The user then reported ineffective health recovery despite enabled/full-health telemetry. Static analysis confirms the old direct write bypassed the game's attribute base, aggregation and notifications. The user confirmed health recovery after restarting with trainer 0.1.3 on the earlier build. Physical-controller input and display over real gameplay remain unverified. Trainer 0.1.9 passed 140 executable checks, offline inventory and session tests, and an isolated upgrade from 0.1.8. Live teleportation, UI refresh and persistence remain unverified.
 
 ## 中文
 
-独立包 **1.0.5** / 修改器 **0.1.8** 适配 Steam 构建 **26936481**，需要 HappyCheats **0.3.69+**。保留原有 11 项功能，新增 43 项，共 54 项。客户端及 EXE 保持不变。
+独立包 **1.0.6** / 修改器 **0.1.9** 适配 Steam 构建 **26936481**，需要 HappyCheats **0.3.69+**。本次在“资源”中新增两个独立开关，共 56 项。客户端及 EXE 保持不变。
+
+- **无限穿行符**用于传送。至少需要一张穿行符。只剩一张时会补一张备用，建议重新打开背包确认有两张后再传送。
+- **无限逆炼符与消退符**单独补充开启时已有的兵刃逆炼符和影之消退符。若之后首次获得另一种符，请关闭再开启以纳入该种符。
+
+检测到数量减少一张时会补回，拾取后可保留更多。若传送时先切换场景，恢复开关时以新背包为准。不会凭空创建或补充已用完的符。出售前请关闭对应开关，避免把出售误判为使用。关闭不会撤销已完成的补充。实机传送和存档效果尚未验证。
 
 **使用前请备份存档。** 游戏可能自动保存或重新计算数值。“关闭全部”（F10）可停止自动效果，并尝试恢复仍由修改器控制的设置。已完成的补充、异常积累清理、进度修改和移动不会被撤销。
 
