@@ -6,8 +6,8 @@ $ErrorActionPreference = 'Stop'
 $hcExpectedBase = 'http://192.168.2.59:17845/happycheats'
 
 function Assert-HcGpdMachine {
-    if (!(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object IPAddress -eq '192.168.2.59')) {
-        throw 'Run this launcher on GPD-PC (192.168.2.59). This computer was not changed.'
+    if ([Environment]::MachineName -notin @('JackGPD','GPD-PC')) {
+        throw 'Run this launcher on GPD-PC. This computer was not changed.'
     }
 }
 function Get-HcGpdConfiguration([string]$Root) {
@@ -72,6 +72,7 @@ if ($AdminPhase) {
         Assert-HcGpdRepository $RepositoryPath -AllowUnfinished -AllowDetached
         Assert-HcGpdRepository $DeploymentSource $ExpectedCommit -AllowDetached
         . (Join-Path $DeploymentSource 'scripts/LanMirror.Common.ps1')
+        . (Join-Path $DeploymentSource 'scripts/LanHostAddress.Common.ps1')
         $hcKey = Read-HcMirrorPublicKey $hcConfig.PublicKeyPath
         $hcKey.Dispose()
         $hcStartedAt = [DateTimeOffset]::UtcNow
@@ -79,7 +80,9 @@ if ($AdminPhase) {
         & (Join-Path $DeploymentSource 'scripts/Deploy-GPD-Components.ps1') -HostRoot $RepositoryPath -ExpectedCommit $ExpectedCommit *> ($ResultPath + '.log')
         $hcConfig = Get-HcGpdConfiguration $RepositoryPath
         $hcTask = Get-ScheduledTask -TaskName 'HappyCheats LAN Update Server'
-        $hcHealth = Invoke-WebRequest -Uri 'http://192.168.2.59:17845/health' -NoProxy -TimeoutSec 5
+        $hcListen = Get-HcLanListenAddress $hcConfig
+        if (!$hcListen) { throw 'GPD-PC has no unambiguous local LAN address.' }
+        $hcHealth = Invoke-WebRequest -Uri "http://${hcListen}:17845/health" -NoProxy -TimeoutSec 5
         if (!$hcConfig.MirrorEnabled -or ($hcConfig.MirrorIntervalSeconds -lt 60 -or $hcConfig.MirrorIntervalSeconds -gt 86400) -or
             $hcTask.State -ne 'Running' -or $hcHealth.Content -cne 'HappyCheats LAN update server') {
             throw 'The mirror task or LAN health check did not pass. Inspect the local setup log.'
@@ -102,7 +105,7 @@ if ($AdminPhase) {
         } while ([DateTimeOffset]::UtcNow -lt $hcDeadline)
         $hcTask = Get-ScheduledTask -TaskName 'HappyCheats LAN Update Server'
         if ($hcTask.State -ne 'Running') { throw 'The startup task stopped during verification. Inspect the local setup log.' }
-        [ordered]@{ success=$true; computer=$env:COMPUTERNAME; host='192.168.2.59'; mirrorEnabled=$true;
+        [ordered]@{ success=$true; computer=$env:COMPUTERNAME; host='192.168.2.59'; listenAddress=$hcListen; mirrorEnabled=$true;
             intervalSeconds=$hcConfig.MirrorIntervalSeconds; taskState=[string]$hcTask.State; refreshStatus=$hcRefresh; sourceCommit=$ExpectedCommit;
             repository=$RepositoryPath; deploymentSource=$DeploymentSource; completedAt=[DateTimeOffset]::UtcNow.ToString('o') } |
             ConvertTo-Json | Set-Content -LiteralPath $ResultPath
@@ -157,7 +160,7 @@ try {
     & git -C $RepositoryPath worktree add --detach $DeploymentSource $ExpectedCommit
     if ($LASTEXITCODE -ne 0) { throw 'Cannot create the isolated deployment worktree. Development files and server were not changed.' }
     Assert-HcGpdRepository $DeploymentSource $ExpectedCommit -AllowDetached
-    foreach ($hcName in @('Deploy-GPD-Components.ps1','Sync-LanUpdate.ps1','Sync-CheatUpdate.ps1','CheatUpdates.Common.ps1','LanMirror.Common.ps1','LanMirrorSupervisor.Common.ps1')) {
+    foreach ($hcName in @('Deploy-GPD-Components.ps1','Sync-LanUpdate.ps1','Sync-CheatUpdate.ps1','CheatUpdates.Common.ps1','LanMirror.Common.ps1','LanMirrorSupervisor.Common.ps1','LanHostAddress.Common.ps1')) {
         if (!(Test-Path -LiteralPath (Join-Path $DeploymentSource ('scripts/' + $hcName)) -PathType Leaf)) { throw "Required setup script is missing: $hcName" }
     }
     # Stage locally before elevation: mapped V: and share credentials may not

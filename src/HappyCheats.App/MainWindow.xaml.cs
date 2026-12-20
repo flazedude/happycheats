@@ -35,7 +35,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private string _controllerLabel = "Connect an Xbox controller";
     private readonly bool _captureMode;
     private bool _isolatedUpdates;
-    private static readonly HttpClient UpdateHttp = new() { Timeout = TimeSpan.FromMinutes(30) };
+    private readonly HttpClient UpdateHttp;
     private readonly CancellationTokenSource _updateLifetime = new();
     private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromMinutes(30) };
     private BackgroundUpdateSession? _updates;
@@ -156,12 +156,20 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _captureMode = captureMode;
         if (settingsPath != null) _settingsPath = Path.GetFullPath(settingsPath);
         _isolatedUpdates = captureMode || dataRoot != null;
+        try { _updateConfiguration = UpdateConfiguration.Load(AppContext.BaseDirectory); }
+        catch (Exception error)
+        {
+            _updateConfigurationError = error.Message;
+            if (!_isolatedUpdates) ClientErrorLog.Write("cheat-startup", error.Message);
+        }
+        UpdateHttp = _updateConfiguration?.CreateHttpClient() ?? new HttpClient();
         _bundledCheatVersions = CheatStore.BundledVersions(dataRoot ?? AppContext.BaseDirectory);
         if (!_isolatedUpdates)
         {
             try
             {
-                _cheatConfiguration = CheatFeedConfiguration.FromClient(UpdateConfiguration.Load(AppContext.BaseDirectory));
+                _cheatLoadError = _updateConfigurationError;
+                _cheatConfiguration = CheatFeedConfiguration.FromClient(_updateConfiguration);
                 if (_cheatConfiguration != null) _cheatStore = new CheatStore(CheatStore.DefaultRoot, _cheatConfiguration);
             }
             catch (Exception error) { _cheatLoadError = error.Message; ClientErrorLog.Write("cheat-startup", error.Message); }
@@ -191,7 +199,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _pollTimer.Tick += async (_, _) => await PollAsync();
         _controllerTimer.Tick += async (_, _) => await PollControllerAsync();
         Closing += (_, e) => { if (_installingUpdate && !_updateHandoff) { e.Cancel = true; _updateWindow?.Activate(); } };
-        Closed += (_, _) => { ThemeManager.Changed -= ThemeChanged; _pollTimer.Stop(); _controllerTimer.Stop(); _updateTimer.Stop(); _civ6KeyboardHook?.Dispose(); _gameOverlay?.Close(); _updateLifetime.Cancel(); _updates?.Dispose(); foreach (var game in Games) CheatStore.ReleaseModule(game.Module); };
+        Closed += (_, _) => { ThemeManager.Changed -= ThemeChanged; _pollTimer.Stop(); _controllerTimer.Stop(); _updateTimer.Stop(); _civ6KeyboardHook?.Dispose(); _gameOverlay?.Close(); _updateLifetime.Cancel(); _updates?.Dispose(); UpdateHttp.Dispose(); foreach (var game in Games) CheatStore.ReleaseModule(game.Module); };
     }
 
     public async Task InitializeAsync(bool preview = false)
@@ -199,8 +207,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (_initialized) return;
         _initialized = true;
         _isolatedUpdates |= preview;
-        try { _updateConfiguration = UpdateConfiguration.Load(AppContext.BaseDirectory); }
-        catch (Exception error) { _updateConfigurationError = error.Message; }
         EnsureUpdateSession();
         if (preview) { SetMessage("Preview: launch a game to connect its trainer."); return; }
         _busy = true;

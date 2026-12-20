@@ -2,6 +2,7 @@
 param([string]$Address, [ValidateRange(0,65535)][int]$Port = 0, [switch]$OpenFirewall, [string]$HostRoot)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'LanUpdateConfiguration.Common.ps1')
+. (Join-Path $PSScriptRoot 'LanHostAddress.Common.ps1')
 $hcRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $hcSourceRoot = $hcRoot
 if ($HostRoot) { $hcRoot = [IO.Path]::GetFullPath($HostRoot) }
@@ -30,12 +31,8 @@ if (Test-Path -LiteralPath $hcConfigPath) {
 $hcServerDirectory = Join-Path $hcRoot 'artifacts\lan-update-server'
 $hcServerExe = Join-Path $hcServerDirectory 'HappyCheats.UpdateServer.exe'
 $hcPidPath = Join-Path $hcStateRoot 'process.json'
-$hcExisting = $null
-if (Test-Path -LiteralPath $hcPidPath) {
-    $hcSaved = Get-Content -LiteralPath $hcPidPath -Raw | ConvertFrom-Json
-    $hcExisting = Get-Process -Id $hcSaved.Id -ErrorAction SilentlyContinue
-    if ($hcExisting -and ($hcExisting.Path -ne $hcServerExe -or $hcExisting.StartTime.ToUniversalTime().Ticks -ne $hcSaved.StartTicks)) { $hcExisting = $null }
-}
+$hcListen = Get-HcLanListenAddress $hcConfig
+$hcExisting = Get-HcLanServerProcess $hcPidPath $hcServerExe $Address $hcListen
 if (!$hcExisting) {
     $hcStartupTask = Get-ScheduledTask -TaskName 'HappyCheats LAN Update Server' -ErrorAction SilentlyContinue
     if ($hcStartupTask) {
@@ -44,32 +41,35 @@ if (!$hcExisting) {
         $hcDeadline = [DateTime]::UtcNow.AddSeconds(45)
         do {
             Start-Sleep -Milliseconds 250
-            if (Test-Path -LiteralPath $hcPidPath) {
-                $hcSaved = Get-Content -LiteralPath $hcPidPath -Raw | ConvertFrom-Json
-                $hcCandidate = Get-Process -Id $hcSaved.Id -ErrorAction SilentlyContinue
-                if ($hcCandidate -and $hcCandidate.Path -eq $hcServerExe -and $hcCandidate.StartTime.ToUniversalTime().Ticks -eq $hcSaved.StartTicks) { $hcExisting = $hcCandidate }
-            }
+            if (!$hcListen) { $hcListen = Get-HcLanListenAddress $hcConfig }
+            $hcExisting = Get-HcLanServerProcess $hcPidPath $hcServerExe $Address $hcListen
         } while (!$hcExisting -and [DateTime]::UtcNow -lt $hcDeadline)
         if (!$hcExisting) { throw "Startup task is still waiting or failed. Check Task Scheduler and $hcStateRoot\startup-error.log" }
     } else {
-    & dotnet publish (Join-Path $hcSourceRoot 'tools\HappyCheats.UpdateServer') -c Release -r win-x64 --self-contained true -o $hcServerDirectory --nologo -v minimal
-    if ($LASTEXITCODE -ne 0) { throw 'LAN server build failed.' }
-    New-Item -ItemType Directory -Force -Path $hcConfig.PublicDirectory | Out-Null
-    $hcServerArgs = @('--address', $Address, '--port', $Port.ToString(), '--release-root', ('"' + $hcConfig.PublicDirectory + '"'))
-    $hcExisting = Start-Process -FilePath $hcServerExe -ArgumentList $hcServerArgs -WorkingDirectory $hcServerDirectory -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $hcStateRoot 'server.log') -RedirectStandardError (Join-Path $hcStateRoot 'server-error.log')
-    @{ Id = $hcExisting.Id; StartTicks = $hcExisting.StartTime.ToUniversalTime().Ticks } | ConvertTo-Json | Set-Content -LiteralPath $hcPidPath
+        if (!$hcListen) { throw "No unambiguous local LAN address is available for $Address." }
+        $hcExisting = Get-HcLanServerProcess $hcPidPath $hcServerExe $Address $hcListen -Rebind
+        if (!$hcExisting) {
+            & dotnet publish (Join-Path $hcSourceRoot 'tools\HappyCheats.UpdateServer') -c Release -r win-x64 --self-contained true -o $hcServerDirectory --nologo -v minimal
+            if ($LASTEXITCODE -ne 0) { throw 'LAN server build failed.' }
+            New-Item -ItemType Directory -Force -Path $hcConfig.PublicDirectory | Out-Null
+            $hcServerArgs = @('--address', $hcListen, '--port', $Port.ToString(), '--release-root', ('"' + $hcConfig.PublicDirectory + '"'))
+            $hcExisting = Start-Process -FilePath $hcServerExe -ArgumentList $hcServerArgs -WorkingDirectory $hcServerDirectory -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $hcStateRoot 'server.log') -RedirectStandardError (Join-Path $hcStateRoot 'server-error.log')
+            @{ Id = $hcExisting.Id; StartTicks = $hcExisting.StartTime.ToUniversalTime().Ticks; ListenAddress = $hcListen } | ConvertTo-Json | Set-Content -LiteralPath $hcPidPath
+        }
     }
 }
 $hcReady = $false
 for ($hcAttempt = 0; $hcAttempt -lt 30; $hcAttempt++) {
     if ($hcExisting.HasExited) { throw "LAN server exited. Check $hcStateRoot\server-error.log" }
     try {
-        $hcResponse = Invoke-WebRequest -Uri "http://${Address}:$Port/health" -NoProxy -TimeoutSec 2
+        $hcResponse = Invoke-WebRequest -Uri "http://${hcListen}:$Port/health" -NoProxy -TimeoutSec 2
         if ($hcResponse.Content -eq 'HappyCheats LAN update server') { $hcReady = $true; break }
     } catch { Start-Sleep -Milliseconds 200 }
 }
 if (!$hcReady) { throw "LAN server did not respond. Check $hcStateRoot\server.log" }
-if ($OpenFirewall) {
+if ($OpenFirewall -and $hcListen -ne $Address) {
+    Write-Warning "The active address differs from $Address. Existing firewall rules were preserved."
+} elseif ($OpenFirewall) {
     $hcIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $hcPrincipal = [Security.Principal.WindowsPrincipal]::new($hcIdentity)
     if (!$hcPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -78,6 +78,7 @@ if ($OpenFirewall) {
         New-NetFirewallRule -Name 'HappyCheats-LAN-Updates' -DisplayName 'HappyCheats LAN updates' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -LocalAddress $Address -RemoteAddress LocalSubnet -Profile Any -Program $hcServerExe | Out-Null
     }
 }
-Write-Host "LAN server running (PID $($hcExisting.Id)): $($hcConfig.BaseUrl)"
-Write-Host "Client download after publishing: $($hcConfig.BaseUrl)/HappyCheats.exe"
-Write-Host "Feed after publishing: $($hcConfig.BaseUrl)/latest.json"
+$hcLiveUrl = "http://${hcListen}:$Port/happycheats"
+Write-Host "LAN server running (PID $($hcExisting.Id)): $hcLiveUrl"
+Write-Host "Client download after publishing: $hcLiveUrl/HappyCheats.exe"
+Write-Host "Feed after publishing: $hcLiveUrl/latest.json"

@@ -10,6 +10,7 @@ if ($IndependentGameId -and $IndependentGameId -cnotin (Get-Content (Join-Path $
 & (Join-Path $PSScriptRoot 'Test-LanMirror.ps1')
 & (Join-Path $PSScriptRoot 'Test-LanMirrorDownload.ps1')
 & (Join-Path $PSScriptRoot 'Test-LanMirrorSupervisor.ps1')
+& (Join-Path $PSScriptRoot 'Test-LanHostAddress.ps1')
 & (Join-Path $PSScriptRoot 'Test-ReleaseConfiguration.ps1')
 & (Join-Path $PSScriptRoot 'Test-GitHubRelease.ps1')
 & (Join-Path $PSScriptRoot 'Test-GitHubPublishLock.ps1')

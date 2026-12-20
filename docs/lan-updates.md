@@ -1,5 +1,17 @@
 # Two LAN hosts and verified GitHub mirrors
 
+## Automatic LAN discovery in 0.3.75
+
+On the home network, HappyCheats looks up `JACK-PC.local` and `JackGPD.local` (also `GPD-PC.local`) for client and trainer requests. The lookup runs again before downloading a package. Only one usable IPv4 result in `192.168.2.0/24` can replace a mirror's connection address. The client ignores the other host's reserved address. It connects directly to port 17845 without a proxy or HTTP redirects for these mirrors. When lookup fails or the connection is refused, the configured IP remains a fallback within the existing LAN timeout. GitHub still uses normal Internet settings and participates in every successful check.
+
+The table below lists the stable addresses in the signed feeds and configuration. Keep those values even when a lease changes. The client enables discovery for the stable official feed chain after matching the bundled signing identity and channel. Discovery supplies a connection address only. A bad signature, conflicting release or incorrect archive still stops the update.
+
+**Receiving updates** only requires the new client. On an older PC use GitHub through **Updates → Restart & install**, or download the [standalone EXE](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe). No host setup is needed to receive updates.
+
+**Serving updates** requires the updated supervisor scripts. On a host whose existing task runs from the updated checkout, restart it once using `Stop-LanUpdateServer.ps1` and `Start-LanUpdateServer.ps1` after any active publish or sync finishes. For a separately deployed GPD task, run the updated [Deploy-GPD-Cheats.cmd](../scripts/Deploy-GPD-Cheats.cmd) with its matching PowerShell script on GPD as described in [GPD deployment](individual-cheat-updates.md#deploy-the-updated-gpd-host). Keep the deployment directory used by the task.
+
+If the configured address is missing, the supervisor on either known PC can bind one active physical adapter on the home subnet with a local default gateway. It checks again about every 15 seconds and restarts its own HTTP listener after a lease change. The active address appears as `ListenAddress` in `artifacts/lan-updates/process.json`. Check `http://<active-address>:17845/health` from another PC. Name resolution, Wi-Fi client isolation or firewall rules limited to an old address can prevent peer access. No firewall rule is widened during discovery. DHCP reservations remain useful for older clients.
+
 The [Sharktech VPS mirror](sharktech.md) can refresh a separate HTTPS download directory from the same signed GitHub releases. It leaves both LAN configurations and the existing client feed list unchanged.
 
 From **0.3.65**, compatible game-only fixes and new games use [independent cheat updates](individual-cheat-updates.md), preserving the client EXE/version. The full-client release instructions below apply to shared client changes. The user's 1 November 2026 preference supersedes the earlier full-bundle-per-cheat requirement. The existing mirror refresh also checks the separate signed cheat catalog; each host needs the updated server/helper to serve it.
@@ -101,7 +113,7 @@ The server can also serve ProxyKing at `/proxyking/` from the separate `public/p
 
 If only the host can connect, run the start command once as administrator with `-OpenFirewall`, verify both PCs are on the same LAN, and check router guest/client isolation. A proxy/VPN may require a private-address bypass. No router port forwarding is needed.
 
-Address changes require a coordinated update to server configuration, signed host feeds and bundled client defaults; the current mirror accepts only the two official endpoints above. Do not silently change saved addresses or broaden firewall access. Preserve old configuration and artifacts during any explicitly requested migration.
+Changes to the signed addresses, port or LAN subnet still require a coordinated migration. Ordinary DHCP changes within the home subnet use the discovery procedure above.
 
 HTTP is supported only on literal RFC1918 private IPv4 addresses and loopback; public endpoints still require HTTPS. LAN downloads retain signature and SHA-256 checks. HTTP does not encrypt downloads; signatures prevent substituting release content but do not prevent blocking or replaying an older feed. The server allows GET/HEAD for release filenames only, with no directory listing or upload API. Feed/starter responses bypass caching; versioned archives support ranges and immutable caching. See [recovery instructions](updates.md#recovery-and-retained-backups).
 

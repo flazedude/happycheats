@@ -244,11 +244,141 @@ internal static class UpdateTests
         void Save(Fixture fixture, string name, UpdateConfiguration value) => File.WriteAllText(Path.Combine(fixture.Root, name), JsonSerializer.Serialize(value, ReleaseSigning.JsonOptions));
         string Serialize(UpdateConfiguration value) => JsonSerializer.Serialize(value, ReleaseSigning.JsonOptions);
 
+        run("LAN discovery follows DHCP between check and download without changing the signed release", () =>
+        {
+            using var fixture = new Fixture();
+            var requests = new List<string>();
+            var jack = "192.168.2.85";
+            var release = manifests[0] with { PackageUrl = first.Replace("latest.json", "HappyCheats-1.2.3-win-x64.zip") };
+            var internet = new Handler(request => {
+                requests.Add(request.RequestUri!.AbsoluteUri);
+                return new ByteArrayContent(Feed(manifests[2]));
+            });
+            var lan = new Handler(request => {
+                var uri = request.RequestUri!;
+                requests.Add(uri.AbsoluteUri);
+                if (uri.AbsolutePath.EndsWith(".zip")) return new ByteArrayContent(package);
+                return new ByteArrayContent(Feed(uri.Host == jack ? release : manifests[1]));
+            });
+            Task<IPAddress[]> Lookup(string name, CancellationToken token) => Task.FromResult<IPAddress[]>(name.ToLowerInvariant() switch
+            {
+                "jack-pc.local" => [IPAddress.Parse("172.29.0.1"), IPAddress.Parse(jack)],
+                "jackgpd.local" => [IPAddress.Parse("192.168.2.88")],
+                _ => []
+            });
+            using var http = new HttpClient(new LanUpdateHandler(internet, lan, Lookup, TimeSpan.FromSeconds(1)));
+            var client = new UpdateClient(http, config);
+            var selected = client.CheckAsync("1.0.0").GetAwaiter().GetResult()!;
+            Assert(selected.PackageUrl == release.PackageUrl);
+            jack = "192.168.2.87";
+            var staged = client.DownloadAndStageAsync(selected, fixture.Staging).GetAwaiter().GetResult();
+            Assert(File.Exists(Path.Combine(staged.PackageDirectory, "HappyCheats.exe")));
+            Assert(requests.SequenceEqual(new[] { first.Replace(".76:", ".85:"), second.Replace(".59:", ".88:"),
+                github, release.PackageUrl.Replace(".76:", ".87:") }));
+        });
+        run("invalid, ambiguous or timed out LAN names use the configured address", () =>
+        {
+            string[]?[] scenarios = [
+                [], ["127.0.0.1", "::1", "192.168.2.0", "192.168.2.255", "192.168.2.59", "192.168.3.85", "1.1.1.1"],
+                ["192.168.2.85", "192.168.2.86"], null ];
+            foreach (var answers in scenarios)
+            {
+                var requests = new List<string>();
+                var lan = new Handler(request => {
+                    requests.Add(request.RequestUri!.AbsoluteUri);
+                    return new ByteArrayContent([]);
+                });
+                async Task<IPAddress[]> Lookup(string name, CancellationToken token)
+                {
+                    if (answers != null) return answers.Select(IPAddress.Parse).ToArray();
+                    await Task.Delay(TimeSpan.FromSeconds(1), token);
+                    return [IPAddress.Parse("192.168.2.85")];
+                }
+                using var http = new HttpClient(new LanUpdateHandler(new Handler(_ => throw new Exception("Unexpected Internet request")),
+                    lan, Lookup, TimeSpan.FromMilliseconds(50)));
+                using var response = http.GetAsync(first).GetAwaiter().GetResult();
+                Assert(requests.SequenceEqual(new[] { first }));
+            }
+        });
+        run("GPD alternate hostname preserves the configured request identity", () =>
+        {
+            var lan = new Handler(request => {
+                Assert(request.RequestUri!.AbsoluteUri == second.Replace(".59:", ".88:"));
+                return new ByteArrayContent([]);
+            });
+            Task<IPAddress[]> Lookup(string name, CancellationToken token) =>
+                name.Equals("GPD-PC.local", StringComparison.OrdinalIgnoreCase)
+                    ? Task.FromResult<IPAddress[]>([IPAddress.Parse("192.168.2.88")])
+                    : Task.FromException<IPAddress[]>(new System.Net.Sockets.SocketException());
+            using var http = new HttpClient(new LanUpdateHandler(new Handler(_ => throw new Exception("Unexpected Internet request")),
+                lan, Lookup, TimeSpan.FromSeconds(1)));
+            using var request = new HttpRequestMessage(HttpMethod.Get, second);
+            using var response = http.SendAsync(request).GetAwaiter().GetResult();
+            Assert(request.RequestUri!.AbsoluteUri == second && response.RequestMessage!.RequestUri!.AbsoluteUri == second);
+        });
+        run("refused discovered and configured addresses still allow a signed GitHub update", () =>
+        {
+            using var fixture = new Fixture();
+            var attempts = new List<string>();
+            var internet = new Handler(request => {
+                attempts.Add(request.RequestUri!.AbsoluteUri);
+                return new ByteArrayContent(request.RequestUri.AbsoluteUri == github ? Feed(manifests[2]) : package);
+            });
+            var lan = new Handler(request => {
+                attempts.Add(request.RequestUri!.AbsoluteUri);
+                throw new HttpRequestException("fixture offline");
+            });
+            using var http = new HttpClient(new LanUpdateHandler(internet, lan, (name, _) =>
+                Task.FromResult<IPAddress[]>([IPAddress.Parse(name.StartsWith("JACK-PC", StringComparison.OrdinalIgnoreCase)
+                    ? "192.168.2.85" : "192.168.2.88")]), TimeSpan.FromSeconds(1)));
+            var client = new UpdateClient(http, config);
+            var selected = client.CheckAsync("1.0.0").GetAwaiter().GetResult()!;
+            client.DownloadAndStageAsync(selected, fixture.Staging).GetAwaiter().GetResult();
+            Assert(attempts.SequenceEqual(new[] { first.Replace(".76:", ".85:"), first, second.Replace(".59:", ".88:"),
+                second, github, packageUrls[2] }));
+        });
+        run("discovery cannot bypass an invalid signed feed or caller cancellation", () =>
+        {
+            using var cancel = new CancellationTokenSource();
+            var attempts = new List<string>();
+            var invalid = ReleaseSigning.Sign(manifests[0], privateKey) with { Signature = Convert.ToBase64String(new byte[256]) };
+            var lan = new Handler(request => {
+                attempts.Add(request.RequestUri!.AbsoluteUri);
+                return new ByteArrayContent(ReleaseSigning.SerializeEnvelope(invalid));
+            });
+            var interrupt = false;
+            Task<IPAddress[]> Lookup(string name, CancellationToken token)
+            {
+                if (interrupt) cancel.Cancel();
+                token.ThrowIfCancellationRequested();
+                return Task.FromResult<IPAddress[]>([IPAddress.Parse("192.168.2.85")]);
+            }
+            using var http = new HttpClient(new LanUpdateHandler(new Handler(_ => throw new Exception("Unexpected fallback")),
+                lan, Lookup, TimeSpan.FromSeconds(1)));
+            var client = new UpdateClient(http, config);
+            Fails(() => client.CheckAsync("1.0.0").GetAwaiter().GetResult());
+            interrupt = true;
+            Throws<OperationCanceledException>(() => client.CheckAsync("1.0.0", cancel.Token).GetAwaiter().GetResult());
+            Assert(attempts.SequenceEqual(new[] { first.Replace(".76:", ".85:") }));
+        });
+        run("discovery leaves custom, unrelated and HTTPS requests alone", () =>
+        {
+            using var http = new HttpClient(new LanUpdateHandler(new Handler(_ => new ByteArrayContent([])),
+                new Handler(_ => throw new Exception("Unexpected LAN transport")), (_, _) => throw new Exception("Unexpected lookup"),
+                TimeSpan.FromSeconds(1)));
+            foreach (var url in new[] { github, first.Replace("http:", "https:"), first.Replace(":17845", ":17846"),
+                first.Replace(".76:", ".75:"), first.Replace("/happycheats/", "/custom/") })
+            {
+                using var response = http.GetAsync(url).GetAwaiter().GetResult();
+                Assert(response.RequestMessage!.RequestUri!.AbsoluteUri == url);
+            }
+        });
         run("ordered source configuration roundtrips while old custom settings stay compatible", () =>
         {
             using var fixture = new Fixture();
             Save(fixture, "update-settings.json", config);
-            Assert(UpdateConfiguration.Load(fixture.Root)!.FeedUrls!.SequenceEqual(sources));
+            var settings = UpdateConfiguration.Load(fixture.Root)!;
+            Assert(settings.FeedUrls!.SequenceEqual(sources) && !settings.DiscoverLanMirrors);
             Assert(!Serialize(Config(publicKey)).Contains("feedUrls"));
             using var http = new HttpClient();
             Assert(new UpdateClient(http, config).CheckTimeout == TimeSpan.FromSeconds(73));
@@ -270,7 +400,8 @@ internal static class UpdateTests
             {
                 Save(fixture, "update-settings.json", previous);
                 var before = File.ReadAllBytes(Path.Combine(fixture.Root, "update-settings.json"));
-                Assert(Serialize(UpdateConfiguration.Load(fixture.Root)!) == Serialize(config));
+                var migrated = UpdateConfiguration.Load(fixture.Root)!;
+                Assert(migrated.DiscoverLanMirrors && Serialize(migrated) == Serialize(config));
                 Assert(before.SequenceEqual(File.ReadAllBytes(Path.Combine(fixture.Root, "update-settings.json"))));
             }
         });
@@ -286,7 +417,8 @@ internal static class UpdateTests
                 config with { FeedUrls = new[] { first, "https://custom.example/latest.json", github } } })
             {
                 Save(fixture, "update-settings.json", previous);
-                Assert(Serialize(UpdateConfiguration.Load(fixture.Root)!) == Serialize(previous));
+                var retained = UpdateConfiguration.Load(fixture.Root)!;
+                Assert(!retained.DiscoverLanMirrors && Serialize(retained) == Serialize(previous));
             }
         });
         run("ordered migration requires exact official defaults matching key and channel", () =>
@@ -298,8 +430,12 @@ internal static class UpdateTests
             foreach (var defaults in new[] { config with { PublicKeyPem = wrong.ExportSubjectPublicKeyInfoPem() }, config with { Channel = "preview" }, config with { FeedUrls = new[] { first, "https://custom.example/latest.json", github } } })
             {
                 Save(fixture, "update-defaults.json", defaults);
-                Assert(Serialize(UpdateConfiguration.Load(fixture.Root)!) == Serialize(previous));
+                var retained = UpdateConfiguration.Load(fixture.Root)!;
+                Assert(!retained.DiscoverLanMirrors && Serialize(retained) == Serialize(previous));
             }
+            Save(fixture, "update-settings.json", config with { Channel = "preview" });
+            Save(fixture, "update-defaults.json", config with { Channel = "preview" });
+            Assert(!UpdateConfiguration.Load(fixture.Root)!.DiscoverLanMirrors);
         });
         run("stale or current LAN feeds cannot hide newer GitHub releases", () =>
         {

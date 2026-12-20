@@ -32,7 +32,7 @@ public partial class MainWindow
         var window = new CheatUpdateWindow(_cheatConfiguration, _cheatStore, _bundledCheatVersions,
             () => Games, _cheatLoadError, _isolatedUpdates,
             (release, download, progress) => ApplyCheatUpdateAsync(_cheatStore!, release, download, progress), _updateLifetime.Token,
-            checkForUpdates: CheckCheatCatalogAsync)
+            http: UpdateHttp, checkForUpdates: CheckCheatCatalogAsync)
             { Owner = this, ShowActivated = ShowActivated };
         _cheatWindow = window;
         window.PackageInstalled += () => RefreshCheatVersions();

@@ -1,5 +1,7 @@
 # Server updates and release publishing
 
+Release **0.3.75** adds [automatic discovery of the two home LAN mirrors](lan-updates.md#automatic-lan-discovery-in-0375). The signed source list remains stable when DHCP changes the address of either PC.
+
 From **0.3.65**, compatible game-only fixes and new games use [independent cheat updates](individual-cheat-updates.md), preserving the client EXE/version. The full-client release instructions below apply to shared client changes. The user's 1 November 2026 preference supersedes the earlier full-bundle-per-cheat requirement. The existing mirror refresh also checks the separate signed cheat catalog; each host needs the updated server/helper to serve it.
 
 From **0.3.54**, official clients check JACK-PC's LAN feed (`192.168.2.76:17845`), GPD-PC's LAN feed (`192.168.2.59:17845`), then public GitHub Releases. They check every source and choose the newest trusted release, preferring LAN downloads only when the signed version, size and SHA-256 match. A stale LAN feed cannot hide a newer GitHub release. GitHub keeps updates available when the LAN hosts are off. Use `scripts/Publish-Update.ps1` and follow [setup, migration and publishing](github-updates.md). The generic signing commands below are historical setup and diagnostic references; they do not replace the current workflow.

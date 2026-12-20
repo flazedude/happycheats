@@ -34,6 +34,8 @@ New games still need a real `IGameModule`, catalog registration in source, exact
 
 ## Trust and feed selection
 
+From 0.3.75 the client uses [automatic LAN discovery](lan-updates.md#automatic-lan-discovery-in-0375) for both the catalog and the matching trainer archive. The following URLs stay in the trusted configuration even when the hosts have new DHCP leases.
+
 The official client's existing trusted key and stable channel configure:
 
 1. `http://192.168.2.76:17845/happycheats/cheats.json`

@@ -2,7 +2,15 @@
 
 **[Download the latest release / 下载最新版本](https://github.com/flazedude/happycheats/releases/latest)** · [Home](README.md) · [中文首页](README.zh-CN.md)
 
-## Latest · 0.3.74
+## Latest · 0.3.75
+
+Client and trainer updates find both LAN mirrors after DHCP address changes. GitHub remains available for checks and downloads. The updated host task follows the current home LAN address.
+
+客户端与修改器更新可在 DHCP 地址变更后自动找到两台局域网镜像主机，仍可通过 GitHub 检查和下载更新。新版主机任务会跟随家庭局域网地址变化。
+
+[English](docs/releases/0.3.75.en.txt) · [中文](docs/releases/0.3.75.zh.txt)
+
+## 0.3.74
 
 - Translate Nomad Drive controls, descriptions, shared-menu groups, resource labels and known trainer feedback consistently with the selected language.
 - Scope translations to the selected game so Nomad Drive energy controls no longer use Chinese Parents wording.

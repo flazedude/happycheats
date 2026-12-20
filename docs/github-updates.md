@@ -12,6 +12,8 @@ The repository is public so clients can download releases without a GitHub accou
 
 ## Verification and downloads
 
+From 0.3.75, [automatic LAN discovery](lan-updates.md#automatic-lan-discovery-in-0375) can connect to a mirror at its current home LAN address without changing the signed addresses below. GitHub remains the final source for both client and trainer updates.
+
 Official releases configure this ordered `feedUrls` list:
 
 1. `http://192.168.2.76:17845/happycheats/latest.json` — JACK-PC.

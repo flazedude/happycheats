@@ -17,6 +17,10 @@ public sealed record UpdateConfiguration
     public string[]? FeedUrls { get; init; }
     public string PublicKeyPem { get; init; } = "";
     public string Channel { get; init; } = "stable";
+    [JsonIgnore] internal bool DiscoverLanMirrors { get; private init; }
+
+    public HttpClient CreateHttpClient() => new(DiscoverLanMirrors ? new LanUpdateHandler() : new HttpClientHandler())
+        { Timeout = TimeSpan.FromMinutes(30) };
 
     public static UpdateConfiguration? Load(string appDirectory)
     {
@@ -40,7 +44,11 @@ public sealed record UpdateConfiguration
                     // Only the known official configuration is migrated. A custom
                     // primary or explicit custom fallback remains the user's choice.
                     if (defaults.HasOfficialFeedChain() && settings.IsKnownOfficialConfiguration())
-                        settings = settings with { FeedUrl = defaults.FeedUrl, FallbackFeedUrl = defaults.FallbackFeedUrl, FeedUrls = defaults.FeedUrls!.ToArray() };
+                        settings = settings with
+                        {
+                            FeedUrl = defaults.FeedUrl, FallbackFeedUrl = defaults.FallbackFeedUrl,
+                            FeedUrls = defaults.FeedUrls!.ToArray(), DiscoverLanMirrors = defaults.Channel == "stable"
+                        };
                     else if (settings.FeedUrls == null && defaults.FeedUrls == null
                         && SameFeed(settings.FeedUrl, LegacyLanFeed) && SameFeed(defaults.FeedUrl, GitHubFeed)
                         && defaults.FallbackFeedUrl == null

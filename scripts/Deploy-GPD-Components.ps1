@@ -3,7 +3,7 @@
 param([switch]$PrepareOnly, [string]$HostRoot, [string]$ExpectedCommit)
 $ErrorActionPreference = 'Stop'
 # This is a local GPD operation, never a remote key/configuration transfer.
-if (!(Get-NetIPAddress -AddressFamily IPv4 | Where-Object IPAddress -eq '192.168.2.59')) { throw 'Run this helper on GPD-PC (192.168.2.59). No server was changed.' }
+if ([Environment]::MachineName -notin @('JackGPD','GPD-PC')) { throw 'Run this helper on GPD-PC. No server was changed.' }
 $hcIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (!([Security.Principal.WindowsPrincipal]::new($hcIdentity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run this helper in Administrator PowerShell 7 on GPD-PC.' }
 $hcRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -11,10 +11,13 @@ $hcSourceRoot = $hcRoot
 if ($HostRoot) { $hcRoot = [IO.Path]::GetFullPath($HostRoot) }
 . (Join-Path $PSScriptRoot 'CheatUpdates.Common.ps1')
 . (Join-Path $PSScriptRoot 'LanMirrorSupervisor.Common.ps1')
+. (Join-Path $PSScriptRoot 'LanHostAddress.Common.ps1')
 $hcState = Join-Path $hcRoot 'artifacts/lan-updates'
 $hcConfigPath = Join-Path $hcState 'server.json'
 $hcConfig = Get-Content -LiteralPath $hcConfigPath -Raw | ConvertFrom-Json
 if ($hcConfig.Address -cne '192.168.2.59' -or $hcConfig.Port -ne 17845 -or $hcConfig.BaseUrl -cne 'http://192.168.2.59:17845/happycheats') { throw 'This checkout is not the existing GPD .59 host. Its configuration was preserved.' }
+$hcListen = Get-HcLanListenAddress $hcConfig
+if (!$hcListen) { throw 'GPD-PC has no unambiguous local LAN address. No server was changed.' }
 $hcRemote = & git -C $hcSourceRoot remote get-url origin
 if ($LASTEXITCODE -ne 0 -or $hcRemote -notmatch '^(https://github\.com/|git@github\.com:)flazedude/happycheats(\.git)?/?$') { throw 'Use the official HappyCheats checkout.' }
 $hcSource = & git -C $hcSourceRoot rev-parse HEAD
@@ -49,12 +52,17 @@ if ($hcTask.Actions.Count -ne 1 -or $hcTask.Actions[0].Arguments -notin $hcAllow
 }
 $hcRule = Get-NetFirewallRule -Name 'HappyCheats-LAN-Updates' -ErrorAction Stop
 if (($hcRule | Get-NetFirewallApplicationFilter).Program -ine $hcServerExe) { throw 'The firewall rule still points to another server executable. Correct that specific path before deploying.' }
-$hcOwners = @(Get-NetTCPConnection -State Listen -LocalPort 17845 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
-if ($hcOwners.Count -ne 1) { throw 'Expected one existing update server on port 17845; no server was changed.' }
-$hcExisting = Get-Process -Id $hcOwners[0] -ErrorAction Stop
-if ($hcExisting.Path -ine $hcServerExe) { throw 'Port 17845 belongs to a different program. It was preserved.' }
-$hcExistingId = $hcExisting.Id
-$hcExistingStart = $hcExisting.StartTime.ToUniversalTime().Ticks
+$hcOwners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -eq 17845 | Select-Object -ExpandProperty OwningProcess -Unique)
+$hcExistingId = $null
+if ($hcOwners.Count -eq 1) {
+    $hcExisting = Get-Process -Id $hcOwners[0] -ErrorAction Stop
+    if ($hcExisting.Path -ine $hcServerExe) { throw 'Port 17845 belongs to a different program. It was preserved.' }
+    $hcExistingId = $hcExisting.Id
+    $hcExistingStart = $hcExisting.StartTime.ToUniversalTime().Ticks
+} elseif ($hcOwners.Count -or $hcListen -eq $hcConfig.Address -or $hcTask.State -ne 'Running' -or
+    (Get-Process -Name 'HappyCheats.UpdateServer' -ErrorAction SilentlyContinue)) {
+    throw 'Expected the existing update server or its running task waiting for the old address. No server was changed.'
+}
 # Verify the protected local public identity before any service interruption.
 $hcVerification = Get-HcLanMirrorVerificationConfiguration $hcConfig
 $hcKey = Read-HcMirrorPublicKey $hcVerification.PublicKeyPath
@@ -84,7 +92,7 @@ try {
     $hcStopped = $true
     & (Join-Path $PSScriptRoot 'Stop-LanUpdateServer.ps1') -HostRoot $hcRoot
     # Also handle a manually started copy, but only the exact preflight-verified process.
-    $hcRemaining = Get-Process -Id $hcExistingId -ErrorAction SilentlyContinue
+    $hcRemaining = if ($hcExistingId) { Get-Process -Id $hcExistingId -ErrorAction SilentlyContinue }
     if ($hcRemaining) {
         if ($hcRemaining.Path -ine $hcServerExe -or $hcRemaining.StartTime.ToUniversalTime().Ticks -ne $hcExistingStart) { throw 'The server process identity changed. No unrelated process was stopped.' }
         Stop-Process -Id $hcExistingId -ErrorAction Stop
@@ -137,7 +145,9 @@ if ($hcFailure) { throw $hcFailure }
 $hcReady = $false; $hcDeadline = [DateTime]::UtcNow.AddSeconds(45)
 do {
     try {
-        $hcResponse = Invoke-WebRequest ($hcConfig.BaseUrl + '/cheats.json') -NoProxy -TimeoutSec 3 -SkipHttpErrorCheck
+        $hcListen = Get-HcLanListenAddress $hcConfig
+        if (!$hcListen) { Start-Sleep -Seconds 1; continue }
+        $hcResponse = Invoke-WebRequest "http://${hcListen}:17845/happycheats/cheats.json" -NoProxy -TimeoutSec 3 -SkipHttpErrorCheck
         if ($hcResponse.StatusCode -eq 200) {
             $hcProof = Join-Path $hcStage 'hosted-cheats.json'
             Write-HcCheatWebContent $hcProof $hcResponse.Content

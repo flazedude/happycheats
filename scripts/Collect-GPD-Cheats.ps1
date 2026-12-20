@@ -3,8 +3,8 @@
 param([string]$RepositoryPath = 'D:\Coding\happycheats')
 $ErrorActionPreference = 'Stop'
 try {
-    if (!(Get-NetIPAddress -AddressFamily IPv4 | Where-Object IPAddress -eq '192.168.2.59')) {
-        throw 'Run this log collector on GPD-PC (192.168.2.59).'
+    if ([Environment]::MachineName -notin @('JackGPD','GPD-PC')) {
+        throw 'Run this log collector on GPD-PC.'
     }
     $hcState = Join-Path $RepositoryPath 'artifacts/lan-updates'
     $hcConfig = Get-Content -LiteralPath (Join-Path $hcState 'server.json') -Raw | ConvertFrom-Json

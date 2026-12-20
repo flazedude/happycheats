@@ -4,13 +4,13 @@ A Windows trainer library with 21 bundled games, English / 中文, and one share
 
 **[Download HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [Latest release](https://github.com/flazedude/happycheats/releases/latest) · [Changelog](CHANGELOG.md) · [中文说明](README.zh-CN.md)
 
-## Latest version · 0.3.74
+## Latest version · 0.3.75
 
-Nomad Drive now follows the selected language consistently across its 11 controls, descriptions, shared menu, resource values and supported trainer messages. Game-scoped translations prevent its energy controls from inheriting Chinese Parents wording. The complete client includes all 21 current trainer payloads, including unchanged Nomad Drive 1.0.2. Validated offline without interacting with a running game.
+HappyCheats now finds JACK-PC and GPD-PC when their home LAN addresses change. Client and Library updates still check GitHub for newer signed releases and can download there if the LAN is offline. Use **Updates → Restart & install** to get this version on existing PCs. Only PCs serving downloads need the [LAN host setup](docs/lan-updates.md).
 
-[Full release notes](docs/releases/0.3.74.en.txt)
+[Full release notes](docs/releases/0.3.75.en.txt)
 
-**[Livin' the Cream 1.0.4](docs/livin-cream.md)** supports the inspected IL2CPP build with direct per-operation dispatch. This complete client includes the tracked 1.0.4 package. Validation is offline/static/synthetic; gameplay remains unverified.
+**[Livin' the Cream](docs/livin-cream.md)** supports the inspected IL2CPP build with direct per-operation dispatch. The complete client includes package 1.0.5.
 
 ![HappyCheats library and Stardew Valley trainer controls in the English dark theme](docs/images/happycheats-library.png)
 

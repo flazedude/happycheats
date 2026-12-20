@@ -4,13 +4,13 @@ Windows 游戏修改器合集，内置 21 款游戏、中英双语和统一游�
 
 **[下载 HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [最新发行版](https://github.com/flazedude/happycheats/releases/latest) · [更新日志](CHANGELOG.md) · [English](README.md)
 
-## 最新版本 · 0.3.74
+## 最新版本 · 0.3.75
 
-Nomad Drive 的 11 项功能、说明、统一游戏内菜单、资源数值及已知修改器消息现在统一使用所选语言。翻译按游戏区分，精力功能不再套用《中国式家长》的行动力说明。完整客户端包含全部 21 款现有修改器载荷，Nomad Drive 保持 1.0.2。已完成离线验证，未操作运行中的游戏。
+家庭局域网 IP 地址变化后，HappyCheats 现在能自动找到 JACK-PC 和 GPD-PC。客户端和游戏库仍会检查 GitHub 上的最新签名版本，局域网不可用时可从 GitHub 下载。其他电脑在“客户端更新”中选择“重启并安装”即可。只有提供下载的电脑才需要[更新局域网服务](docs/lan-updates.md)。
 
-[完整更新说明](docs/releases/0.3.74.zh.txt)
+[完整更新说明](docs/releases/0.3.75.zh.txt)
 
-**[甜蜜冰淇淋 1.0.4](docs/livin-cream.md)** 支持已检查的 IL2CPP 版本，直接分发各项操作。本次完整客户端包含已跟踪的 1.0.4 包。已完成离线/静态/合成验证，实际游戏效果尚未验证。
+**[甜蜜冰淇淋](docs/livin-cream.md)** 支持已检查的 IL2CPP 版本，直接分发各项操作。本次完整客户端包含 1.0.5 包。
 
 ![HappyCheats 英文深色界面的游戏库与星露谷物语修改器](docs/images/happycheats-library.png)
 

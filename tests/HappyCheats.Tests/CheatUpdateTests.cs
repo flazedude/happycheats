@@ -85,6 +85,24 @@ internal static class CheatUpdateTests
             Assert(!handler.Requests.Any(x=> x.Contains("192.168.2.76") && x.EndsWith(".zip")));
             Assert(handler.Requests.Any(x=> x.Contains("192.168.2.59") && x.EndsWith(".zip")) && handler.Requests.Contains(f.Release.PackageUrl));
         });
+        Run("discovery routes only the matching trainer archive to the current GPD address", async () =>
+        {
+            using var f = new CheatFixture();
+            var current = f.Proof(revision: 2);
+            var stale = CheatSigning.Sign(new() { Revision = 1, Games = [] }, f.Key.ExportPkcs8PrivateKeyPem());
+            var internet = new Handler(_ => Bytes(current));
+            var lan = new Handler(url => Bytes(url.EndsWith(".zip") ? f.Archive : url.Contains(".85:") ? stale : current));
+            using var http = new HttpClient(new LanUpdateHandler(internet, lan, (name, _) =>
+                Task.FromResult<IPAddress[]>([IPAddress.Parse(name.StartsWith("JACK-PC", StringComparison.OrdinalIgnoreCase)
+                    ? "192.168.2.85" : "192.168.2.88")]), TimeSpan.FromSeconds(1)));
+            var client = new CheatUpdateClient(http, f.Configuration);
+            var check = await client.CheckAsync(f.Store.Root);
+            Assert(check.Sources.Select(s => s.Source).SequenceEqual(f.Configuration.FeedUrls));
+            await client.InstallAsync(check, f.Release, f.Store, "0.3.65");
+            Assert(internet.Requests.SequenceEqual(new[] { CheatFeedConfiguration.GitHubFeed }));
+            Assert(lan.Requests.SequenceEqual(new[] { "http://192.168.2.85:17845/happycheats/cheats.json",
+                "http://192.168.2.88:17845/happycheats/cheats.json", "http://192.168.2.88:17845/happycheats/" + f.Release.FileName }));
+        });
         Run("integrity failure stops without download fallback", async () =>
         {
             using var f = new CheatFixture(); using var handler = new Handler(url => url.EndsWith(".zip") ? Bytes(new byte[f.Archive.Length]) : Bytes(f.Proof()));

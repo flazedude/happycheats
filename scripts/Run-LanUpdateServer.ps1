@@ -4,6 +4,7 @@
 param([string]$HostRoot)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'LanMirrorSupervisor.Common.ps1')
+. (Join-Path $PSScriptRoot 'LanHostAddress.Common.ps1')
 $hcRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if ($HostRoot) { $hcRoot = [IO.Path]::GetFullPath($HostRoot) }
 $hcStateRoot = Join-Path $hcRoot 'artifacts\lan-updates'
@@ -17,26 +18,33 @@ try {
     $hcConfig = Get-Content -LiteralPath (Join-Path $hcStateRoot 'server.json') -Raw | ConvertFrom-Json
     if (!(Test-Path -LiteralPath $hcServerExe -PathType Leaf)) { throw 'The published LAN server is missing. Run Start-LanUpdateServer.ps1 before installing startup.' }
     $hcLock = [IO.File]::Open((Join-Path $hcStateRoot 'server-instance.lock'), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::None)
-    while ($true) {
+    :supervisor while ($true) {
         try {
             # Wi-Fi and DHCP can become available after the boot trigger fires.
             $hcDeadline = [DateTime]::UtcNow.AddMinutes(3)
-            while (!(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object IPAddress -eq $hcConfig.Address)) {
-                if ([DateTime]::UtcNow -ge $hcDeadline) { throw "The configured LAN address $($hcConfig.Address) is not available yet." }
+            while (!($hcListen = Get-HcLanListenAddress $hcConfig)) {
+                if ([DateTime]::UtcNow -ge $hcDeadline) { throw "No unambiguous local LAN address is available for $($hcConfig.Address)." }
                 Start-Sleep -Seconds 2
             }
-            $hcServer = $null
-            if (Test-Path -LiteralPath $hcPidPath) {
-                $hcSaved = Get-Content -LiteralPath $hcPidPath -Raw | ConvertFrom-Json
-                $hcServer = Get-Process -Id $hcSaved.Id -ErrorAction SilentlyContinue
-                if ($hcServer -and ($hcServer.Path -ne $hcServerExe -or $hcServer.StartTime.ToUniversalTime().Ticks -ne $hcSaved.StartTicks)) { $hcServer = $null }
-            }
+            $hcServer = Get-HcLanServerProcess $hcPidPath $hcServerExe $hcConfig.Address $hcListen -Rebind
             if (!$hcServer) {
-                $hcArguments = @('--address', $hcConfig.Address, '--port', ([int]$hcConfig.Port).ToString(), '--release-root', ('"' + $hcConfig.PublicDirectory + '"'))
+                $hcArguments = @('--address', $hcListen, '--port', ([int]$hcConfig.Port).ToString(), '--release-root', ('"' + $hcConfig.PublicDirectory + '"'))
                 $hcServer = Start-Process -FilePath $hcServerExe -ArgumentList $hcArguments -WorkingDirectory $hcServerDirectory -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $hcStateRoot 'server.log') -RedirectStandardError (Join-Path $hcStateRoot 'server-error.log')
-                @{ Id = $hcServer.Id; StartTicks = $hcServer.StartTime.ToUniversalTime().Ticks } | ConvertTo-Json | Set-Content -LiteralPath $hcPidPath
+                @{ Id = $hcServer.Id; StartTicks = $hcServer.StartTime.ToUniversalTime().Ticks; ListenAddress = $hcListen } | ConvertTo-Json | Set-Content -LiteralPath $hcPidPath
             }
+            $hcCheckAddress = [DateTime]::UtcNow.AddSeconds(15)
             while (!$hcServer.WaitForExit(1000)) {
+                if ([DateTime]::UtcNow -ge $hcCheckAddress) {
+                    $hcCheckAddress = [DateTime]::UtcNow.AddSeconds(15)
+                    if ((Get-HcLanListenAddress $hcConfig) -ne $hcListen) {
+                        # Only restart our own HTTP child. Leave the signed feed,
+                        # publisher and any in-progress mirror download intact.
+                        $hcServer.Kill()
+                        if (!$hcServer.WaitForExit(10000)) { throw 'The prior LAN listener did not stop.' }
+                        $hcServer.Dispose()
+                        continue supervisor
+                    }
+                }
                 if ($hcMirror -and $hcMirror.HasExited) {
                     $hcMirror.WaitForExit()
                     $hcExitCode = $hcMirror.ExitCode

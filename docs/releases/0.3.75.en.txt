@@ -1,0 +1,7 @@
+HappyCheats 0.3.75 — Automatic LAN discovery
+
+Client and Library updates now find JACK-PC and GPD-PC by local name when the router assigns a different address on the home network. Both still check GitHub for newer signed releases and can download matching packages from GitHub when LAN servers are unavailable.
+
+Existing PCs can get this release through Updates → Restart & install. The complete download includes all 21 trainers. Only PCs hosting a LAN mirror need the updated startup scripts. Custom feeds, signing keys and installed game files stay unchanged.
+
+Tested with simulated address changes, unavailable mirrors, GitHub fallback and invalid signatures. No games were launched. The tests do not establish cross-PC or reboot behavior.
