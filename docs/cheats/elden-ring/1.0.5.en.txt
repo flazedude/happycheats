@@ -1,0 +1,7 @@
+Elden Ring 1.0.5 • Steam runtime recognition
+
+Fixes a false “unsupported game-folder module” warning during Connect trainer. HappyCheats recognizes the five runtime DLLs shipped with Steam build 25827938 by name, size and SHA-256. An unknown or mismatched file still stops the connection and the message now names the file.
+
+Close Elden Ring and use Library → Update. Requires HappyCheats 0.3.69 or newer. The client EXE and all 36 controls are unchanged. Easy Anti-Cheat, multiplayer and offline-session checks remain in place. Connecting still requires an explicit click.
+
+Verified the installed files read-only against Steam depot records and tested missing, replaced and unexpected files with fixtures. No game was launched or attached. Live connection and gameplay remain unverified.

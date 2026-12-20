@@ -14,6 +14,7 @@ internal static class Program
         if (args.Contains("--witcher3")) return Witcher3Tests.RunAll() == 0 ? 0 : 1;
         if (args.Contains("--cheat-updates")) return CheatUpdateTests.RunAll() == 0 ? 0 : 1;
         if (args.Contains("--witcher3-installer")) return Witcher3InstallerTests.RunAll();
+        if (args is ["--elden-ring", var gameDirectory]) return EldenRingTests.RunAll(gameDirectory);
         if (args.Contains("--elden-ring")) return EldenRingTests.RunAll();
         if (args.Contains("--cache-cleanup")) return UpdateCacheCleanupTests.RunAll();
         if (args.Contains("--updates")) return UpdateTests.RunAll() | BackgroundUpdateTests.RunAll() | UpdateInstallerTests.RunAll() | UpdateCacheCleanupTests.RunAll();

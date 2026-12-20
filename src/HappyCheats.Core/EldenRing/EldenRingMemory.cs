@@ -382,6 +382,7 @@ public sealed partial class EldenRingMemory : IDisposable
     private sealed class NativeMemory : IMemory
     {
         private readonly SafeProcessHandle handle;
+        private readonly EldenRingRuntimeFiles runtimeFiles = new();
         private readonly int pid;
         private readonly DateTime started;
         private readonly string executable;
@@ -429,7 +430,7 @@ public sealed partial class EldenRingMemory : IDisposable
                 CheckPattern(EldenRingProfile.DataPattern, EldenRingProfile.GameDataRva);
                 CheckEnvironment();
             }
-            catch { handle.Dispose(); throw; }
+            catch { Dispose(); throw; }
         }
 
         private void CheckPattern(string pattern, long expectedRva)
@@ -470,10 +471,8 @@ public sealed partial class EldenRingMemory : IDisposable
                     || name.Contains("seamless", StringComparison.OrdinalIgnoreCase) || name.Equals("ersc.dll", StringComparison.OrdinalIgnoreCase)
                     || name.Contains("modengine", StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Protected or multiplayer-modified Elden Ring is unsupported.");
-                // Only the shipped runtime DLLs are accepted from the game's directory. Proxy mod loaders are not supported.
-                if (Path.GetDirectoryName(module.FileName)?.Equals(Path.GetDirectoryName(executable), StringComparison.OrdinalIgnoreCase) == true
-                    && !new[] { "eldenring.exe", "steam_api64.dll", "oo2core_6_win64.dll", "D3D12.dll", "D3D12Core.dll" }.Contains(name, StringComparer.OrdinalIgnoreCase))
-                    throw new IOException("An unsupported Elden Ring game-folder module is loaded.");
+                if (Path.GetDirectoryName(module.FileName)?.Equals(Path.GetDirectoryName(executable), StringComparison.OrdinalIgnoreCase) == true)
+                    runtimeFiles.Check(name, module.FileName);
             }
             foreach (var sentinel in sentinels)
                 if (!Read(sentinel.Address, sentinel.Bytes.Length).SequenceEqual(sentinel.Bytes)) throw new IOException("Elden Ring compatibility code changed.");
@@ -525,7 +524,11 @@ public sealed partial class EldenRingMemory : IDisposable
             if (!WriteProcessMemory(writer, (nint)address, value, (nuint)value.Length, out var written) || written != (nuint)value.Length)
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot write the offline Elden Ring trainer target.");
         }
-        public void Dispose() => handle.Dispose();
+        public void Dispose()
+        {
+            try { runtimeFiles.Dispose(); }
+            finally { handle.Dispose(); }
+        }
     }
     [StructLayout(LayoutKind.Sequential)]
     private struct MemoryRegion { public nint BaseAddress, AllocationBase; public uint AllocationProtect; public nuint RegionSize; public uint State, Protect, Type; }

@@ -7,9 +7,69 @@ internal static class EldenRingTests
 {
     private static int passed, failed;
 
-    public static int RunAll()
+    public static int RunAll(string? gameDirectory = null)
     {
         passed = failed = 0;
+        if (gameDirectory != null)
+            Run("Elden Ring installed Steam runtime files pass read-only verification twice", () =>
+            {
+                var root = EldenRingModule.NormalizeDirectory(gameDirectory);
+                var directory = Path.GetDirectoryName(ModuleIO.SafePath(root, EldenRingModule.Executable))!;
+                Assert(File.Exists(Path.Combine(directory, "eldenring.exe")));
+                using var files = new EldenRingRuntimeFiles();
+                foreach (var name in SteamRuntimeNames)
+                {
+                    var path = Path.Combine(directory, name);
+                    files.Check(name, path);
+                    files.Check(name.ToUpperInvariant(), path);
+                }
+            });
+        Run("Elden Ring verifies shipped runtime content instead of trusting a familiar filename", () =>
+        {
+            using var fixture = new Fixture();
+            using var files = new EldenRingRuntimeFiles();
+            var directory = Path.GetDirectoryName(fixture.Executable)!;
+            foreach (var name in SteamRuntimeNames)
+            {
+                var path = Path.Combine(directory, name);
+                FailsIo(() => files.Check(name, path));
+                File.WriteAllText(path, "substituted");
+                FailsIo(() => files.Check(name, path));
+                File.Delete(path); // Failed verification must release the file.
+            }
+            var sameSize = Path.Combine(directory, "amd_ags_x64.dll");
+            File.WriteAllBytes(sameSize, new byte[107520]);
+            FailsIo(() => files.Check("AMD_AGS_X64.DLL", sameSize));
+        });
+        Run("Elden Ring rejects unknown or mismatched modules and identifies the offending file", () =>
+        {
+            using var fixture = new Fixture();
+            using var files = new EldenRingRuntimeFiles();
+            files.Check("ELDENRING.EXE", fixture.Executable);
+            FailsIo(() => files.Check("eldenring.exe", Path.Combine(fixture.Game, "unexpected.dll")));
+            try { files.Check("unexpected.dll", Path.Combine(fixture.Game, "unexpected.dll")); }
+            catch (IOException error)
+            {
+                Assert(error.Message.Contains("unexpected.dll") && !error.Message.Contains(fixture.Game));
+                return;
+            }
+            throw new Exception("Unknown game-folder module accepted.");
+        });
+        Run("Elden Ring read-only verification rejects same-size changes and releases the file", () =>
+        {
+            using var fixture = new Fixture();
+            var path = fixture.Executable;
+            var length = new FileInfo(path).Length;
+            var hash = ModuleIO.Hash(path);
+            using (var stream = EldenRingRuntimeFiles.OpenVerified(path, length, hash))
+            {
+                Assert(stream.CanRead && !stream.CanWrite);
+                if (OperatingSystem.IsWindows())
+                    FailsIo(() => { using var writer = File.OpenWrite(path); });
+            }
+            File.WriteAllBytes(path, new byte[length]);
+            FailsIo(() => { using var invalid = EldenRingRuntimeFiles.OpenVerified(path, length, hash); });
+        });
         Run("Elden Ring catalog advertises implemented offline resources and player controls", () =>
         {
             using var module = new EldenRingModule(".");
@@ -816,6 +876,9 @@ internal static class EldenRingTests
         public void CheckEnvironment() { Checks++; if (EnvironmentError) throw new IOException("Fixture protected environment."); }
         public void Dispose() { }
     }
+
+    private static readonly string[] SteamRuntimeNames =
+        ["amd_ags_x64.dll", "bink2w64.dll", "eossdk-win64-shipping.dll", "oo2core_6_win64.dll", "steam_api64.dll"];
 
     private sealed class Fixture : IDisposable
     {
