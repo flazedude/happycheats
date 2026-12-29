@@ -1,0 +1,7 @@
+HappyCheats 0.3.78 — Download updates from JACK-NAS first
+
+Client and trainer updates now try JACK-NAS first, followed by JACK-PC, GPD-PC and GitHub. All four official sources are still checked in parallel to find the newest verified version.
+
+If the NAS is offline, lacks the selected package or loses its connection, HappyCheats tries the next source with the same verified package. A bad signature, conflicting release, incorrect size or failed checksum stops the update.
+
+Choose Updates → Restart & install to upgrade. The three saved feed URLs, custom settings and all 22 trainers stay unchanged. No game was launched for this update.

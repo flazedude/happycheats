@@ -1,12 +1,12 @@
 # Server updates and release publishing
 
-**0.3.77** checks the two publishing PCs, [JACK-NAS](lan-updates.md#jack-nas-in-0377) and GitHub in parallel for client and trainer updates. You can use **Updates → Restart & install** to upgrade. On the home network, the client includes the NAS automatically. No settings edit is needed.
+**0.3.78** prefers [JACK-NAS](lan-updates.md#jack-nas-download-priority) for client and trainer downloads, followed by JACK-PC, GPD-PC and GitHub. All four official sources are checked in parallel for the newest trusted version. Choose **Updates → Restart & install** to upgrade. No settings edit is needed.
 
 Release **0.3.75** adds [automatic discovery of the two home LAN mirrors](lan-updates.md#automatic-lan-discovery-in-0375). The signed source list remains stable when DHCP changes the address of either PC.
 
 From **0.3.65**, compatible game-only fixes and new games use [independent cheat updates](individual-cheat-updates.md), preserving the client EXE/version. The full-client release instructions below apply to shared client changes. The user's 1 November 2026 preference supersedes the earlier full-bundle-per-cheat requirement. The existing mirror refresh also checks the separate signed cheat catalog; each host needs the updated server/helper to serve it.
 
-The three saved official feeds remain JACK-PC (`192.168.2.76:17845`), GPD-PC (`192.168.2.59:17845`) and GitHub Releases. With matching stable defaults and signing identity, 0.3.77 adds JACK-NAS (`192.168.2.51:17845`) before GitHub at runtime. The client selects the newest trusted release across all reachable sources and tries matching packages in that order. A stale mirror cannot hide a newer GitHub release. Network failures allow another source with the same signed version, size and SHA-256. Integrity failures stop the update.
+The three saved official feeds remain JACK-PC (`192.168.2.76:17845`), GPD-PC (`192.168.2.59:17845`) and GitHub Releases. With matching stable defaults and signing identity, the client adds JACK-NAS (`192.168.2.51:17845`) at runtime. Custom setups stay unchanged. Mirrors missing the selected package are skipped. After a network failure, the client can try another source with the same signed version, size and SHA-256. Integrity failures stop the update.
 
 Use `scripts/Publish-Update.ps1` and follow [setup, migration and publishing](github-updates.md). The [LAN host guide](lan-updates.md) covers the two publishing PCs and the read-only NAS mirror. Each publishing PC distributes the same release bytes to GitHub and its local LAN. Other mirrors can then refresh their copies. Server startup, mirror refresh and client installation are separate operations. Preserve the original servers, private keys, tasks and recovery artifacts, including the historical 0.3.52 GitHub-only bridge.
 

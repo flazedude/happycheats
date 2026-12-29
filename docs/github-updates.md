@@ -2,7 +2,7 @@
 
 From **0.3.65**, compatible game-only fixes and new games use [independent cheat updates](individual-cheat-updates.md), preserving the client EXE/version. The full-client release instructions below apply to shared client changes. The user's 1 November 2026 preference supersedes the earlier full-bundle-per-cheat requirement. The existing mirror refresh also checks the separate signed cheat catalog; each host needs the updated server/helper to serve it.
 
-From **0.3.54**, the official update configuration checks **JACK-PC LAN, GPD-PC LAN, then public GitHub Releases**. Every source is checked, so an older reachable LAN feed cannot hide a newer signed GitHub release. Matching LAN packages are preferred for the selected release; GitHub keeps downloads available while either PC is off. From **0.3.55**, downloads run automatically after startup and at 30-minute intervals while the client is open. Updates is a non-blocking progress window; closing it leaves the download running. A verified package prompts for **Restart & install** or **Later**, and installation still requires user confirmation. This follows the user's latest **30 October 2026** preference, superseding the earlier GitHub-only configuration in 0.3.52–0.3.53.
+From **0.3.78**, client and trainer downloads prefer **JACK-NAS, JACK-PC, GPD-PC, then GitHub**. Parallel checks select the newest trusted version even when the NAS is behind. Client updates download in the background after startup and at 30-minute intervals. Closing the Updates window leaves the download running. A verified package prompts for **Restart & install** or **Later**.
 
 - [Source and releases](https://github.com/flazedude/happycheats)
 - [Stable signed feed](https://github.com/flazedude/happycheats/releases/latest/download/latest.json)
@@ -14,17 +14,17 @@ The repository is public so clients can download releases without a GitHub accou
 
 From 0.3.75, [automatic LAN discovery](lan-updates.md#automatic-lan-discovery-in-0375) can connect to a mirror at its current home LAN address without changing the signed addresses below. GitHub remains the final source for both client and trainer updates.
 
-Official releases configure this ordered `feedUrls` list:
+The three saved `feedUrls` remain unchanged. Official stable clients with matching signing identity add [JACK-NAS](lan-updates.md#jack-nas-download-priority) at runtime. The following list shows the saved URLs.
 
 1. `http://192.168.2.76:17845/happycheats/latest.json` — JACK-PC.
 2. `http://192.168.2.59:17845/happycheats/latest.json` — GPD-PC.
 3. `https://github.com/flazedude/happycheats/releases/latest/download/latest.json` — shared public GitHub release.
 
-The client independently verifies each available feed's established signature and update channel, then selects the highest trusted release version. Equal versions with different signed package sizes or SHA-256 values are rejected. It prefers a matching local package from JACK-PC, then GPD-PC, then GitHub; a LAN bridge whose package URL points to GitHub does not outrank an actual matching LAN download. Before retrying a failed connection on an alternate source, it obtains and verifies that source's feed again and requires the selected version, size and hash to match. Different-version feeds are skipped; a different archive cannot become a package fallback. The downloaded archive still undergoes size, SHA-256 and complete-package structure checks before installation.
+The client verifies each available feed's signature and channel, then selects the highest trusted release version. Equal versions with conflicting signed sizes or SHA-256 values are rejected. If a package transfer fails due to a network error, the client verifies the next source's feed again and requires the exact selected version, size and hash. Other versions are skipped. The archive must also pass size, SHA-256 and package structure checks before installation.
 
-GitHub's signed feed points to an immutable version-specific URL such as `/releases/download/v0.3.54/HappyCheats-0.3.54-win-x64.zip`. Each LAN feed points to that host's local copy of the same package bytes. The signing key is unchanged. Connection failures are skipped and stale trusted feeds cannot hide a newer release. Signature, channel, metadata or package-integrity failures stop the operation; the client does not conceal them by retrying elsewhere. If checking or downloading fails, the installed client remains usable and the user can retry after resolving the error.
+GitHub's signed feed points to an immutable version-specific URL such as `/releases/download/v0.3.54/HappyCheats-0.3.54-win-x64.zip`. The NAS serves the original GitHub feed and the client fetches the matching ZIP locally. Each PC feed points to that PC's copy of the same bytes. The signing key is unchanged. Connection failures are skipped and stale trusted feeds cannot hide a newer release. Signature, channel, metadata or package-integrity failures stop the operation immediately. If checking or downloading fails, the installed client remains usable and the user can retry after resolving the error.
 
-LAN checks have bounded waits. Internet requests use a 60-second feed/response deadline and a 60-second read inactivity limit; the official three-source update check has a 73-second overall UI budget. A continuously progressing package download is not limited to 60 seconds in total. Cancellation ends the operation. The legacy `feedUrl` and `fallbackFeedUrl` fields remain for older clients, but current official clients use the explicit ordered list.
+Official checks use a four-second LAN deadline and a 60-second Internet deadline. Parallel checks have a 65-second overall UI budget. Each successful package read resets its inactivity timeout. Cancellation ends the operation. Older clients retain the legacy `feedUrl` and `fallbackFeedUrl` fields.
 
 ## Existing installations
 
@@ -40,7 +40,7 @@ The updater continues preserving `update-settings.json` and its trusted signing 
 
 This migration does not rewrite the preserved settings file. Custom endpoints, custom feed lists and mismatched signing identities remain unchanged. Existing custom configurations without `feedUrls` keep their original single-feed or primary/fallback behavior. Fresh official releases contain the three-source list.
 
-The historical 0.3.52 bridge served the identical GitHub-signed feed at the original LAN endpoint, with its package URL still pointing to GitHub. Preserve that release's artifacts for recovery; current LAN mirrors instead serve local packages with independently signed feeds under the same established key.
+The historical 0.3.52 bridge served the identical GitHub-signed feed at the original LAN endpoint, with its package URL still pointing to GitHub. Preserve that release's artifacts for recovery.
 
 ## Developing on either PC
 
@@ -129,6 +129,6 @@ Interrupted publishing retains verified staged artifacts under `artifacts/releas
 
 A process interruption or network failure can leave the GitHub publishing lock behind. Before manual recovery, verify that **neither PC is publishing**, then inspect the lock tag's version, source and creation time. Only after confirming it is abandoned, explicitly remove **only** `refs/tags/happycheats-publish-lock`; preserve all versioned release tags, drafts, assets and local staged files. Retry the original verified stage. Never remove a live lock or treat its age alone as permission to take it over.
 
-Before calling a release complete, verify hosted signatures and channels, anonymous GitHub downloads, the local LAN feed and package, package sizes/hashes, the ordered three-source configuration, stale/offline LAN handling, matching-package fallback, trusted configuration migration, fresh EXE version and a suitable packaged-client smoke check. Report an offline or untested peer separately. Synthetic migration and network tests do not establish second-PC or physical-network validation. No game launch or save change is part of update verification.
+Before calling a release complete, verify hosted signatures and channels, anonymous GitHub downloads, the local LAN feed and package, package sizes/hashes, the three saved feed URLs and NAS-first download order, stale/offline LAN handling, matching-package fallback, trusted configuration migration, fresh EXE version and a suitable packaged-client smoke check. Report an offline or untested peer separately. Synthetic migration and network tests do not establish second-PC or physical-network validation. No game launch or save change is part of update verification.
 
-Existing chats receive these checked-in instructions when they next read them; running chats can retain an older snapshot. Re-read the current instructions: publish to shared GitHub and the local LAN, let online peers mirror the verified GitHub release, and keep both LAN endpoints plus GitHub in future official clients.
+Publish to shared GitHub and the publishing PC's LAN. Let online mirrors refresh from verified releases and check their actual versions separately.

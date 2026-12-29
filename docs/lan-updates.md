@@ -1,19 +1,19 @@
 # LAN updates and verified GitHub mirrors
 
-## JACK-NAS in 0.3.77
+## JACK-NAS download priority
 
-The official client checks all four sources in parallel for both client and trainer updates. An offline PC can still take time to answer, but the other checks start immediately. HappyCheats selects the newest verified client release or trainer catalog. It tries matching downloads in the following order.
+From **0.3.78**, JACK-NAS is the primary download server for both client and trainer updates. HappyCheats checks all four sources in parallel and selects the newest verified client release or trainer catalog. It skips sources missing the selected package and tries matching downloads in this order.
 
 | Priority | Host | Signed client feed |
 | --- | --- | --- |
-| 1 | JACK-PC | `http://192.168.2.76:17845/happycheats/latest.json` |
-| 2 | GPD-PC | `http://192.168.2.59:17845/happycheats/latest.json` |
-| 3 | JACK-NAS | `http://192.168.2.51:17845/happycheats/latest.json` |
+| 1 | JACK-NAS | `http://192.168.2.51:17845/happycheats/latest.json` |
+| 2 | JACK-PC | `http://192.168.2.76:17845/happycheats/latest.json` |
+| 3 | GPD-PC | `http://192.168.2.59:17845/happycheats/latest.json` |
 | 4 | GitHub | `https://github.com/flazedude/happycheats/releases/latest/download/latest.json` |
 
-**No client setup is needed.** The saved list stays at three feeds (JACK-PC, GPD-PC and GitHub). Version 0.3.77 adds the NAS at runtime only for the official stable configuration with the matching bundled signing identity. Custom settings stay unchanged. Earlier clients can upgrade through **Updates → Restart & install** or the [standalone EXE](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe).
+**No client setup is needed.** The saved list stays at three feeds (JACK-PC, GPD-PC and GitHub). HappyCheats adds the NAS at runtime only for the official stable configuration with the matching bundled signing identity. Custom settings stay unchanged. Version 0.3.77 preferred the two PCs ahead of the NAS. Earlier clients can upgrade through **Updates → Restart & install** or the [standalone EXE](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe).
 
-JACK-NAS serves a read-only copy of GitHub's signed `latest.json`. The signed version-specific GitHub URL stays intact. After verification, the client can fetch the same `HappyCheats-<version>-win-x64.zip` from the NAS. The [trainer catalog](individual-cheat-updates.md#trust-and-feed-selection) is available at `http://192.168.2.51:17845/happycheats/cheats.json`. If a transfer fails, the client can try the next source for that exact package. An invalid signature, conflicting release, wrong size or failed SHA-256 check stops the update.
+JACK-NAS serves a read-only copy of GitHub's signed `latest.json`. The signed version-specific GitHub URL stays intact. After verification, the client can fetch the same `HappyCheats-<version>-win-x64.zip` from the NAS. The [trainer catalog](individual-cheat-updates.md#trust-and-feed-selection) is available at `http://192.168.2.51:17845/happycheats/cheats.json`. If the connection fails, the client can try the next source for that exact package. An invalid signature, conflicting release, wrong size or failed SHA-256 check stops the update.
 
 See [NAS deployment](../deploy/nas/README.md) to configure the mirror. Keep publishing credentials, private keys and both PCs' host settings off the NAS.
 

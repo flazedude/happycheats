@@ -22,7 +22,11 @@ public sealed class UpdateClient
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(config);
-        var snapshot = config with { FeedUrls = config.RuntimeFeeds() };
+        var snapshot = config with
+        {
+            FeedUrl = config.UseNas ? UpdateConfiguration.NasFeed : config.FeedUrl,
+            FeedUrls = config.RuntimeFeeds()
+        };
         snapshot.Validate();
         this.http = http;
         configuration = snapshot;

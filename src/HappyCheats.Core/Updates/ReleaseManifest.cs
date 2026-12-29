@@ -20,11 +20,11 @@ public sealed record UpdateConfiguration
     public string Channel { get; init; } = "stable";
     [JsonIgnore] internal bool DiscoverLanMirrors { get; private init; }
 
-    // Preserve the official three persisted feeds and legacy compatibility fields.
-    // Only a stable installation matching the bundled signing identity opts in.
+    // Keep the three persisted feeds for older clients. Both updaters use
+    // the NAS first at runtime only for trusted official stable installations.
     internal bool UseNas => DiscoverLanMirrors && Channel == "stable" && HasOfficialFeedChain();
     internal string[]? RuntimeFeeds() => UseNas
-        ? [LegacyLanFeed, PeerLanFeed, NasFeed, GitHubFeed]
+        ? [NasFeed, LegacyLanFeed, PeerLanFeed, GitHubFeed]
         : FeedUrls?.ToArray();
 
     public HttpClient CreateHttpClient() => new(DiscoverLanMirrors ? new LanUpdateHandler() : new HttpClientHandler())

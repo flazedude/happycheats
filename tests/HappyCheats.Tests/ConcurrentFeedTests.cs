@@ -13,26 +13,31 @@ internal static class ConcurrentFeedTests
         try
         {
             using var fixture = new CheatFixture();
-            const string first = "http://192.168.2.76:17845/happycheats/latest.json";
-            const string second = "http://192.168.2.59:17845/happycheats/latest.json";
+            const string nas = "http://192.168.2.51:17845/happycheats/";
+            const string jack = "http://192.168.2.76:17845/happycheats/";
+            const string gpd = "http://192.168.2.59:17845/happycheats/";
             const string github = "https://github.com/flazedude/happycheats/releases/latest/download/latest.json";
-            var config = new UpdateConfiguration { FeedUrl = first, FallbackFeedUrl = github, FeedUrls = [first, second, github],
+            var config = new UpdateConfiguration { FeedUrl = jack + "latest.json", FallbackFeedUrl = github,
+                FeedUrls = [jack + "latest.json", gpd + "latest.json", github],
                 PublicKeyPem = fixture.Configuration.PublicKeyPem };
             foreach (var file in new[] { "update-settings.json", "update-defaults.json" })
                 File.WriteAllBytes(Path.Combine(fixture.Root, file), JsonSerializer.SerializeToUtf8Bytes(config, ReleaseSigning.JsonOptions));
             var official = UpdateConfiguration.Load(fixture.Root)!;
             var cheats = CheatFeedConfiguration.FromClient(official)!;
             var sources = official.RuntimeFeeds()!;
-            Check(sources.Length == 4 && cheats.FeedUrls.Length == 4, "Expected four official runtime candidates.");
+            Check(sources.SequenceEqual([nas + "latest.json", jack + "latest.json", gpd + "latest.json", github]),
+                "Expected JACK-NAS first in runtime client feeds.");
+            Check(cheats.FeedUrls.SequenceEqual([nas + "cheats.json", jack + "cheats.json", gpd + "cheats.json", CheatFeedConfiguration.GitHubFeed]),
+                "Expected JACK-NAS first in runtime trainer feeds.");
 
-            byte[] Release(string url) => ReleaseSigning.SerializeEnvelope(ReleaseSigning.Sign(new ReleaseManifest
-            {
-                PackageUrl = url, Version = "1.2.3", PublishedAt = DateTimeOffset.UnixEpoch, PackageSize = 10, Sha256 = new('a', 64)
-            }, fixture.Key.ExportPkcs8PrivateKeyPem()));
-            const string package = "https://github.com/flazedude/happycheats/releases/download/v1.2.3/HappyCheats-1.2.3-win-x64.zip";
+            const string zip = "HappyCheats-1.2.3-win-x64.zip";
+            const string package = "https://github.com/flazedude/happycheats/releases/download/v1.2.3/" + zip;
+            var archive = UpdateTests.Package();
+            var manifest = UpdateTests.Manifest(archive);
+            byte[] Release(string url) => ReleaseSigning.SerializeEnvelope(ReleaseSigning.Sign(
+                manifest with { PackageUrl = url }, fixture.Key.ExportPkcs8PrivateKeyPem()));
             var remote = Release(package);
-            var preferred = first.Replace("latest.json", "HappyCheats-1.2.3-win-x64.zip");
-            var handler = new BlockedFeeds(sources);
+            var handler = new BlockedFeeds(sources, archive);
             using (var http = new HttpClient(handler))
             {
                 var client = new UpdateClient(http, official);
@@ -40,27 +45,33 @@ internal static class ConcurrentFeedTests
                 var pending = client.CheckAsync("1.0.0");
                 handler.WaitForAll();
                 handler.Reply(3, remote);
-                handler.Reply(2, remote);
-                handler.Reply(1, Release(second.Replace("latest.json", "HappyCheats-1.2.3-win-x64.zip")));
-                Check(!pending.IsCompleted, "A faster mirror bypassed the first LAN response.");
-                handler.Reply(0, Release(preferred));
-                Check(pending.GetAwaiter().GetResult()?.PackageUrl == preferred, "Fastest feed incorrectly won a tie.");
+                handler.Reply(2, Release(gpd + zip));
+                handler.Reply(1, Release(jack + zip));
+                Check(!pending.IsCompleted, "A faster client mirror bypassed the NAS.");
+                handler.Reply(0, remote);
+                var selected = pending.GetAwaiter().GetResult()!;
+                Check(selected.PackageUrl == package, "The original signed NAS manifest must be preserved.");
+                client.DownloadAndStageAsync(selected, Path.Combine(fixture.Root, "staging")).GetAwaiter().GetResult();
+                Check(handler.Download == nas + zip, "A faster mirror won the client download tie.");
             }
 
-            handler = new BlockedFeeds(cheats.FeedUrls);
+            handler = new BlockedFeeds(cheats.FeedUrls, fixture.Archive);
             using (var http = new HttpClient(handler))
             {
-                var pending = new CheatUpdateClient(http, cheats).CheckAsync(fixture.Store.Root);
+                var client = new CheatUpdateClient(http, cheats);
+                var pending = client.CheckAsync(fixture.Store.Root);
                 handler.WaitForAll();
                 var newest = fixture.Proof(revision: 2);
                 handler.Reply(3, newest);
                 handler.Reply(2, newest);
                 handler.Reply(1, newest);
-                Check(!pending.IsCompleted, "Trainer check skipped a pending feed.");
-                handler.Reply(0, fixture.Proof(revision: 1));
+                Check(!pending.IsCompleted, "A faster trainer mirror bypassed the NAS.");
+                handler.Reply(0, newest);
                 var result = pending.GetAwaiter().GetResult();
                 Check(result.Catalog.Revision == 2 && result.Sources.Select(x => x.Source).SequenceEqual(cheats.FeedUrls),
                     "Trainer selection or download precedence depended on response order.");
+                client.InstallAsync(result, fixture.Release, fixture.Store, "0.3.76").GetAwaiter().GetResult();
+                Check(handler.Download == nas + fixture.Release.FileName, "A faster mirror won the trainer download tie.");
             }
 
             void CheckAbort(string[] feeds, Func<HttpClient, CancellationToken, Task> check)
@@ -96,17 +107,25 @@ internal static class ConcurrentFeedTests
     }
 
     // No reply can complete until every request has reached this synthetic handler.
-    private sealed class BlockedFeeds(string[] sources) : HttpMessageHandler
+    private sealed class BlockedFeeds(string[] sources, byte[]? package = null) : HttpMessageHandler
     {
         private readonly TaskCompletionSource<byte[]>[] replies = sources.Select(_ => new TaskCompletionSource<byte[]>()).ToArray();
         private readonly CountdownEvent started = new(sources.Length);
         private int cancelled;
+        public string? Download { get; private set; }
         public int Cancelled => Volatile.Read(ref cancelled);
         public void WaitForAll() => Check(started.Wait(TimeSpan.FromSeconds(2)), "Feed requests did not overlap.");
         public void Reply(int index, byte[] bytes) => replies[index].SetResult(bytes);
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
-            var index = Array.IndexOf(sources, request.RequestUri!.AbsoluteUri);
+            var url = request.RequestUri!.AbsoluteUri;
+            if (package != null && url.EndsWith(".zip"))
+            {
+                Check(Download == null, "Unexpected second package request.");
+                Download = url;
+                return new(HttpStatusCode.OK) { RequestMessage = request, Content = new ByteArrayContent(package) };
+            }
+            var index = Array.IndexOf(sources, url);
             Check(index >= 0, "Unexpected source.");
             started.Signal();
             try

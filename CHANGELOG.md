@@ -2,7 +2,15 @@
 
 **[Download the latest release / 下载最新版本](https://github.com/flazedude/happycheats/releases/latest)** · [Home](README.md) · [中文首页](README.zh-CN.md)
 
-## Latest · 0.3.77
+## Latest · 0.3.78
+
+Client and trainer updates now prefer JACK-NAS, then JACK-PC, GPD-PC and GitHub. All four sources are checked in parallel for the newest verified version. The 22 trainers are unchanged.
+
+客户端和修改器更新优先从 JACK-NAS 下载，其次为 JACK-PC、GPD-PC 和 GitHub。客户端会同时检查四个更新源，选择通过验证的最新版本。内置的 22 款修改器均未改动。
+
+[English](docs/releases/0.3.78.en.txt) · [中文](docs/releases/0.3.78.zh.txt)
+
+## 0.3.77
 
 Client and trainer updates check both PCs, JACK-NAS and GitHub in parallel. Matching downloads prefer JACK-PC, GPD-PC, JACK-NAS, then GitHub. The complete client now bundles 22 trainers, including [Dearbnb](docs/dearbnb.md) with adjustable cash, quest budget, skill points and rank controls.
 
