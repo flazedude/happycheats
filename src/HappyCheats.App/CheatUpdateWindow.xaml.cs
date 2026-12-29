@@ -228,6 +228,7 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
         {
             "192.168.2.76:17845" => "JACK-PC",
             "192.168.2.59:17845" => "GPD-PC",
+            "192.168.2.51:17845" => "JACK-NAS",
             var authority => authority
         };
         var text = activity.Stage switch

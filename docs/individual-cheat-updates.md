@@ -16,7 +16,7 @@ A red **!** beside a Library game signals a module-reported compatibility/runtim
 
 Signed trainer catalogs are checked at startup and every 30 minutes without automatically downloading packages. Failed background checks are logged locally and retain known warnings; opening the update window gives an actionable check error. A download alone never reports completed installation. A current package does not clear an unsupported-build or runtime diagnostic; no available update is not proof of compatibility. Shared contracts remain unchanged.
 
-Click **Update / 更新** beside the Library's A–Z / Z–A Sort controls. The modeless **Cheat updates / 修改器更新** window checks both LAN catalogs and GitHub and lists current and available package versions for applicable updates. Controls stay clickable; conflicting trainer mutations during an update report a busy error and are logged locally. Other game modules remain loaded.
+Click **Update / 更新** beside the Library's A–Z / Z–A Sort controls. The **Cheat updates / 修改器更新** window checks the official catalogs in parallel on 0.3.77 and lists current and available package versions for applicable updates. Controls stay clickable. Conflicting trainer changes during an update report a busy error and are logged locally. Other game modules remain loaded.
 
 After completion, launch the game from its Library page and play. The client never launches or closes games automatically or changes saves. Closing the update window hides it while its operation finishes; reopening retains that operation. Exiting the client cancels unfinished transfers. Older clients must update once to gain this integrated setup flow.
 
@@ -34,13 +34,14 @@ New games still need a real `IGameModule`, catalog registration in source, exact
 
 ## Trust and feed selection
 
-From 0.3.75 the client uses [automatic LAN discovery](lan-updates.md#automatic-lan-discovery-in-0375) for both the catalog and the matching trainer archive. The following URLs stay in the trusted configuration even when the hosts have new DHCP leases.
-
-The official client's existing trusted key and stable channel configure:
+Client 0.3.77 checks the following catalogs at the same time. When several sources offer the same verified package, the client tries downloads in this order.
 
 1. `http://192.168.2.76:17845/happycheats/cheats.json`
 2. `http://192.168.2.59:17845/happycheats/cheats.json`
-3. `https://raw.githubusercontent.com/flazedude/happycheats/cheat-feed/cheats.json`
+3. `http://192.168.2.51:17845/happycheats/cheats.json` (JACK-NAS)
+4. `https://raw.githubusercontent.com/flazedude/happycheats/cheat-feed/cheats.json`
+
+The official client still saves three client feed URLs. It derives the trainer catalogs at runtime and adds [JACK-NAS](lan-updates.md#jack-nas-in-0377) only for the official stable configuration with the matching bundled signing key. Earlier clients continue using the two PCs and GitHub. [Automatic LAN discovery](lan-updates.md#automatic-lan-discovery-in-0375) applies to both the catalog and the matching trainer archive.
 
 Custom client feed configurations are preserved and are not silently pointed at official cheat feeds. Their user sees an actionable configuration error for independent updates. No credential is embedded in a client.
 

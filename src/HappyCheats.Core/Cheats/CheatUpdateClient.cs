@@ -15,20 +15,31 @@ public sealed class CheatUpdateClient(HttpClient http, CheatFeedConfiguration co
     {
         var candidates = new List<(string Source, CheatCatalog Catalog, byte[] Proof)>();
         Exception? last = null;
-        foreach (var source in configuration.FeedUrls)
+        async Task<(string Source, CheatCatalog? Catalog, byte[]? Proof, Exception? Error)> ReadSource(string source, CancellationToken ct)
         {
             ActivityChanged?.Invoke(new(CheatUpdateStage.CheckingSource, source));
             try
             {
-                var proof = await ReadAsync(source, CheatSigning.MaximumFeedBytes, token).ConfigureAwait(false);
+                var proof = await ReadAsync(source, CheatSigning.MaximumFeedBytes, ct).ConfigureAwait(false);
                 CheatCatalog catalog;
                 try { catalog = CheatSigning.Verify(proof, configuration.PublicKeyPem, configuration.Channel); }
                 catch (Exception error) when (error is JsonException or FormatException or CryptographicException) { throw new InvalidDataException("Invalid signed cheat feed.", error); }
-                candidates.Add((source, catalog, proof));
-                ActivityChanged?.Invoke(new(CheatUpdateStage.SourceVerified, source));
+                return (source, catalog, proof, null);
             }
-            catch (Exception error) when (error is HttpRequestException || error is OperationCanceledException && !token.IsCancellationRequested)
-            { last = error; ActivityChanged?.Invoke(new(CheatUpdateStage.SourceUnavailable, source)); }
+            catch (Exception error) when (!ct.IsCancellationRequested && error is HttpRequestException or OperationCanceledException)
+            { return (source, null, null, error); }
+        }
+        var checks = FeedChecks.InOrderAsync(configuration.FeedUrls, configuration.DiscoverLanMirrors, ReadSource, token);
+        await foreach (var (source, catalog, proof, error) in checks.ConfigureAwait(false))
+        {
+            if (catalog == null)
+            {
+                last = error;
+                ActivityChanged?.Invoke(new(CheatUpdateStage.SourceUnavailable, source));
+                continue;
+            }
+            candidates.Add((source, catalog, proof!));
+            ActivityChanged?.Invoke(new(CheatUpdateStage.SourceVerified, source));
         }
         token.ThrowIfCancellationRequested();
         if (candidates.Count == 0) throw new IOException("No cheat update source could be reached. Check your connection and try again.", last);

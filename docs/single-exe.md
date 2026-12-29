@@ -1,5 +1,7 @@
 # Single-EXE distribution
 
+Release **0.3.77** includes all 22 trainers, including [Dearbnb](dearbnb.md) 1.0.0. Official client and trainer update checks run in parallel and automatically include [JACK-NAS](lan-updates.md#jack-nas-in-0377) on the home network. See the [release notes](releases/0.3.77.en.txt).
+
 Release **0.3.76** defaults the Library to games installed on this PC. Choose **All games** to see every trainer. The complete EXE includes all 21 trainers. See [release notes](releases/0.3.76.en.txt).
 
 Release **0.3.75** discovers both update mirrors on the home LAN after DHCP address changes. The standalone client includes all 21 trainers. See [release notes](releases/0.3.75.en.txt).
@@ -22,9 +24,9 @@ Release **0.3.66** adds red per-game sidebar warnings and a focused trainer upda
 
 Release **0.3.65** introduces [independent cheat updates](individual-cheat-updates.md). Install this complete client upgrade once. Thereafter, compatible per-game fixes and newly added games download through **Update** beside Library Sort without replacing this EXE or changing its client version. Client Updates remains separate. Validation is offline/synthetic; see [release notes](releases/0.3.65.en.txt).
 
-Give users **`dist/HappyCheats-0.3.76-win-x64-single-exe.zip`**. Extract **`HappyCheats.exe`** from the ZIP, then run it. The ZIP contains only that executable, and its SHA-256 checksum is provided separately. The raw **`dist/HappyCheats.exe`** is also available for direct distribution.
+Give users **`dist/HappyCheats-0.3.77-win-x64-single-exe.zip`**. Extract **`HappyCheats.exe`** from the ZIP, then run it. The ZIP contains only that executable, and its SHA-256 checksum is provided separately. The raw **`dist/HappyCheats.exe`** is also available for direct distribution.
 
-This self-contained Windows x64 file bundles the complete release: the client, all 21 trainer payloads, updater, runtime files and documentation. Stardew's payload includes the official SMAPI 4.5.2 installer, corresponding source and redistribution notices. It can be copied to another folder or PC by itself. The launcher does not require a separate .NET installation, installation wizard or administrator permission.
+This self-contained Windows x64 file bundles the client, all 22 trainer payloads, updater, runtime files and documentation. Stardew's payload includes the official SMAPI 4.5.2 installer, corresponding source and redistribution notices. It can be copied to another folder or PC by itself. The launcher does not require a separate .NET installation, installation wizard or administrator permission.
 
 On the first launch, the wrapper verifies the embedded archive's hash, extracts it into `%LOCALAPPDATA%/HappyCheats/Bundles/<bundlehash>/HappyCheats/`, and starts the client there. Allow a few seconds for this first extraction; the exact time depends on the PC. Later launches of the same file reuse that folder. This is one file to distribute, with local files created automatically when it runs.
 
@@ -86,7 +88,7 @@ The combined release also includes [Hotel Architect](hotel-architect.md) with 24
 
 Release **0.3.25** adds **A–Z / Z–A** Library sorting, with **A–Z** as the default and a saved preference. Both interface languages sort by English game titles; search and the selected game are retained. Trainer payloads are unchanged. See [release notes](releases/0.3.25.en.txt) for the offline validation scope.
 
-Normal releases built by `Publish-Update.ps1` include both LAN feeds, the public GitHub feed and the established verification key in the EXE. A direct `Build.ps1` development build requires explicit feed/key arguments to configure updates. Signed updates operate on the extracted client, and launching the same EXE again keeps using that updated client. See [update sources](github-updates.md).
+Normal releases built by `Publish-Update.ps1` embed the two PC feeds, the public GitHub feed and the established verification key. Client 0.3.77 adds JACK-NAS at runtime when the stable official settings match the bundled signing identity. The persisted list stays at three feeds. A direct `Build.ps1` development build requires explicit feed/key arguments to configure updates. Signed updates operate on the extracted client, and launching the same EXE again keeps using that updated client. See [update sources](lan-updates.md).
 
 The original EXE is not rewritten by a server update. Copying it to a new PC, or extracting it again after removing its cache, starts with the release originally bundled in that file. To distribute a newer starter release, build a new single EXE from the newer complete package.
 
@@ -95,7 +97,7 @@ The original EXE is not rewritten by a server update. Copying it to a new PC, or
 Build all release artifacts with the Windows .NET 8 SDK and the existing game-specific build prerequisites:
 
 ```powershell
-.\scripts\Build.ps1 -Version 0.3.76 -Zip -SingleExe
+.\scripts\Build.ps1 -Version 0.3.77 -Zip -SingleExe
 ```
 
 To package the existing release folder without rebuilding its trainers:
@@ -104,7 +106,11 @@ To package the existing release folder without rebuilding its trainers:
 .\scripts\Build-SingleExe.ps1 -PackageDirectory .\dist\HappyCheats -Zip
 ```
 
-The default input is `dist/HappyCheats/` and the executable output is `dist/HappyCheats.exe`. Adding `-Zip` also writes `dist/HappyCheats-<version>-win-x64-single-exe.zip` and its separate SHA-256 checksum. The version is derived from the client in the input package, so wrapping an older package retains its version. Keep the complete self-contained input folder when building; wrapping an individual executable would leave out required payloads and runtimes. The current client, wrapper and updater release version is **0.3.76**, with Black Myth: Wukong trainer **0.1.1** (all nine initial controls; see [setup and validation limits](wukong.md)), Crimson Desert trainer **0.2.8** (health, stamina, spirit, one-hit damage, movement speed, manual marker teleport and F9 Auto teleport) and Dawnwalker trainer **0.4.2**, which uses direct manual and automatic marker teleport on Steam build **25915545 / patch 3**, with loaded-ground/collision checks and bounded position confirmation. Wukong includes its pinned UE4SS loader, corrected ProcessEvent profile and resource/progression controls. Loader startup and the original connection failure were inspected live; actual cheat effects remain unverified. Crimson Desert item usage remains unavailable. Its custom-pin teleports use current elevation because pins lack terrain height; landing and streaming are unverified. Crimson Desert 0.2.3 moves teleport writes past a movement rollback path and checks position after another complete movement update. Pending, observed and failed outcomes appear in the main message. Hook diagnostics remain available. Gameplay and landing remain unverified. See the [release notes](releases/0.3.36.en.txt) for exact behavior and validation limits. The client and standalone wrapper use the metallic-blue gamepad and wrench icon, with 16–256-pixel sizes for normal and high-DPI displays. SMAPI's installer and notices are embedded along with the rest of the Stardew payload; users do not need a second download or a neighboring SMAPI folder.
+The default input is `dist/HappyCheats/` and the executable output is `dist/HappyCheats.exe`. Adding `-Zip` also writes `dist/HappyCheats-<version>-win-x64-single-exe.zip` and its separate SHA-256 checksum. The version is derived from the client in the input package, so wrapping an older package retains its version. Keep the complete self-contained input folder when building; wrapping an individual executable would leave out required payloads and runtimes. The current client, wrapper and updater release version is **0.3.77**. See [the bundled versions](../modules/cheat-versions.json) for the 22 independent trainer packages.
+
+The client and standalone wrapper use the metallic-blue gamepad and wrench icon, with 16–256-pixel sizes for normal and high-DPI displays. SMAPI's installer and notices are embedded along with the rest of the Stardew payload; users do not need a second download or a neighboring SMAPI folder.
+
+**Earlier trainer versions.** Previous bundles included Black Myth: Wukong trainer **0.1.1** (all nine initial controls; see [setup and validation limits](wukong.md)), Crimson Desert trainer **0.2.8** (health, stamina, spirit, one-hit damage, movement speed, manual marker teleport and F9 Auto teleport) and Dawnwalker trainer **0.4.2**, which uses direct manual and automatic marker teleport on Steam build **25915545 / patch 3**, with loaded-ground/collision checks and bounded position confirmation. Wukong includes its pinned UE4SS loader, corrected ProcessEvent profile and resource/progression controls. Loader startup and the original connection failure were inspected live; actual cheat effects remain unverified. Crimson Desert item usage remains unavailable. Its custom-pin teleports use current elevation because pins lack terrain height; landing and streaming are unverified. Crimson Desert 0.2.3 moves teleport writes past a movement rollback path and checks position after another complete movement update. Pending, observed and failed outcomes appear in the main message. Hook diagnostics remain available. Gameplay and landing remain unverified. See the [release notes](releases/0.3.36.en.txt) for exact behavior and validation limits.
 
 `Build.ps1 -Zip -SingleExe` produces both ZIP formats: the single-EXE ZIP for users and `HappyCheats-<version>-win-x64.zip` containing the complete folder in the existing signed server updater's package format. The `dist/HappyCheats/` directory remains the unpacked developer artifact. Users receiving the single EXE do not need either of those complete-folder artifacts beside it. The executable *inside* `dist/HappyCheats/` still relies on its neighboring files; distribute the top-level `dist/HappyCheats.exe` or its single-EXE ZIP instead.
 

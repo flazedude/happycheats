@@ -22,7 +22,7 @@ public sealed class UpdateClient
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(config);
-        var snapshot = config with { FeedUrls = config.FeedUrls?.ToArray() };
+        var snapshot = config with { FeedUrls = config.RuntimeFeeds() };
         snapshot.Validate();
         this.http = http;
         configuration = snapshot;
@@ -59,10 +59,14 @@ public sealed class UpdateClient
 
     // UI cancellation must allow the complete bounded feed chain to finish.
     public TimeSpan CheckTimeout => configuration.FeedUrls != null
-        ? TimeSpan.FromTicks(configuration.FeedUrls.Sum(url => SourceTimeout(url).Ticks)) + TimeSpan.FromSeconds(5)
+        ? (configuration.DiscoverLanMirrors ? configuration.FeedUrls.Max(SourceTimeout)
+            : TimeSpan.FromTicks(configuration.FeedUrls.Sum(url => SourceTimeout(url).Ticks))) + TimeSpan.FromSeconds(5)
         : (HasFallback ? primaryTimeout + internetTimeout : internetTimeout) + TimeSpan.FromSeconds(5);
 
     private TimeSpan SourceTimeout(string url) => IsLocalUrl(url) ? primaryTimeout : internetTimeout;
+
+    private bool IsNas(string source) => configuration.DiscoverLanMirrors && source == UpdateConfiguration.NasFeed;
+    private bool HasLocalPackage(string source, ReleaseManifest release) => IsNas(source) || IsLocalUrl(release.PackageUrl);
 
     private static bool IsLocalUrl(string url)
     {
@@ -80,25 +84,30 @@ public sealed class UpdateClient
         string? selectedSource = null;
         UpdateTransportException? lastTransportError = null;
         var seenVersions = new Dictionary<string, ReleaseManifest>(StringComparer.Ordinal);
-        foreach (var source in configuration.FeedUrls!)
+        async Task<(string Source, ReleaseManifest? Release, UpdateTransportException? Error)> ReadSource(string source, CancellationToken ct)
         {
-            ReleaseManifest candidate;
-            try { candidate = await ReadFeedAsync(source, SourceTimeout(source), token).ConfigureAwait(false); }
-            catch (UpdateTransportException error) when (!token.IsCancellationRequested)
-            { lastTransportError = error; continue; }
+            try { return (source, await ReadFeedAsync(source, SourceTimeout(source), ct).ConfigureAwait(false), null); }
+            catch (UpdateTransportException error) when (!ct.IsCancellationRequested) { return (source, null, error); }
+        }
+        var checks = FeedChecks.InOrderAsync(configuration.FeedUrls!, configuration.DiscoverLanMirrors, ReadSource, token);
+        await foreach (var (source, candidate, error) in checks.ConfigureAwait(false))
+        {
+            if (candidate == null) { lastTransportError = error; continue; }
             if (seenVersions.TryGetValue(candidate.Version, out var previous) && !SamePackage(previous, candidate))
                 throw new InvalidDataException("Update sources disagree about the signed package for the same release version.");
             seenVersions.TryAdd(candidate.Version, candidate);
             var comparison = newest == null ? 1 : ReleaseVersion.Parse(candidate.Version).CompareTo(ReleaseVersion.Parse(newest.Version));
             // Equal packages keep their configured order, preferring an actual
             // LAN package over an earlier bridge that points directly to GitHub.
-            if (comparison > 0 || (comparison == 0 && IsLocalUrl(candidate.PackageUrl) && !IsLocalUrl(newest!.PackageUrl)))
+            if (comparison > 0 || (comparison == 0 && HasLocalPackage(source, candidate) && !HasLocalPackage(selectedSource!, newest!)))
             { newest = candidate; selectedSource = source; }
         }
         token.ThrowIfCancellationRequested();
         if (newest == null) throw lastTransportError ?? new IOException("No configured update source could be reached.");
         if (ReleaseVersion.Parse(newest.Version).CompareTo(current) <= 0) return null;
-        verifiedReleases.TryAdd(Fingerprint(newest), selectedSource!);
+        // The NAS and GitHub share one signed manifest. Use the source selected
+        // by this check even when a previous check could only reach GitHub.
+        verifiedReleases[Fingerprint(newest)] = selectedSource!;
         return newest;
     }
 
@@ -131,6 +140,8 @@ public sealed class UpdateClient
         var release = ReleaseSigning.Verify(envelope, configuration.PublicKeyPem);
         if (!string.Equals(release.Channel, configuration.Channel, StringComparison.Ordinal))
             throw new InvalidDataException("The signed release does not match this client's update channel.");
+        if (IsNas(url) && release.PackageUrl != $"https://github.com/flazedude/happycheats/releases/download/v{release.Version}/HappyCheats-{release.Version}-win-x64.zip")
+            throw new InvalidDataException("The NAS feed must contain the official signed GitHub release URL.");
         return release;
     }
 
@@ -207,10 +218,15 @@ public sealed class UpdateClient
                 if (!SamePackage(candidate, release))
                     throw new InvalidDataException("A subsequent update source changed the signed package for this release version.");
             }
-            if (!attemptedPackages.Add(new Uri(candidate.PackageUrl))) continue;
+            // The NAS stores the unmodified GitHub proof. Route this transport only,
+            // keeping the signed manifest and GitHub retry URL intact.
+            var packageUrl = IsNas(sources[index])
+                ? new Uri(new Uri(sources[index]), $"HappyCheats-{candidate.Version}-win-x64.zip").AbsoluteUri
+                : candidate.PackageUrl;
+            if (!attemptedPackages.Add(new Uri(packageUrl))) continue;
             try
             {
-                await DownloadAsync(candidate, archivePath, SourceTimeout(candidate.PackageUrl), progress, token).ConfigureAwait(false);
+                await DownloadAsync(candidate, archivePath, SourceTimeout(packageUrl), progress, token, packageUrl).ConfigureAwait(false);
                 return;
             }
             catch (UpdateTransportException error) when (!token.IsCancellationRequested)
@@ -221,9 +237,9 @@ public sealed class UpdateClient
     }
 
     private async Task DownloadAsync(ReleaseManifest release, string archivePath, TimeSpan inactivityTimeout,
-        IProgress<UpdateProgress>? progress, CancellationToken token)
+        IProgress<UpdateProgress>? progress, CancellationToken token, string? packageUrl = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, UpdateValidation.Url(release.PackageUrl, "Update package URL"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, UpdateValidation.Url(packageUrl ?? release.PackageUrl, "Update package URL"));
         using var response = await NetworkAsync(async networkToken =>
         {
             var result = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, networkToken).ConfigureAwait(false);

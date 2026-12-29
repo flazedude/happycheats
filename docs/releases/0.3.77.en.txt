@@ -1,0 +1,7 @@
+HappyCheats 0.3.77 — Parallel update checks, JACK-NAS and Dearbnb
+
+Client and trainer updates now check both PCs, JACK-NAS and GitHub at the same time. This reduces waiting when a PC is offline. HappyCheats selects the newest verified release and prefers matching downloads from JACK-PC, GPD-PC, JACK-NAS, then GitHub. The NAS is detected automatically on the home network. Custom update settings stay unchanged.
+
+The complete client includes 22 trainers. To set up Dearbnb for Steam build 27476004, close the game and choose Dearbnb → Install / update. After loading your game, Add money grants $100,000 by default. You can change the amount, add budget inside an active quest property, grant skill points or advance one rank. Each action applies once. Autosaves may keep the changes and Disable all cannot undo them.
+
+Upgrade through Updates → Restart & install. Offline checks covered mirror selection, interrupted downloads, signature and package rejection, and Dearbnb controls with simulated game state. No game was launched. Gameplay and physical controller input remain unverified.

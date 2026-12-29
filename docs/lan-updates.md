@@ -1,12 +1,29 @@
-# Two LAN hosts and verified GitHub mirrors
+# LAN updates and verified GitHub mirrors
+
+## JACK-NAS in 0.3.77
+
+The official client checks all four sources in parallel for both client and trainer updates. An offline PC can still take time to answer, but the other checks start immediately. HappyCheats selects the newest verified client release or trainer catalog. It tries matching downloads in the following order.
+
+| Priority | Host | Signed client feed |
+| --- | --- | --- |
+| 1 | JACK-PC | `http://192.168.2.76:17845/happycheats/latest.json` |
+| 2 | GPD-PC | `http://192.168.2.59:17845/happycheats/latest.json` |
+| 3 | JACK-NAS | `http://192.168.2.51:17845/happycheats/latest.json` |
+| 4 | GitHub | `https://github.com/flazedude/happycheats/releases/latest/download/latest.json` |
+
+**No client setup is needed.** The saved list stays at three feeds (JACK-PC, GPD-PC and GitHub). Version 0.3.77 adds the NAS at runtime only for the official stable configuration with the matching bundled signing identity. Custom settings stay unchanged. Earlier clients can upgrade through **Updates → Restart & install** or the [standalone EXE](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe).
+
+JACK-NAS serves a read-only copy of GitHub's signed `latest.json`. The signed version-specific GitHub URL stays intact. After verification, the client can fetch the same `HappyCheats-<version>-win-x64.zip` from the NAS. The [trainer catalog](individual-cheat-updates.md#trust-and-feed-selection) is available at `http://192.168.2.51:17845/happycheats/cheats.json`. If a transfer fails, the client can try the next source for that exact package. An invalid signature, conflicting release, wrong size or failed SHA-256 check stops the update.
+
+See [NAS deployment](../deploy/nas/README.md) to configure the mirror. Keep publishing credentials, private keys and both PCs' host settings off the NAS.
 
 ## Automatic LAN discovery in 0.3.75
 
-On the home network, HappyCheats looks up `JACK-PC.local` and `JackGPD.local` (also `GPD-PC.local`) for client and trainer requests. The lookup runs again before downloading a package. Only one usable IPv4 result in `192.168.2.0/24` can replace a mirror's connection address. The client ignores the other host's reserved address. It connects directly to port 17845 without a proxy or HTTP redirects for these mirrors. When lookup fails or the connection is refused, the configured IP remains a fallback within the existing LAN timeout. GitHub still uses normal Internet settings and participates in every successful check.
+On the home network, HappyCheats looks up `JACK-PC.local` and `JackGPD.local` (also `GPD-PC.local`) for client and trainer requests. Version 0.3.77 also looks up `JACK-NAS.local`. The lookup runs again before downloading a package. Only one usable IPv4 result in `192.168.2.0/24` can replace a mirror's connection address. The client ignores addresses reserved for the other mirrors. It connects directly to port 17845 without a proxy or HTTP redirects for these mirrors. When lookup fails or the connection is refused, the original IP remains a fallback within the existing LAN timeout. GitHub still uses normal Internet settings.
 
-The table below lists the stable addresses in the signed feeds and configuration. Keep those values even when a lease changes. The client enables discovery for the stable official feed chain after matching the bundled signing identity and channel. Discovery supplies a connection address only. A bad signature, conflicting release or incorrect archive still stops the update.
+Discovery changes only the connection address. Keep the signed feeds and saved configuration unchanged when a DHCP lease changes.
 
-**Receiving updates** only requires the new client. On an older PC use GitHub through **Updates → Restart & install**, or download the [standalone EXE](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe). No host setup is needed to receive updates.
+## Windows publishing PCs
 
 **Serving updates** requires the updated supervisor scripts. On a host whose existing task runs from the updated checkout, restart it once using `Stop-LanUpdateServer.ps1` and `Start-LanUpdateServer.ps1` after any active publish or sync finishes. For a separately deployed GPD task, run the updated [Deploy-GPD-Cheats.cmd](../scripts/Deploy-GPD-Cheats.cmd) with its matching PowerShell script on GPD as described in [GPD deployment](individual-cheat-updates.md#deploy-the-updated-gpd-host). Keep the deployment directory used by the task.
 
@@ -16,13 +33,7 @@ The [Sharktech VPS mirror](sharktech.md) can refresh a separate HTTPS download d
 
 From **0.3.65**, compatible game-only fixes and new games use [independent cheat updates](individual-cheat-updates.md), preserving the client EXE/version. The full-client release instructions below apply to shared client changes. The user's 1 November 2026 preference supersedes the earlier full-bundle-per-cheat requirement. The existing mirror refresh also checks the separate signed cheat catalog; each host needs the updated server/helper to serve it.
 
-The user's latest **30 October 2026** preference restores LAN publication alongside GitHub and adds GPD-PC as a second host. From **0.3.54**, official clients check all three sources below, select the newest trusted version and prefer a matching LAN package. A reachable stale LAN feed cannot hide a newer GitHub release. GitHub remains available when either PC is off. See [client verification and publishing](github-updates.md).
-
-| Order | Host | Signed feed |
-| --- | --- | --- |
-| 1 | JACK-PC | `http://192.168.2.76:17845/happycheats/latest.json` |
-| 2 | GPD-PC | `http://192.168.2.59:17845/happycheats/latest.json` |
-| 3 | GitHub | `https://github.com/flazedude/happycheats/releases/latest/download/latest.json` |
+Official clients from **0.3.54** through **0.3.76** use the two PC feeds and GitHub. A reachable stale LAN feed cannot hide a newer GitHub release. GitHub remains available when either PC is off. See [client verification and publishing](github-updates.md).
 
 Both hosts share the established signing identity and GitHub repository, but keep their address, public directory, process record and startup task local. Earlier GPD records use the Windows name `JACKGPD`; do not rename the computer or copy JACK-PC's `server.json` to it. Preserve existing keys, task configuration, immutable archives and recovery backups. Source synchronization, HTTP serving, mirror refresh and client installation are separate operations.
 
@@ -64,7 +75,7 @@ Project policy in `AGENTS.md` requires source sync, a signed GitHub release, a f
   -NotesChinese .\docs\releases\<new-version>.zh.txt
 ```
 
-The command builds/tests once, stages the complete distributions, signs one GitHub feed and a host-specific feed for each LAN, then publishes verified GitHub assets before installing the local mirror. All three feeds identify the same update ZIP size and SHA-256. A signed `mirror.json` covers the feed assets, complete EXE, update ZIP and other release artifacts, allowing a peer to verify them without signing anything itself. GitHub stores `latest-lan-76.json` and `latest-lan-59.json`; each host installs its own feed as `latest.json`. The local mirror contains the exact published ZIP and complete EXE. Feed URLs and signatures differ by host; package bytes do not.
+The command builds and tests once, stages the complete distributions, signs one GitHub feed and a separate feed for each publishing PC, then publishes verified GitHub assets before installing the local mirror. All three signed feeds identify the same update ZIP size and SHA-256. A signed `mirror.json` covers the feed assets, complete EXE, update ZIP and other release artifacts. GitHub stores `latest-lan-76.json` and `latest-lan-59.json`. Each PC installs its own feed as `latest.json`. JACK-NAS reuses GitHub's signed `latest.json` and needs only the public verification key.
 
 `-SkipPayloads` is allowed only when payloads are unchanged or every changed payload was explicitly rebuilt and validated. Tests run by default. Reviewed release changes must be committed, pushed and integrated into shared `main`; the repository-wide publish lock prevents concurrent releases. `-PublishLan` and `Publish-LanUpdate.ps1` remain compatible with older staged releases, but the flag is unnecessary for a new release. See the [source and release workflow](github-updates.md). Optional `-NewGame 'Game name'` accepts multiple display names; the actual implementation and payload must also be included.
 

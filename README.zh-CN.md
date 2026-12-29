@@ -1,24 +1,24 @@
 # HappyCheats
 
-Windows 游戏修改器合集，内置 21 款游戏、中英双语和统一游戏内菜单。今后可通过游戏库签名目录添加新修改器。
+Windows 游戏修改器合集，内置 22 款游戏的修改器，支持中英双语和统一游戏内菜单。今后可通过游戏库签名目录添加新修改器。
 
 **[下载 HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [最新发行版](https://github.com/flazedude/happycheats/releases/latest) · [更新日志](CHANGELOG.md) · [English](README.md)
 
-## 最新版本 · 0.3.76
+## 最新版本 · 0.3.77
+
+已内置 **[Dearbnb](docs/dearbnb.md)**。请先关闭游戏，在游戏库中选择 Dearbnb，点击“安装 / 更新”。载入游戏后，点击“增加金钱”默认增加 100,000，也可以自定义金额。还可增加当前任务的预算、增加技能点或提升一级。每次点击只执行一次，游戏可能会保存这些改动。
+
+客户端和修改器现在会同时检查各个官方更新源。在家庭局域网内，HappyCheats 会自动检查 **JACK-NAS**、两台电脑和 GitHub。[更新源说明](docs/lan-updates.md)
+
+[完整更新说明](docs/releases/0.3.77.zh.txt)
+
+## 查找游戏
 
 游戏库默认选择“已安装”，只显示本机已检测到的游戏，即使尚未安装对应的修改器也会显示。点击排序上方的“全部游戏”可查看完整列表。如果有游戏未被识别，请在完整列表中选择它，再点击“扫描 Steam”或“选择文件夹”。每台电脑会单独记住你的选择。
-
-[完整更新说明](docs/releases/0.3.76.zh.txt)
-
-关闭游戏后，通过**游戏库 → 更新 → 添加修改器**单独添加 **[Dearbnb](docs/dearbnb.md)**。支持自定义增加金钱、任务预算、技能点以及提升一级。
-
-**[甜蜜冰淇淋](docs/livin-cream.md)** 支持已检查的 IL2CPP 版本，直接分发各项操作。本次完整客户端包含 1.0.5 包。
 
 ![HappyCheats 英文深色界面的游戏库与星露谷物语修改器](docs/images/happycheats-library.png)
 
 *客户端截图，未运行游戏。*
-
-完整客户端已包含支持 Steam **26615062** 的生存日志修改器包 **1.0.2**。后续游戏包使用**修改器库 → 更新**。[功能与验证范围](docs/survival-log.md)
 
 ## 开始使用
 
@@ -53,13 +53,16 @@ Windows 游戏修改器合集，内置 21 款游戏、中英双语和统一游�
 | [洗衣店模拟器](modules/laundry/README.md) | [鬼武者：剑之道](docs/onimusha.md) | [影之刃零](docs/phantom-blade.md) |
 | [医院计划 Project Hospital](docs/project-hospital.md) | [荒野大镖客 2 · 故事模式](docs/rdr2.md) | [星露谷物语](docs/stardew.md) |
 | [黎明行者之血](docs/dawnwalker.md) | [巫师 3：狂猎 — 重制版](docs/witcher-3.md) | [甜蜜冰淇淋：冰淇淋店模拟器](docs/livin-cream.md) |
-| [Nomad Drive · 独立模块](docs/nomad-drive.md) | [生存日志 · 独立模块](docs/survival-log.md) | [Builder Simulator · 独立模块](docs/builder-simulator.md) |
+| [Nomad Drive](docs/nomad-drive.md) | [生存日志](docs/survival-log.md) | [Builder Simulator](docs/builder-simulator.md) |
+| [Dearbnb](docs/dearbnb.md) | | |
+
+完整客户端还内置了[甜蜜冰淇淋 1.0.5](docs/cheats/livin-cream/1.0.5.zh.txt)（支持 Steam 版本 27453098 和 26664226）及[生存日志 1.0.3](docs/cheats/survival-log/1.0.3.zh.txt)（支持 27500070 和 26615062）。
 
 请使用各游戏说明中支持的单人 / 离线模式。资源和进度改动可能被游戏保存；关闭功能不会撤销之前的改动。
 
 ## 更新与帮助
 
-HappyCheats 会检查签名更新并在后台下载。打开“客户端更新”查看进度和更新说明，准备好后选择“重启并安装”。修改器内容更新后，请先关闭对应游戏，再点击该游戏页面的“安装 / 更新”。
+HappyCheats 会在后台下载已签名的客户端更新。打开“客户端更新”查看进度和更新说明，准备好后选择“重启并安装”。如需单独更新修改器，请先关闭对应游戏，再点击游戏库中排序旁的“更新”。使用 0.3.70 至 0.3.76 版客户端时，也可以在这里选择“添加修改器”单独添加 Dearbnb。
 
 遇到问题可[提交反馈](https://github.com/flazedude/happycheats/issues)，附上 HappyCheats 版本、游戏版本以及客户端显示的状态或错误。
 

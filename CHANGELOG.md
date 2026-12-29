@@ -2,7 +2,15 @@
 
 **[Download the latest release / 下载最新版本](https://github.com/flazedude/happycheats/releases/latest)** · [Home](README.md) · [中文首页](README.zh-CN.md)
 
-## Latest · 0.3.76
+## Latest · 0.3.77
+
+Client and trainer updates check both PCs, JACK-NAS and GitHub in parallel. Matching downloads prefer JACK-PC, GPD-PC, JACK-NAS, then GitHub. The complete client now bundles 22 trainers, including [Dearbnb](docs/dearbnb.md) with adjustable cash, quest budget, skill points and rank controls.
+
+客户端和修改器会同时检查两台电脑、JACK-NAS 和 GitHub。匹配的更新包依次优先从 JACK-PC、GPD-PC、JACK-NAS、GitHub 下载。完整客户端现已内置 22 款修改器，包括支持自定义增加金钱、增加任务预算、增加技能点和提升一级的 [Dearbnb](docs/dearbnb.md)。
+
+[English](docs/releases/0.3.77.en.txt) · [中文](docs/releases/0.3.77.zh.txt)
+
+## 0.3.76
 
 The Library defaults to games installed on this PC. Switch to **All games** to browse every trainer. Search, sorting and the count follow your view, and each PC remembers it.
 

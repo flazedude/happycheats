@@ -35,6 +35,7 @@ public sealed record CheatRelease
 public sealed record CheatFeedConfiguration(string PublicKeyPem, string Channel, string[] FeedUrls)
 {
     public const string GitHubFeed = "https://raw.githubusercontent.com/flazedude/happycheats/cheat-feed/cheats.json";
+    internal bool DiscoverLanMirrors { get; init; }
     public static CheatFeedConfiguration? FromClient(UpdateConfiguration? client)
     {
         if (client == null) return null;
@@ -42,7 +43,10 @@ public sealed record CheatFeedConfiguration(string PublicKeyPem, string Channel,
             "https://github.com/flazedude/happycheats/releases/latest/download/latest.json" };
         var configured = client.FeedUrls ?? new[] { client.FeedUrl, client.FallbackFeedUrl }.Where(x => x != null).Cast<string>().ToArray();
         if (configured.Any(x => !official.Contains(x, StringComparer.OrdinalIgnoreCase))) return null;
-        return new(client.PublicKeyPem, client.Channel, [official[0].Replace("latest.json", "cheats.json"), official[1].Replace("latest.json", "cheats.json"), GitHubFeed]);
+        var feeds = client.UseNas ? client.RuntimeFeeds()! : official;
+        return new(client.PublicKeyPem, client.Channel,
+            [.. feeds[..^1].Select(url => url.Replace("latest.json", "cheats.json")), GitHubFeed])
+            { DiscoverLanMirrors = client.UseNas };
     }
 }
 

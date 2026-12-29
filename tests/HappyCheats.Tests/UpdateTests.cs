@@ -1143,7 +1143,7 @@ internal static class UpdateTests
     }
 
     private static UpdateConfiguration Config(string publicKey) => new() { FeedUrl = "https://example.com/latest.json", PublicKeyPem = publicKey };
-    private static ReleaseManifest Manifest(byte[] package) => new()
+    internal static ReleaseManifest Manifest(byte[] package) => new()
     {
         Version = "1.2.3", PublishedAt = DateTimeOffset.UtcNow, PackageUrl = "https://example.com/release.zip",
         PackageSize = package.Length, Sha256 = Convert.ToHexString(SHA256.HashData(package)),
@@ -1174,7 +1174,7 @@ internal static class UpdateTests
         Assert(!File.Exists(Path.Combine(fixture.Root, "outside.txt")));
     }
 
-    private static byte[] Package(string? additionalPath = null, uint attributes = 0, bool omitUpdater = false, byte[]? additionalContents = null)
+    internal static byte[] Package(string? additionalPath = null, uint attributes = 0, bool omitUpdater = false, byte[]? additionalContents = null)
     {
         using var output = new MemoryStream();
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))

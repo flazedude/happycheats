@@ -1,24 +1,24 @@
 # HappyCheats
 
-A Windows trainer library with 21 bundled games, English / 中文, and one shared in-game menu. Add future trainers through the signed Library catalog.
+A Windows trainer library with 22 bundled games, English / 中文, and one shared in-game menu. Add future trainers through the signed Library catalog.
 
 **[Download HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [Latest release](https://github.com/flazedude/happycheats/releases/latest) · [Changelog](CHANGELOG.md) · [中文说明](README.zh-CN.md)
 
-## Latest version · 0.3.76
+## Latest version · 0.3.77
+
+**[Dearbnb](docs/dearbnb.md)** is now included. Close the game, select Dearbnb and choose **Install / update**. After loading your game, **Add money** gives you $100,000 by default. You can set another amount, increase an active quest's budget, add skill points or advance one rank. Each click applies once and the game may save the change.
+
+Client and trainer updates now check the official sources in parallel. On the home network, HappyCheats automatically checks **JACK-NAS** alongside both PCs and GitHub. [How update sources work](docs/lan-updates.md)
+
+[Full release notes](docs/releases/0.3.77.en.txt)
+
+## Finding your game
 
 The Library opens on **Installed** by default. It shows trainers for games HappyCheats finds on this PC, even before you install a trainer. Choose **All games** above Sort to browse the full Library. If a game is missing, select it there and use **Find in Steam** or **Browse folder**. Each PC remembers your choice.
-
-[Full release notes](docs/releases/0.3.76.en.txt)
-
-Add **[Dearbnb](docs/dearbnb.md)** separately through **Library → Update → Add trainer**. Close the game first. The trainer offers adjustable cash, quest budgets, skill points and one-rank advances.
-
-**[Livin' the Cream](docs/livin-cream.md)** supports the inspected IL2CPP build with direct per-operation dispatch. The complete client includes package 1.0.5.
 
 ![HappyCheats library and Stardew Valley trainer controls in the English dark theme](docs/images/happycheats-library.png)
 
 *Client screenshot; no game is running.*
-
-Survival Log package **1.0.2** for Steam build **26615062** is included in this complete client. Use **Library → Update** for later game packages. [Controls and validation limits](docs/survival-log.md)
 
 ## Get started
 
@@ -53,13 +53,16 @@ Compatibility and available controls depend on the game build. Some trainers are
 | [Laundry Store Simulator](modules/laundry/README.md) | [Onimusha: Way of the Sword](docs/onimusha.md) | [Phantom Blade Zero](docs/phantom-blade.md) |
 | [Project Hospital](docs/project-hospital.md) | [Red Dead Redemption 2 · Story Mode](docs/rdr2.md) | [Stardew Valley](docs/stardew.md) |
 | [The Blood of Dawnwalker](docs/dawnwalker.md) | [The Witcher 3: Wild Hunt — Remastered](docs/witcher-3.md) | [Livin' the Cream: Ice Cream Simulator](docs/livin-cream.md) |
-| [Nomad Drive · independent add-on](docs/nomad-drive.md) | [Survival Log · independent add-on](docs/survival-log.md) | [Builder Simulator · independent add-on](docs/builder-simulator.md) |
+| [Nomad Drive](docs/nomad-drive.md) | [Survival Log](docs/survival-log.md) | [Builder Simulator](docs/builder-simulator.md) |
+| [Dearbnb](docs/dearbnb.md) | | |
+
+The complete client also includes [Livin' the Cream 1.0.5](docs/cheats/livin-cream/1.0.5.en.txt) for Steam builds 27453098 and 26664226, and [Survival Log 1.0.3](docs/cheats/survival-log/1.0.3.en.txt) for 27500070 and 26615062.
 
 Use the supported single-player/offline modes described in each guide. Progression and resource changes may be saved by the game; turning a cheat off does not undo earlier changes.
 
 ## Updates & help
 
-HappyCheats checks for signed updates and downloads them in the background. Open **Updates** for progress and release notes, then choose **Restart & install** when ready. After a trainer changes, close its game and choose **Install / update** on that game's page.
+HappyCheats downloads signed client updates in the background. Open **Updates** for progress and release notes, then choose **Restart & install** when ready. To update a single trainer, close its game and choose **Library → Update** beside Sort. On clients 0.3.70–0.3.76, use **Add trainer** there to get Dearbnb separately.
 
 [Report an issue](https://github.com/flazedude/happycheats/issues) with your HappyCheats version, game version, and the status/error shown in the app.
 

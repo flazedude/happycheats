@@ -9,6 +9,7 @@ public sealed record UpdateConfiguration
     private const string LegacyLanFeed = "http://192.168.2.76:17845/happycheats/latest.json";
     private const string PeerLanFeed = "http://192.168.2.59:17845/happycheats/latest.json";
     private const string GitHubFeed = "https://github.com/flazedude/happycheats/releases/latest/download/latest.json";
+    internal const string NasFeed = "http://192.168.2.51:17845/happycheats/latest.json";
 
     public string FeedUrl { get; init; } = "";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -18,6 +19,13 @@ public sealed record UpdateConfiguration
     public string PublicKeyPem { get; init; } = "";
     public string Channel { get; init; } = "stable";
     [JsonIgnore] internal bool DiscoverLanMirrors { get; private init; }
+
+    // Preserve the official three persisted feeds and legacy compatibility fields.
+    // Only a stable installation matching the bundled signing identity opts in.
+    internal bool UseNas => DiscoverLanMirrors && Channel == "stable" && HasOfficialFeedChain();
+    internal string[]? RuntimeFeeds() => UseNas
+        ? [LegacyLanFeed, PeerLanFeed, NasFeed, GitHubFeed]
+        : FeedUrls?.ToArray();
 
     public HttpClient CreateHttpClient() => new(DiscoverLanMirrors ? new LanUpdateHandler() : new HttpClientHandler())
         { Timeout = TimeSpan.FromMinutes(30) };

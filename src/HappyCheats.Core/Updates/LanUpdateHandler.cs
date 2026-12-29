@@ -29,7 +29,7 @@ internal sealed class LanUpdateHandler : DelegatingHandler
         var original = request.RequestUri!;
         if (request.Method != HttpMethod.Get || original.Scheme != Uri.UriSchemeHttp || original.Port != 17845
             || !original.AbsolutePath.StartsWith("/happycheats/", StringComparison.Ordinal)
-            || original.Host is not ("192.168.2.76" or "192.168.2.59"))
+            || original.Host is not ("192.168.2.76" or "192.168.2.59" or "192.168.2.51"))
             return await base.SendAsync(request, token).ConfigureAwait(false);
 
         token.ThrowIfCancellationRequested();
@@ -54,10 +54,14 @@ internal sealed class LanUpdateHandler : DelegatingHandler
 
     private async Task<string?> ResolveAsync(string host, CancellationToken token)
     {
-        // The two host tasks only rebind within the home /24. Ignore virtual
-        // adapters, public DNS answers and the other mirror's reserved address.
-        bool jack = host == "192.168.2.76";
-        string[] names = jack ? ["JACK-PC.local"] : ["JackGPD.local", "GPD-PC.local"];
+        // Only accept one home-subnet address, excluding other mirrors' reservations.
+        string[] names = host switch
+        {
+            "192.168.2.76" => ["JACK-PC.local"],
+            "192.168.2.59" => ["JackGPD.local", "GPD-PC.local"],
+            "192.168.2.51" => ["JACK-NAS.local"],
+            _ => []
+        };
         foreach (var name in names)
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -66,7 +70,7 @@ internal sealed class LanUpdateHandler : DelegatingHandler
             {
                 var results = await lookup(name, deadline.Token).WaitAsync(deadline.Token).ConfigureAwait(false);
                 var candidates = results.Where(ip => ip.GetAddressBytes() is [192, 168, 2, var last]
-                    && last is > 0 and < 255 && last != (jack ? 59 : 76)).Distinct().ToArray();
+                    && last is > 0 and < 255 && (last is not (76 or 59 or 51) || ip.ToString() == host)).Distinct().ToArray();
                 if (candidates.Length > 0) return candidates.Length == 1 ? candidates[0].ToString() : null;
             }
             catch (SocketException) { }

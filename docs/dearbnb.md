@@ -2,9 +2,9 @@
 
 [Dearbnb](https://store.steampowered.com/app/4338180/Dearbnb/) is a single-player property management game. Trainer **1.0.0** supports Steam app **4338180**, [build 27476004](https://steamdb.info/app/4338180/depots/). The plugin checks the installed Gameshaft assembly before enabling any grants.
 
-## Add the trainer
+## Install the trainer
 
-1. Close Dearbnb. In HappyCheats **0.3.70 or newer**, choose **Library → Update → Dearbnb → Add trainer**. If Steam discovery misses the folder, select the directory containing `Dearbnb.exe` and retry **Finish update**.
+1. Close Dearbnb. HappyCheats **0.3.77** includes the trainer. Select **Dearbnb → Install / update**. On **0.3.70–0.3.76**, choose **Library → Update → Dearbnb → Add trainer** instead. If Steam discovery misses the game, switch to **All games** when available, select the folder containing `Dearbnb.exe` and retry setup.
 2. Launch Dearbnb normally and load your game. Keep HappyCheats open with Dearbnb selected. Use the client or press **Ctrl+Del** in windowed or borderless mode. With Xbox shortcuts enabled, hold **Menu for 350 ms** and tap **RB** to toggle the same menu. Operate the controls with a keyboard and mouse.
 3. Enter a whole amount and apply it once. Check the balance before repeating a request, particularly if the game paused or did not reply.
 
@@ -27,7 +27,7 @@ Build with `scripts/Build-Dearbnb.ps1` (optional `-GameDirectory`). Use `scripts
 
 ## 中文说明
 
-关闭 Dearbnb，在 HappyCheats 0.3.70 或更高版本中选择 **游戏库 → 更新 → Dearbnb → 添加修改器**。如果没有找到游戏，请选择包含 `Dearbnb.exe` 的文件夹并重试。支持 Steam 版本 **27476004**。
+支持 Steam 版本 **27476004**。请先关闭 Dearbnb。HappyCheats **0.3.77** 已内置此修改器，在游戏库中选择 **Dearbnb → 安装 / 更新** 即可。使用 **0.3.70 至 0.3.76** 版客户端时，请选择 **游戏库 → 更新 → Dearbnb → 添加修改器**。如果没有找到游戏，可切换到“全部游戏”（如有此选项），选择包含 `Dearbnb.exe` 的文件夹后重试。
 
 进入游戏并载入存档后，在客户端或窗口化、无边框模式下的 **Ctrl+Del** 菜单中操作。启用 Xbox 快捷键后，也可以按住 **Menu 350 毫秒再轻按 RB** 开关菜单，使用键鼠操作。
 
