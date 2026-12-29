@@ -1,0 +1,7 @@
+Dearbnb for Steam build 27476004
+
+Add money to your main balance, starting at $100,000 per click. You can change the amount, add budget inside an active quest property, grant skill points or advance one rank.
+
+Close Dearbnb and use Library → Update → Add trainer in HappyCheats 0.3.70 or newer. Load a game and use the client or Ctrl+Del menu. Each action applies once. Autosaves may keep changes and Disable all cannot undo them.
+
+Verified the installed assembly and tested offline fixtures. Game startup, gameplay and physical controller input remain unverified.

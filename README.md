@@ -10,6 +10,8 @@ The Library opens on **Installed** by default. It shows trainers for games Happy
 
 [Full release notes](docs/releases/0.3.76.en.txt)
 
+Add **[Dearbnb](docs/dearbnb.md)** separately through **Library → Update → Add trainer**. Close the game first. The trainer offers adjustable cash, quest budgets, skill points and one-rank advances.
+
 **[Livin' the Cream](docs/livin-cream.md)** supports the inspected IL2CPP build with direct per-operation dispatch. The complete client includes package 1.0.5.
 
 ![HappyCheats library and Stardew Valley trainer controls in the English dark theme](docs/images/happycheats-library.png)

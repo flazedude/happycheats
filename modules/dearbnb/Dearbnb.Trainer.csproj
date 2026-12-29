@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>HappyCheats.Dearbnb</AssemblyName>
+    <Version>1.0.0</Version>
+    <!-- Test binaries contain a desktop Newtonsoft.Json incompatible with Unity. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
+    <Managed>$(GameDirectory)\Dearbnb_Data\Managed</Managed>
+    <BepInExDirectory>$(MSBuildThisFileDirectory)..\..\.tools\bepinex\5.4.23.5-x64\extracted\BepInEx</BepInExDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/HappyCheats.Core/DearbnbRules.cs" Link="DearbnbRules.cs" />
+    <Reference Include="BepInEx" HintPath="$(BepInExDirectory)\core\BepInEx.dll" Private="false" />
+    <Reference Include="Gameshaft" HintPath="$(Managed)\Gameshaft.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(Managed)\Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(Managed)\UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(Managed)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="Unity.RenderPipelines.Core.Runtime" HintPath="$(Managed)\Unity.RenderPipelines.Core.Runtime.dll" Private="false" />
+  </ItemGroup>
+</Project>

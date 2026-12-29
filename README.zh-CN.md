@@ -10,6 +10,8 @@ Windows 游戏修改器合集，内置 21 款游戏、中英双语和统一游�
 
 [完整更新说明](docs/releases/0.3.76.zh.txt)
 
+关闭游戏后，通过**游戏库 → 更新 → 添加修改器**单独添加 **[Dearbnb](docs/dearbnb.md)**。支持自定义增加金钱、任务预算、技能点以及提升一级。
+
 **[甜蜜冰淇淋](docs/livin-cream.md)** 支持已检查的 IL2CPP 版本，直接分发各项操作。本次完整客户端包含 1.0.5 包。
 
 ![HappyCheats 英文深色界面的游戏库与星露谷物语修改器](docs/images/happycheats-library.png)

@@ -63,6 +63,7 @@ internal static class GameOverlayChecks
             main.SetLanguage("en", persist: false);
             main.SetTheme("dark", persist: false);
             Check(catalog.Any(module => module.Definition.Id == "livin-cream"), "Livin Cream must use the shared menu regression");
+            Check(catalog.Any(module => module.Definition.Id == "dearbnb"), "Dearbnb must use the shared menu regression");
             Check(catalog.Count >= 20 && catalog.Select(module => module.Definition.Id).Distinct().Count() == catalog.Count,
                 "the complete catalog must have unique game IDs");
             Check(typeof(MainWindow).GetFields(Private).Any(field => field.FieldType == typeof(GameOverlay)),
@@ -98,6 +99,12 @@ internal static class GameOverlayChecks
                     id + " choice buttons do not match metadata");
                 Check(Disable().IsEnabled && actions.All(button => ((FeatureItem)button.Tag).Definition.Id != "disable_all"),
                     id + " must have one separate cleanup action");
+                if (id == "dearbnb")
+                {
+                    Check(expected.Length == 4 && inputs.Length == 3 && expected.All(f => !f.Definition.IsToggle)
+                        && expected[0].Definition.Id == "dearbnb_money" && expected[0].Definition.Number?.DefaultValue == 100000,
+                        "Dearbnb must lead with cash and keep the four grants one-shot");
+                }
                 if (id == "builder-simulator")
                 {
                     Check(expected.Length == 7 && expected.Count(f => f.Definition.IsToggle) == 6
