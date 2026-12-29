@@ -4,11 +4,13 @@ Windows 游戏修改器合集，内置 22 款游戏的修改器，支持中英�
 
 **[下载 HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [最新发行版](https://github.com/flazedude/happycheats/releases/latest) · [更新日志](CHANGELOG.md) · [English](README.md)
 
-## 最新版本 · 0.3.78
+## 最新版本 · 0.3.79
+
+游戏库现在会显示 Dearbnb 的 Steam 图标，选中游戏后还会显示游戏标志。两张图片均已内置，离线也可显示。[完整更新说明](docs/releases/0.3.79.zh.txt)
 
 **客户端和修改器更新均优先从 JACK-NAS 下载。** HappyCheats 会同时检查各个官方更新源，选择通过验证的最新版本。如果 NAS 离线或尚未同步所需的更新包，客户端会依次尝试 JACK-PC、GPD-PC 和 GitHub。[更新源说明](docs/lan-updates.md)
 
-[完整更新说明](docs/releases/0.3.78.zh.txt)
+## Dearbnb 设置
 
 已内置 **[Dearbnb](docs/dearbnb.md)**。请先关闭游戏，在游戏库中选择 Dearbnb，点击“安装 / 更新”。载入游戏后，点击“增加金钱”默认增加 100,000，也可以自定义金额。还可增加当前任务的预算、增加技能点或提升一级。每次点击只执行一次，游戏可能会保存这些改动。
 

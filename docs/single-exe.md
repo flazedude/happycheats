@@ -1,5 +1,7 @@
 # Single-EXE distribution
 
+Release **0.3.79** embeds [Dearbnb](dearbnb.md)’s Steam Library icon and game page logo for offline display. All 22 trainers and the JACK-NAS download priority are unchanged. See the [release notes](releases/0.3.79.en.txt).
+
 Release **0.3.78** prefers [JACK-NAS](lan-updates.md#jack-nas-download-priority) for client and trainer downloads, followed by JACK-PC, GPD-PC and GitHub. All 22 trainers are unchanged. See the [release notes](releases/0.3.78.en.txt).
 
 Release **0.3.77** includes all 22 trainers, including [Dearbnb](dearbnb.md) 1.0.0. Official client and trainer update checks run in parallel and automatically include [JACK-NAS](lan-updates.md#jack-nas-download-priority) on the home network. See the [release notes](releases/0.3.77.en.txt).
@@ -26,7 +28,7 @@ Release **0.3.66** adds red per-game sidebar warnings and a focused trainer upda
 
 Release **0.3.65** introduces [independent cheat updates](individual-cheat-updates.md). Install this complete client upgrade once. Thereafter, compatible per-game fixes and newly added games download through **Update** beside Library Sort without replacing this EXE or changing its client version. Client Updates remains separate. Validation is offline/synthetic; see [release notes](releases/0.3.65.en.txt).
 
-Give users **`dist/HappyCheats-0.3.78-win-x64-single-exe.zip`**. Extract **`HappyCheats.exe`** from the ZIP, then run it. The ZIP contains only that executable, and its SHA-256 checksum is provided separately. The raw **`dist/HappyCheats.exe`** is also available for direct distribution.
+Give users **`dist/HappyCheats-0.3.79-win-x64-single-exe.zip`**. Extract **`HappyCheats.exe`** from the ZIP, then run it. The ZIP contains only that executable, and its SHA-256 checksum is provided separately. The raw **`dist/HappyCheats.exe`** is also available for direct distribution.
 
 This self-contained Windows x64 file bundles the client, all 22 trainer payloads, updater, runtime files and documentation. Stardew's payload includes the official SMAPI 4.5.2 installer, corresponding source and redistribution notices. It can be copied to another folder or PC by itself. The launcher does not require a separate .NET installation, installation wizard or administrator permission.
 
@@ -90,7 +92,7 @@ The combined release also includes [Hotel Architect](hotel-architect.md) with 24
 
 Release **0.3.25** adds **A–Z / Z–A** Library sorting, with **A–Z** as the default and a saved preference. Both interface languages sort by English game titles; search and the selected game are retained. Trainer payloads are unchanged. See [release notes](releases/0.3.25.en.txt) for the offline validation scope.
 
-Normal releases built by `Publish-Update.ps1` embed the two PC feeds, the public GitHub feed and the established verification key. Client 0.3.78 puts JACK-NAS first at runtime when the stable official settings match the bundled signing identity. The persisted list stays at three feeds. A direct `Build.ps1` development build requires explicit feed/key arguments to configure updates. Signed updates operate on the extracted client, and launching the same EXE again keeps using that updated client. See [update sources](lan-updates.md).
+Normal releases built by `Publish-Update.ps1` embed the two PC feeds, the public GitHub feed and the established verification key. From 0.3.78 the client puts JACK-NAS first at runtime when the stable official settings match the bundled signing identity. The persisted list stays at three feeds. A direct `Build.ps1` development build requires explicit feed/key arguments to configure updates. Signed updates operate on the extracted client, and launching the same EXE again keeps using that updated client. See [update sources](lan-updates.md).
 
 The original EXE is not rewritten by a server update. Copying it to a new PC, or extracting it again after removing its cache, starts with the release originally bundled in that file. To distribute a newer starter release, build a new single EXE from the newer complete package.
 
@@ -99,7 +101,7 @@ The original EXE is not rewritten by a server update. Copying it to a new PC, or
 Build all release artifacts with the Windows .NET 8 SDK and the existing game-specific build prerequisites:
 
 ```powershell
-.\scripts\Build.ps1 -Version 0.3.78 -Zip -SingleExe
+.\scripts\Build.ps1 -Version 0.3.79 -Zip -SingleExe
 ```
 
 To package the existing release folder without rebuilding its trainers:
@@ -108,7 +110,7 @@ To package the existing release folder without rebuilding its trainers:
 .\scripts\Build-SingleExe.ps1 -PackageDirectory .\dist\HappyCheats -Zip
 ```
 
-The default input is `dist/HappyCheats/` and the executable output is `dist/HappyCheats.exe`. Adding `-Zip` also writes `dist/HappyCheats-<version>-win-x64-single-exe.zip` and its separate SHA-256 checksum. The version is derived from the client in the input package, so wrapping an older package retains its version. Keep the complete self-contained input folder when building. Wrapping an individual executable would leave out required payloads and runtimes. The current client, wrapper and updater release version is **0.3.78**. See [the bundled versions](../modules/cheat-versions.json) for the 22 independent trainer packages.
+The default input is `dist/HappyCheats/` and the executable output is `dist/HappyCheats.exe`. Adding `-Zip` also writes `dist/HappyCheats-<version>-win-x64-single-exe.zip` and its separate SHA-256 checksum. The version is derived from the client in the input package, so wrapping an older package retains its version. Keep the complete self-contained input folder when building. Wrapping an individual executable would leave out required payloads and runtimes. The current client, wrapper and updater release version is **0.3.79**. See [the bundled versions](../modules/cheat-versions.json) for the 22 independent trainer packages.
 
 The client and standalone wrapper use the metallic-blue gamepad and wrench icon, with 16–256-pixel sizes for normal and high-DPI displays. SMAPI's installer and notices are embedded along with the rest of the Stardew payload; users do not need a second download or a neighboring SMAPI folder.
 

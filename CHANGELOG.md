@@ -2,7 +2,15 @@
 
 **[Download the latest release / 下载最新版本](https://github.com/flazedude/happycheats/releases/latest)** · [Home](README.md) · [中文首页](README.zh-CN.md)
 
-## Latest · 0.3.78
+## Latest · 0.3.79
+
+Dearbnb’s Steam icon and logo now appear offline in the Library and on its game page. All 22 trainers are unchanged.
+
+内置 Dearbnb 的 Steam 图标和游戏标志，离线时也能在游戏库和游戏详情页显示。22 款修改器均未改动。
+
+[English](docs/releases/0.3.79.en.txt) · [中文](docs/releases/0.3.79.zh.txt)
+
+## 0.3.78
 
 Client and trainer updates now prefer JACK-NAS, then JACK-PC, GPD-PC and GitHub. All four sources are checked in parallel for the newest verified version. The 22 trainers are unchanged.
 

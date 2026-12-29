@@ -1,0 +1,5 @@
+HappyCheats 0.3.79 — Dearbnb artwork
+
+The Library now shows Dearbnb’s Steam icon. Select Dearbnb to see its logo on the game page. Both images work offline.
+
+Choose Updates → Restart & install to get the artwork. All 22 bundled trainers and the JACK-NAS download priority remain unchanged. No game was launched.

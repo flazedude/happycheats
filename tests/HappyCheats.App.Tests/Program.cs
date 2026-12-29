@@ -56,6 +56,7 @@ internal static class Program
             if (args.Contains("--toggle-continuity")) Results.Add(ToggleContinuityChecks.Run(main, root));
             else if (args.Contains("--clickable")) Results.Add(ClickableControlsChecks.Run(main, root));
             else if (args.Contains("--library")) Results.Add(LibrarySortChecks.Run(main, root, artifacts, Check));
+            else if (args.Contains("--dearbnb")) ValidateDearbnbArtwork(main, artifacts);
             else if (args.Contains("--cheat-updates")) Results.Add(CheatUpdateUiChecks.Run(main, artifacts));
             else if (args.Contains("--crimson"))
             {
@@ -122,6 +123,7 @@ internal static class Program
             Results.Add(PhantomBladeUiChecks.Run(main, artifacts));
             Results.Add(NomadDriveUiChecks.Run(main));
             Results.Add(Witcher3UiChecks.Run(main, artifacts));
+            ValidateDearbnbArtwork(main, artifacts);
             ValidateCrimsonInitializationFailure(main);
             ValidateCrimsonTeleportReporting(main);
             }
@@ -145,6 +147,63 @@ internal static class Program
         Console.WriteLine($"HappyCheats WPF regression: {Results.Count} cases, {assertions} assertions, {Failures.Count} failures.");
         foreach (var failure in Failures) Console.WriteLine("FAIL " + failure);
         return Failures.Count == 0 ? 0 : 1;
+    }
+
+    private static void ValidateDearbnbArtwork(MainWindow main, string? artifacts)
+    {
+        main.SetLanguage("en", persist: false);
+        main.SetTheme("dark", persist: false);
+        main.Width = 1000; main.Height = 540;
+        var library = (ListBox)main.FindName("Library");
+        var search = (TextBox)main.FindName("SearchBox");
+        var details = (ScrollViewer)main.FindName("DetailScroll");
+        var game = main.Games.Single(item => item.Id == "dearbnb");
+        var previousSearch = search.Text;
+        try
+        {
+            main.SelectGame(game.Id);
+            search.Text = "Dearbnb";
+            Layout(main);
+            library.ScrollIntoView(game);
+            details.ScrollToTop();
+            Layout(main);
+            Check(ReferenceEquals(main.Selected, game) && ReferenceEquals(library.SelectedItem, game)
+                && game.Module.Definition.AppId == "4338180", "Dearbnb is missing from the selected Library row.");
+            var row = (ListBoxItem)library.ItemContainerGenerator.ContainerFromItem(game);
+            Check(Arranged(row) && row.IsSelected, "The selected Dearbnb row is not visible.");
+
+            // Compare decoded pixels from the actual WPF bindings with independent pack resources.
+            static byte[] Pixels(BitmapSource bitmap)
+            {
+                var normalized = new FormatConvertedBitmap(bitmap, PixelFormats.Pbgra32, null, 0);
+                var stride = normalized.PixelWidth * 4;
+                var pixels = new byte[stride * normalized.PixelHeight];
+                normalized.CopyPixels(pixels, stride, 0);
+                return pixels;
+            }
+            static BitmapSource Decode(Uri uri) =>
+                BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            void Verify(FrameworkElement parent, string binding, string kind, string uri, Uri fallback)
+            {
+                var expected = new Uri($"pack://application:,,,/HappyCheats;component/Assets/Games/dearbnb-{kind}.png");
+                Check(new Uri(uri) == expected && expected != fallback, $"Dearbnb {kind} does not use its own embedded asset.");
+                var resource = Decode(expected);
+                var pixels = Pixels(resource);
+                Check(resource.PixelWidth >= 32 && resource.PixelHeight >= 32 && pixels.Any(value => value != 0),
+                    $"Dearbnb {kind} did not decode as visible artwork of at least 32 pixels.");
+                Check(!pixels.SequenceEqual(Pixels(Decode(fallback))), $"Dearbnb {kind} duplicates the HappyCheats fallback.");
+                var image = Descendants<Image>(parent).Single(item =>
+                    item.GetBindingExpression(Image.SourceProperty)?.ParentBinding.Path?.Path == binding);
+                Check(Arranged(image) && image.Source is BitmapSource displayed &&
+                    displayed.PixelWidth == resource.PixelWidth && displayed.PixelHeight == resource.PixelHeight &&
+                    pixels.SequenceEqual(Pixels(displayed)), $"The rendered Dearbnb {kind} differs from its embedded artwork.");
+            }
+            Verify(row, "IconUri", "icon", game.IconUri, GameArtwork.IconUri("unknown-game"));
+            Verify(details, "Selected.LogoUri", "logo", game.LogoUri, GameArtwork.LogoUri("unknown-game"));
+            if (artifacts != null) Capture(main, Path.Combine(artifacts, "dearbnb-artwork.png"));
+            Results.Add(new { Screen = "dearbnb-artwork", LibraryIcon = game.IconUri, Banner = game.LogoUri });
+        }
+        finally { search.Text = previousSearch; Layout(main); }
     }
 
     private static void ValidateRdr2Controls(MainWindow main, string? artifacts)

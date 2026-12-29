@@ -4,11 +4,13 @@ A Windows trainer library with 22 bundled games, English / 中文, and one share
 
 **[Download HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [Latest release](https://github.com/flazedude/happycheats/releases/latest) · [Changelog](CHANGELOG.md) · [中文说明](README.zh-CN.md)
 
-## Latest version · 0.3.78
+## Latest version · 0.3.79
+
+Dearbnb now shows its Steam icon in the Library and its logo when selected. Both images are built into the client for offline use. [Full release notes](docs/releases/0.3.79.en.txt)
 
 **JACK-NAS is the first download source** for client and trainer updates. HappyCheats checks all official sources in parallel and chooses the newest verified version. If the NAS is offline or lacks that package, it tries JACK-PC, GPD-PC, then GitHub. [How update sources work](docs/lan-updates.md)
 
-[Full release notes](docs/releases/0.3.78.en.txt)
+## Dearbnb setup
 
 **[Dearbnb](docs/dearbnb.md)** is included. Close the game, select Dearbnb and choose **Install / update**. After loading your game, **Add money** gives you $100,000 by default. You can set another amount, increase an active quest's budget, add skill points or advance one rank. Each click applies once and the game may save the change.
 

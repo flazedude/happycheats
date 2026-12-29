@@ -11,6 +11,7 @@ public static class GameArtwork
     {
         var assetName = moduleId switch
         {
+            "dearbnb" => "dearbnb",
             "nomad-drive" => "nomad-drive",
             "chinese-parents" => "chinese-parents",
             "project-hospital" => "project-hospital",
