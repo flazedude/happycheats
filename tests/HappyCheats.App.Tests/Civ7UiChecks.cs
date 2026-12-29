@@ -42,8 +42,7 @@ internal static class Civ7UiChecks
         Check(definition.Features.All(f => f.Id.StartsWith("civ7_", StringComparison.Ordinal))
             && definition.Features.Select(f => f.Hotkey).Distinct().Count() == 15 && definition.Features.All(f => f.Hotkey != "F12"),
             "feature IDs and hotkeys must be distinct, with F12 reserved for cleanup");
-        foreach (var uri in new[] { GameArtwork.IconUri(game.Id), GameArtwork.LogoUri(game.Id) }) {
-            var image = BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        foreach (var image in new[] { game.Icon, game.Logo }) {
             Check(image.PixelWidth > 0 && image.PixelHeight > 0, "bundled artwork did not load");
         }
 

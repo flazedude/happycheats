@@ -59,7 +59,8 @@ $files = foreach ($path in $paths) {
 }
 [ordered]@{
     schema_version = 1; game_id = 'dearbnb'; steam_app_id = 4338180
-    version = (Get-Content -LiteralPath (Join-Path $root 'modules/cheat-versions.json') -Raw | ConvertFrom-Json).dearbnb
+    # A trainer package can update its artwork without changing the in-game plugin.
+    version = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $output $plugin)).Version.ToString(3)
     build_id = '27476004'; game_assembly_sha256 = $expected
     loader = Get-Content -LiteralPath (Join-Path $cache 'provenance.json') -Raw | ConvertFrom-Json
     files = $files

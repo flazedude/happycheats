@@ -24,6 +24,17 @@ try
             CheatStore.ValidateModule(module, id);
             var tracked = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(Path.Combine(root, "modules", "cheat-versions.json")))!;
             if (tracked.GetValueOrDefault(id) != version) throw new IOException("Commit this game's package version in modules/cheat-versions.json before publishing.");
+            // Validate optional Library assets before creating an immutable release stage.
+            var artwork = new List<(string File, string Entry)>();
+            foreach (var entry in new[] { "artwork/icon.png", "artwork/logo.png" })
+            {
+                var file = ModuleIO.SafePath(root, $"modules/{id}/{entry}");
+                if (!File.Exists(file)) continue;
+                using var source = File.OpenRead(file);
+                if (!CheatStore.HasValidArtworkHeader(source))
+                    throw new InvalidDataException($"Replace modules/{id}/{entry} with a PNG up to 4096 × 4096 pixels and {CheatStore.MaximumArtworkBytes} bytes.");
+                artwork.Add((file, entry));
+            }
             var output = Path.GetFullPath(Required("output")); Directory.CreateDirectory(output);
             var release = new CheatRelease
             {
@@ -46,11 +57,8 @@ try
                     _ = ModuleIO.SafePath(payload, Path.GetRelativePath(payload, file));
                     zip.CreateEntryFromFile(file, "payload/" + id + "/" + Path.GetRelativePath(payload, file).Replace('\\', '/'), CompressionLevel.Optimal);
                 }
-                foreach (var kind in new[] { "icon", "logo" })
-                {
-                    var artwork = Path.Combine(root, "assets", "games", id + "-" + kind + ".png");
-                    if (File.Exists(artwork)) zip.CreateEntryFromFile(artwork, "artwork/" + kind + ".png");
-                }
+                foreach (var image in artwork)
+                    zip.CreateEntryFromFile(image.File, image.Entry);
             }
             release = release with { PackageSize = new FileInfo(archive).Length, Sha256 = ModuleIO.Hash(archive).ToLowerInvariant() };
             CheatSigning.Validate(new() { Revision = 1, Games = [release] });

@@ -2,9 +2,9 @@
 
 These original game icons and wordmark logos identify the games supported by HappyCheats. The game names, logos, and artwork belong to their respective owners. Their use does not imply endorsement of HappyCheats.
 
-The assets were collected on 26 September 2026 from the installed Steam client's cache or the corresponding publisher-supplied Steam CDN assets. They are embedded in the client so that the library and game banners work offline and on PCs without cached Steam artwork.
+HappyCheats displays game artwork offline. Each trainer can supply `artwork/icon.png` for the Library and `artwork/logo.png` for the selected game's banner. Each image comes first from the active verified trainer package, then from the bundled `modules/<game-id>/artwork/` directory. Missing or unusable images fall back to the HappyCheats logo.
 
-`*-icon.png` is the largest available frame from the game's original Steam shortcut ICO, converted to PNG without resizing or visual changes. Chinese Parents and Stardew Valley provide 32-pixel icons; the other icons are 256 or 512 pixels. `*-logo.png` is the original transparent Steam library logo, copied without modification. The ASTRONEER wordmark is white and intended for a dark background.
+Each PNG must be non-empty, at most 8 MiB, and no larger than 4096 × 4096 pixels. Images stay outside the trainer installer payload and are never copied into the game. See [independent trainer packages](individual-cheat-updates.md#versions-and-storage).
 
 | Module | Steam app | Icon source | Logo source |
 | --- | --- | --- | --- |
@@ -18,6 +18,6 @@ The assets were collected on 26 September 2026 from the installed Steam client's
 
 Local source paths are relative to the Steam installation directory. Remote asset hashes were verified against the installed Steam client's `appcache/appinfo.vdf` game metadata.
 
-The project links these PNGs as WPF resources under `Assets/Games/`. `GameArtwork.IconUri(moduleId)` supplies library icons, and `GameArtwork.LogoUri(moduleId)` supplies the selected game's banner logo.
+The original collection began on 26 September 2026. The icons use Steam shortcut ICO frames or cached game images converted without resizing. The transparent Steam library logos are unchanged. The ASTRONEER wordmark is white and intended for a dark background.
 
-Added on 27 September 2026 for the combined 0.3.26 release: Project Hospital (868360), Hotel Architect (1602000) and Civilization VI (289070). Their original Steam library icons were converted from cached JPEGs to PNG without resizing; their original transparent library logos were copied unchanged. Exact source paths are recorded in `assets/games/README.md` in the development workspace. These assets are embedded in both client distribution formats.
+Project Hospital (868360), Hotel Architect (1602000) and Civilization VI (289070) joined the collection on 27 September 2026 for release 0.3.26. They use cached JPEG icons and transparent library logos. The [artwork source record](https://github.com/flazedude/happycheats/blob/main/assets/games/README.md) lists the exact original paths and credits for each game.

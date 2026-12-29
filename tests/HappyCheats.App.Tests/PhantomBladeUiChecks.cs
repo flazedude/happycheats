@@ -36,8 +36,7 @@ internal static class PhantomBladeUiChecks
             && definition.Features.Skip(3).All(f => f.Hotkey == ""), "new controls and damage editor must not advertise fixed-value hotkeys");
         Check(definition.Features[2].Number == new FeatureNumber(1, 20, 2, Unit: "×") && definition.Features[2].ChoiceValueKey == "pbz_damage", "multiplier range or confirmation key differs");
         Check(definition.Features[2].Description.Contains("Game stat recalculation may cancel it.", StringComparison.Ordinal), "CurrentValue recalculation limit must be visible");
-        foreach (var uri in new[] { GameArtwork.IconUri(game.Id), GameArtwork.LogoUri(game.Id) }) {
-            var bitmap = BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        foreach (var bitmap in new[] { game.Icon, game.Logo }) {
             Check(bitmap.PixelWidth > 0 && bitmap.PixelHeight > 0, "bundled artwork did not load offline");
         }
 

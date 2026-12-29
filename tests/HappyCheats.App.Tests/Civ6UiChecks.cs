@@ -37,8 +37,7 @@ internal static class Civ6UiChecks
             && main.Features.Where(f => unsupported.Contains(f.Definition.Id)).All(f => f.HotkeyVisibility == Visibility.Collapsed)
             && main.Features.All(f => f.ChoicesVisibility == Visibility.Collapsed),
             "Civilization VI must advertise its 15 mapped hotkeys and leave unsupported editors without a shortcut.");
-        foreach (var uri in new[] { GameArtwork.IconUri(game.Id), GameArtwork.LogoUri(game.Id) }) {
-            var image = BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        foreach (var image in new[] { game.Icon, game.Logo }) {
             Check(image.PixelWidth > 0 && image.PixelHeight > 0, "Civilization VI artwork must load from the bundled application.");
         }
 

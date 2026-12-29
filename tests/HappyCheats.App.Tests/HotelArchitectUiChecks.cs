@@ -20,9 +20,8 @@ internal static class HotelArchitectUiChecks
         Check(game.Module is IFeatureValueModule && game.Module.Definition.AppId == "1602000", "Hotel numeric editor/Steam identity is incorrect.");
         Check(main.Features.Count == 24 && main.Features.Count(f => f.Definition.Number != null) == 20,
             "Hotel Architect must expose the 24 requested controls, including 20 numeric editors.");
-        foreach (var uri in new[] { GameArtwork.IconUri(game.Id), GameArtwork.LogoUri(game.Id) })
+        foreach (var image in new[] { game.Icon, game.Logo })
         {
-            var image = BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             Check(image.PixelWidth > 0 && image.PixelHeight > 0, "Hotel artwork must load offline.");
         }
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;

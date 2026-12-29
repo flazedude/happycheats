@@ -1,0 +1,7 @@
+HappyCheats 0.3.80 — Trainer artwork
+
+Install this client update once through Updates → Restart & install. Future icons and logos arrive with each signed trainer through Library → Update, including newly added games. Images work offline and refresh when a trainer is loaded.
+
+Includes Dearbnb 1.0.1 and Nomad Drive 1.0.3. Both add artwork to their packages. No separate trainer update is needed for these images. All 22 in-game payloads are unchanged.
+
+If an image is missing or unreadable, the Library uses the bundled trainer's image or the HappyCheats logo. Verified offline with simulated additions and updates. No game was launched.

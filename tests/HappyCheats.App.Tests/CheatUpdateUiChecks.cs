@@ -291,7 +291,9 @@ internal static class CheatUpdateUiChecks
         {
             foreach(var scenario in new[]{"success","simulate-missing","simulate-running","simulate-install-error"})
             {
-                using var fixture=new CheatFixture();
+                var icon = Swatch(Colors.OrangeRed);
+                var logo = Swatch(Colors.SteelBlue);
+                using var fixture = new CheatFixture(Png(icon), Png(logo));
                 using var http=new HttpClient(new Handler(fixture,Task.CompletedTask));
                 var root=Path.Combine(fixture.Root,"game");Directory.CreateDirectory(root);File.WriteAllText(Path.Combine(root,"FutureGame.exe"),"fixture");
                 if(scenario!="success")File.WriteAllText(Path.Combine(root,scenario),"");
@@ -313,6 +315,9 @@ internal static class CheatUpdateUiChecks
                     window.FocusGame("future-game");check(window.WindowTitle.Contains("Future Game"),"new trainer lacks its catalog title");
                     task=window.InstallAsync(row);Pump(()=>task.IsCompleted);
                     check(main.Games.Count(x=>x.Id=="future-game")==1,"new trainer was not added exactly once");
+                    var addedGame = main.Games.Single(x => x.Id == "future-game");
+                    check(ArtworkChecks.Matches(addedGame.Icon, icon) && ArtworkChecks.Matches(addedGame.Logo, logo),
+                        $"new trainer artwork was lost during {scenario}");
                     check(ReferenceEquals(main.Games.First().Module,unrelated),"adding a trainer changed an unrelated module");
                     if(scenario!="success")
                     {
@@ -324,6 +329,7 @@ internal static class CheatUpdateUiChecks
                     }
                     check(window.Error.Length==0 && window.Rows.Count==0 && File.ReadAllText(Path.Combine(root,"installed-trainer.txt"))=="synthetic payload",$"new trainer did not finish installation ({scenario}; rows={window.Rows.Count}; path={main.Games.Single(x=>x.Id=="future-game").Installation?.Directory}): "+window.Error);
                     check(main.Games.Single(x=>x.Id=="future-game").LoadedCheatVersion=="1.0.0","added module was not active in Library");
+                    if (scenario == "success") CheckArtworkUpdates(main, window, fixture, icon, logo, check);
                 }
                 finally
                 {
@@ -333,6 +339,75 @@ internal static class CheatUpdateUiChecks
             }
         }
         finally{SynchronizationContext.SetSynchronizationContext(context);}
+    }
+
+    private static BitmapSource Swatch(Color color) => BitmapSource.Create(32, 32, 96, 96, PixelFormats.Bgra32, null,
+        Enumerable.Repeat(0xff000000u | (uint)color.R << 16 | (uint)color.G << 8 | color.B, 32 * 32).ToArray(), 32 * 4);
+
+    private static byte[] Png(BitmapSource image)
+    {
+        using var bytes = new MemoryStream();
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        encoder.Save(bytes);
+        return bytes.ToArray();
+    }
+
+    private static void CheckArtworkUpdates(MainWindow main, CheatUpdateWindow window, CheatFixture fixture,
+        BitmapSource originalIcon, BitmapSource originalLogo, Action<bool, string> check)
+    {
+        var library = (ListBox)main.FindName("Library");
+        var selected = library.SelectedItem;
+        var bundled = Directory.CreateDirectory(Path.Combine(fixture.Root, "modules", "future-game", "artwork"));
+        File.WriteAllBytes(Path.Combine(bundled.FullName, "icon.png"), Png(originalLogo));
+        File.WriteAllBytes(Path.Combine(bundled.FullName, "logo.png"), Png(originalIcon));
+
+        GameItem Verify(string version, BitmapSource icon, BitmapSource logo)
+        {
+            var item = main.Games.Single(x => x.Id == "future-game");
+            check(ReferenceEquals(main.Selected, item) && item.LoadedCheatVersion == version,
+                $"the selected trainer did not refresh to {version}");
+            library.ScrollIntoView(item);
+            main.UpdateLayout();
+            var row = (ListBoxItem)library.ItemContainerGenerator.ContainerFromItem(item);
+            void VerifyImage(DependencyObject parent, string binding, BitmapSource expected)
+            {
+                var image = Descendants(parent).OfType<Image>().Single(i =>
+                    i.GetBindingExpression(Image.SourceProperty)?.ParentBinding.Path?.Path == binding);
+                check(image.Source is BitmapSource displayed && ArtworkChecks.Matches(displayed, expected),
+                    $"stale or incorrect {binding} after installing {version}");
+            }
+            VerifyImage(row, "Icon", icon);
+            VerifyImage((ScrollViewer)main.FindName("DetailScroll"), "Selected.Logo", logo);
+            return item;
+        }
+        void Update(string version, byte[]? icon, byte[]? logo)
+        {
+            fixture.PreparePackage(version, icon, logo);
+            var task = window.CheckAsync(); Pump(() => task.IsCompleted);
+            check(window.Rows.Count == 1 && window.Rows.Single().IsUpdate, $"missing trainer update {version}: " + window.Error);
+            task = window.InstallAsync(window.Rows.Single()); Pump(() => task.IsCompleted);
+            check(window.Error.Length == 0 && window.Rows.Count == 0, $"failed to apply trainer {version}: " + window.Error);
+        }
+        try
+        {
+            main.SelectGame("future-game");
+            var first = Verify("1.0.0", originalIcon, originalLogo);
+            check(ArtworkChecks.Matches(GameArtwork.Icon(first.Module, fixture.Root), originalIcon) &&
+                ArtworkChecks.Matches(GameArtwork.Logo(first.Module, fixture.Root), originalLogo),
+                "bundled artwork took precedence over a signed trainer");
+            var nextIcon = Swatch(Colors.Gold);
+            var nextLogo = Swatch(Colors.SeaGreen);
+            Update("1.0.1", Png(nextIcon), Png(nextLogo));
+            Verify("1.0.1", nextIcon, nextLogo);
+            // A missing icon and a truncated logo must each fall back without breaking the module.
+            Update("1.0.2", null, Png(nextLogo)[..40]);
+            var last = Verify("1.0.2", ArtworkChecks.Branding, ArtworkChecks.Branding);
+            check(ArtworkChecks.Matches(GameArtwork.Icon(last.Module, fixture.Root), originalLogo) &&
+                ArtworkChecks.Matches(GameArtwork.Logo(last.Module, fixture.Root), originalIcon),
+                "optional artwork did not fall back to the matching bundled images");
+        }
+        finally { library.SelectedItem = selected; }
     }
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)

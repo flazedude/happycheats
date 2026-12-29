@@ -34,6 +34,94 @@ internal static class CheatUpdateTests
             Assert(f.Store.Load([], new Dictionary<string,string> { ["future-game"] = "2.0.0" }, "0.3.65", _ => { }).Count == 0);
             Assert(f.Store.InstalledVersions(new Dictionary<string,string> { ["future-game"] = "2.0.0" })["future-game"] == "2.0.0");
         });
+        Run("artwork header limits apply before decoding or publishing", () =>
+        {
+            var header = new byte[33];
+            new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82 }.CopyTo(header, 0);
+            using var stream = new MemoryStream(header);
+            Assert(!CheatStore.HasValidArtworkHeader(stream));
+            header[18] = header[22] = 16; // 4096 × 4096
+            Assert(CheatStore.HasValidArtworkHeader(stream) && stream.Position == 0);
+            header[23] = 1;
+            Assert(!CheatStore.HasValidArtworkHeader(stream));
+            header[23] = 0;
+            header[19] = 1;
+            Assert(!CheatStore.HasValidArtworkHeader(stream));
+            header[19] = header[0] = 0;
+            Assert(!CheatStore.HasValidArtworkHeader(stream));
+            return Task.CompletedTask;
+        });
+        Run("optional artwork stays private to each loaded trainer version", async () =>
+        {
+            using var f = new CheatFixture(icon: [1, 2, 3], logo: [4, 5]);
+            await f.Install();
+            var old = f.Store.Load([], new Dictionary<string, string>(), "0.3.65", e => throw new Exception(e)).Single();
+            try
+            {
+                using var icon = CheatStore.OpenArtwork(old, "icon")!;
+                Assert(icon.CanRead && !icon.CanWrite && icon.ReadByte() == 1);
+                Assert(icon is not MemoryStream memory || !memory.TryGetBuffer(out _));
+                using var another = CheatStore.OpenArtwork(old, "icon")!;
+                Assert(another.ReadByte() == 1 && icon.ReadByte() == 2);
+                Assert(CheatStore.OpenArtwork(old, "../lib/HappyCheats.Core.dll") == null);
+                Assert(CheatStore.OpenArtwork(ModuleCatalog.Create().First(), "icon") == null);
+                f.PreparePackage("1.0.1", [6], null);
+                await f.Install();
+                var updated = f.Store.LoadInstalled(f.Release, "0.3.65");
+                var unloading = false;
+                System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(updated.GetType().Assembly)!.Unloading += _ => unloading = true;
+                try
+                {
+                    using var newer = CheatStore.OpenArtwork(updated, "icon")!;
+                    Assert(newer.ReadByte() == 6 && CheatStore.OpenArtwork(updated, "logo") == null);
+                }
+                finally { CheatStore.ReleaseModule(updated); }
+                using var logo = CheatStore.OpenArtwork(old, "logo")!;
+                Assert(unloading && logo.ReadByte() == 4 && icon.ReadByte() == 3);
+            }
+            finally { CheatStore.ReleaseModule(old); }
+        });
+        Run("artwork ignores unsigned additions and retains verified bytes after disk tampering", async () =>
+        {
+            using var f = new CheatFixture(icon: [10, 20]);
+            await f.Install();
+            var module = f.Store.LoadInstalled(f.Release, "0.3.65");
+            try
+            {
+                var icon = Directory.GetFiles(f.Store.Root, "icon.png", SearchOption.AllDirectories).Single();
+                File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(icon)!, "logo.png"), [99]);
+                Assert(CheatStore.OpenArtwork(module, "logo") == null);
+                File.WriteAllBytes(icon, [11, 21]);
+                using var image = CheatStore.OpenArtwork(module, "icon")!;
+                Assert(image.ReadByte() == 10 && image.ReadByte() == 20 && image.ReadByte() == -1);
+                var errors = new List<string>();
+                var blocked = f.Store.Load([], new Dictionary<string, string>(), "0.3.65", errors.Add).Single();
+                Assert(errors.Count == 1 && CheatStore.OpenArtwork(blocked, "icon") == null);
+                File.WriteAllBytes(icon, [10, 20]);
+                var archive = Directory.GetFiles(f.Store.Root, "package.zip", SearchOption.AllDirectories).Single();
+                var changed = File.ReadAllBytes(archive);
+                changed[^1] ^= 1;
+                File.WriteAllBytes(archive, changed);
+                using var retained = CheatStore.OpenArtwork(module, "icon")!;
+                Assert(retained.ReadByte() == 10);
+                await Fails(() => Task.FromResult(f.Store.LoadInstalled(f.Release, "0.3.65")));
+            }
+            finally { CheatStore.ReleaseModule(module); }
+        });
+        Run("8 MiB artwork limit applies independently without rejecting older packages", async () =>
+        {
+            const int limit = 8 * 1024 * 1024;
+            Assert(CheatStore.MaximumArtworkBytes == limit);
+            using var f = new CheatFixture(icon: new byte[limit + 1], logo: new byte[limit]);
+            await f.Install();
+            var module = f.Store.LoadInstalled(f.Release, "0.3.65");
+            try
+            {
+                using var logo = CheatStore.OpenArtwork(module, "logo");
+                Assert(logo?.Length == limit && CheatStore.OpenArtwork(module, "icon") == null);
+            }
+            finally { CheatStore.ReleaseModule(module); }
+        });
         Run("tampered feed and wrong channel cannot activate", async () =>
         {
             using var f = new CheatFixture(); var bad = f.Proof(); bad[bad.Length / 2] ^= 1;

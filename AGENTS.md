@@ -1,5 +1,9 @@
 # HappyCheats project instructions
 
+## Trainer artwork (29 December 2026)
+
+Keep each game's Library icon and page logo with its trainer in `modules/<catalog-id>/artwork/icon.png` and `logo.png`. HappyCheats 0.3.80 and newer load these from signed trainer packages, with the bundled trainer as an offline fallback. Publish new or changed artwork through that trainer's independent version and signed release. Keep game images out of client resources and game installation payloads. See `docs/game-artwork.md`.
+
 ## Always push completed work (14 November 2026)
 
 Always commit and push completed, reviewed HappyCheats source, documentation and instruction changes to GitHub without waiting for another reminder. Integrate completed changes into `main` through the existing workflow and verify the remote commit. Preserve other chats' unfinished work; never stage it merely to make a push possible. Source push and signed trainer publication are separate steps: report each accurately and do not describe an update as available until its signed public catalog and package have been verified.

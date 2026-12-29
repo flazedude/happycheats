@@ -21,9 +21,8 @@ internal static class GtaVUiChecks
         var expected = new[] { "gta_health", "gta_ammo", "gta_wanted", "gta_refill", "gta_repair", "gta_noon", "gta_clear_weather" };
         Check(main.Features.Select(f => f.Definition.Id).SequenceEqual(expected), "GTA V controls differ from its native menu.");
         Check(main.Features.Select(f => f.Hotkey).SequenceEqual(new[] { "F1", "F2", "F3", "F4", "F6", "F7", "F8" }), "GTA V shortcut mapping is incorrect.");
-        foreach (var uri in new[] { GameArtwork.IconUri(game.Id), GameArtwork.LogoUri(game.Id) })
+        foreach (var frame in new[] { game.Icon, game.Logo })
         {
-            var frame = BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             Check(frame.PixelWidth > 0 && frame.PixelHeight > 0, "GTA V bundled artwork did not load.");
         }
         var busy = typeof(MainWindow).GetField("_busy", flags)!;

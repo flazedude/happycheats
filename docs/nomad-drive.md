@@ -1,7 +1,7 @@
 # Nomad Drive
 
-Independent package **1.0.2**, Steam app **2223980**, inspected build **26391437**.
-HappyCheats **0.3.69+** and contract API 1 are required. The client version and standalone EXE stay unchanged.
+Independent package **1.0.3** (artwork update, in-game plugin **1.0.2**), Steam app **2223980**, inspected build **26391437**.
+HappyCheats **0.3.69+** and contract API 1 are required. HappyCheats 0.3.80 and newer display the icon and logo supplied by the trainer.
 
 ## Controls
 

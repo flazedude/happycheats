@@ -1,6 +1,6 @@
 # Dearbnb for Steam
 
-[Dearbnb](https://store.steampowered.com/app/4338180/Dearbnb/) is a single-player property management game. Trainer **1.0.0** supports Steam app **4338180**, [build 27476004](https://steamdb.info/app/4338180/depots/). The plugin checks the installed Gameshaft assembly before enabling any grants.
+[Dearbnb](https://store.steampowered.com/app/4338180/Dearbnb/) is a single-player property management game. Trainer package **1.0.1** adds the Library icon and game logo for HappyCheats 0.3.80 and newer. The in-game plugin **1.0.0** supports Steam app **4338180**, [build 27476004](https://steamdb.info/app/4338180/depots/). The plugin checks the installed Gameshaft assembly before enabling any grants.
 
 ## Install the trainer
 

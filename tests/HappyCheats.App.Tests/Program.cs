@@ -52,6 +52,7 @@ internal static class Program
             main.Show();
             main.InitializeAsync(preview: true).GetAwaiter().GetResult();
             Layout(main);
+            ArtworkChecks.CheckBundled(main, root, Check);
             Check(app.Windows.Count == 1, "App startup unexpectedly created another window.");
             if (args.Contains("--toggle-continuity")) Results.Add(ToggleContinuityChecks.Run(main, root));
             else if (args.Contains("--clickable")) Results.Add(ClickableControlsChecks.Run(main, root));
@@ -172,36 +173,18 @@ internal static class Program
             var row = (ListBoxItem)library.ItemContainerGenerator.ContainerFromItem(game);
             Check(Arranged(row) && row.IsSelected, "The selected Dearbnb row is not visible.");
 
-            // Compare decoded pixels from the actual WPF bindings with independent pack resources.
-            static byte[] Pixels(BitmapSource bitmap)
+            void Verify(FrameworkElement parent, string binding, BitmapSource expected)
             {
-                var normalized = new FormatConvertedBitmap(bitmap, PixelFormats.Pbgra32, null, 0);
-                var stride = normalized.PixelWidth * 4;
-                var pixels = new byte[stride * normalized.PixelHeight];
-                normalized.CopyPixels(pixels, stride, 0);
-                return pixels;
-            }
-            static BitmapSource Decode(Uri uri) =>
-                BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-            void Verify(FrameworkElement parent, string binding, string kind, string uri, Uri fallback)
-            {
-                var expected = new Uri($"pack://application:,,,/HappyCheats;component/Assets/Games/dearbnb-{kind}.png");
-                Check(new Uri(uri) == expected && expected != fallback, $"Dearbnb {kind} does not use its own embedded asset.");
-                var resource = Decode(expected);
-                var pixels = Pixels(resource);
-                Check(resource.PixelWidth >= 32 && resource.PixelHeight >= 32 && pixels.Any(value => value != 0),
-                    $"Dearbnb {kind} did not decode as visible artwork of at least 32 pixels.");
-                Check(!pixels.SequenceEqual(Pixels(Decode(fallback))), $"Dearbnb {kind} duplicates the HappyCheats fallback.");
                 var image = Descendants<Image>(parent).Single(item =>
                     item.GetBindingExpression(Image.SourceProperty)?.ParentBinding.Path?.Path == binding);
                 Check(Arranged(image) && image.Source is BitmapSource displayed &&
-                    displayed.PixelWidth == resource.PixelWidth && displayed.PixelHeight == resource.PixelHeight &&
-                    pixels.SequenceEqual(Pixels(displayed)), $"The rendered Dearbnb {kind} differs from its embedded artwork.");
+                    ArtworkChecks.Matches(displayed, expected), $"The rendered Dearbnb {binding} differs from its bundled artwork.");
             }
-            Verify(row, "IconUri", "icon", game.IconUri, GameArtwork.IconUri("unknown-game"));
-            Verify(details, "Selected.LogoUri", "logo", game.LogoUri, GameArtwork.LogoUri("unknown-game"));
+            Verify(row, "Icon", game.Icon);
+            Verify(details, "Selected.Logo", game.Logo);
             if (artifacts != null) Capture(main, Path.Combine(artifacts, "dearbnb-artwork.png"));
-            Results.Add(new { Screen = "dearbnb-artwork", LibraryIcon = game.IconUri, Banner = game.LogoUri });
+            Results.Add(new { Screen = "dearbnb-artwork", LibraryIcon = $"{game.Icon.PixelWidth}×{game.Icon.PixelHeight}",
+                Banner = $"{game.Logo.PixelWidth}×{game.Logo.PixelHeight}" });
         }
         finally { search.Text = previousSearch; Layout(main); }
     }
@@ -214,9 +197,8 @@ internal static class Program
         Layout(main);
         var game = main.Selected!;
         Check(game.Id == "red-dead-redemption-2" && game.Module.Definition.AppId == "1174180", "RDR2 is missing from the library.");
-        foreach (var uri in new[] { GameArtwork.IconUri(game.Id), GameArtwork.LogoUri(game.Id) })
+        foreach (var image in new[] { game.Icon, game.Logo })
         {
-            var image = BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             Check(image.PixelWidth > 0 && image.PixelHeight > 0, "RDR2 artwork failed to load.");
         }
         var expected = new[] { "rdr2_health", "rdr2_stamina", "rdr2_deadeye", "rdr2_ammo", "rdr2_horse_health", "rdr2_horse_stamina", "rdr2_clear_wanted" };
@@ -278,9 +260,8 @@ internal static class Program
         var game = main.Selected!;
         Check(game.Name == "Black Myth: Wukong" && game.Module.Definition.AppId == "2358720",
             "Black Myth: Wukong's display name or Steam identity is incorrect.");
-        foreach (var uri in new[] { GameArtwork.IconUri(game.Id), GameArtwork.LogoUri(game.Id) })
+        foreach (var image in new[] { game.Icon, game.Logo })
         {
-            var image = BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             Check(image.PixelWidth >= 256 && image.PixelHeight >= 256,
                 "Black Myth: Wukong's bundled artwork is missing or has unexpectedly low resolution.");
         }

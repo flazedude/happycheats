@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>HappyCheats</AssemblyName>
     <RootNamespace>HappyCheats.App</RootNamespace>
-    <Version>0.3.79</Version>
+    <Version>0.3.80</Version>
     <Product>HappyCheats</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../../assets/branding/HappyCheats.ico</ApplicationIcon>
@@ -15,6 +15,8 @@
   <ItemGroup>
     <ProjectReference Include="../HappyCheats.Core/HappyCheats.Core.csproj" />
     <Resource Include="../../assets/branding/HappyCheats.png" Link="Assets/Branding/HappyCheats.png" />
-    <Resource Include="../../assets/games/*.png" Link="Assets/Games/%(Filename)%(Extension)" />
+    <Content Include="../../modules/**/artwork/icon.png;../../modules/**/artwork/logo.png"
+             Link="modules/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

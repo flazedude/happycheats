@@ -23,9 +23,8 @@ internal static class ProjectHospitalUiChecks
         Check(main.Features.Select(f => f.Definition.IsToggle).SequenceEqual(new[] { false, true, true, true, true, false }), "Project Hospital action/toggle types are incorrect.");
         Check(main.Features.Single(f => f.Definition.Id == "unlimited_workers").Definition.Description.Contains("Remove the staff hiring cap"), "Unlimited workers must describe removal of the cap.");
         Check(game.Module is IFeatureValueModule && main.Features.Single(f => f.Definition.Id == "patient_patience").Definition.Number is { Minimum: 1, Maximum: 100 }, "Patient patience must use the shared numeric contract.");
-        foreach (var uri in new[] { GameArtwork.IconUri(game.Id), GameArtwork.LogoUri(game.Id) })
+        foreach (var image in new[] { game.Icon, game.Logo })
         {
-            var image = BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             Check(image.PixelWidth > 0 && image.PixelHeight > 0, "Project Hospital artwork did not load.");
         }
         var busy = typeof(MainWindow).GetField("_busy", flags)!;

@@ -27,9 +27,8 @@ internal static class Witcher3UiChecks
         Check(main.Features.Select(f => f.Hotkey).SequenceEqual(new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8" }), "Witcher shortcut mapping is incorrect.");
         Check(main.Features.Take(4).All(f => f.Definition.IsToggle) && main.Features.Skip(4).All(f => !f.Definition.IsToggle), "Witcher controls require four continuous effects and four one-shot actions.");
         var controls = main.Features.Count;
-        foreach (var uri in new[] { GameArtwork.IconUri(game.Id), GameArtwork.LogoUri(game.Id) })
+        foreach (var image in new[] { game.Icon, game.Logo })
         {
-            var image = BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             Check(image.PixelWidth > 0 && image.PixelHeight > 0, "The Witcher 3 artwork must load from the bundled application.");
         }
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;

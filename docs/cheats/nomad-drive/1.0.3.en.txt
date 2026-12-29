@@ -1,0 +1,5 @@
+Nomad Drive — trainer 1.0.3
+
+The signed trainer now includes its Library icon and game page logo for offline display in HappyCheats 0.3.80 and newer. The in-game plugin stays at 1.0.2. Controls and game compatibility are unchanged.
+
+HappyCheats 0.3.80 includes this package version. Verified offline without launching the game.

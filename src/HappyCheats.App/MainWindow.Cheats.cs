@@ -114,7 +114,7 @@ public partial class MainWindow
             {
                 if (previous == null)
                 {
-                    Games.Add(new GameItem(replacement) { Installation = installation,
+                    Games.Add(new GameItem(replacement, _dataRoot) { Installation = installation,
                         LoadedCheatVersion = release.Version, Status = TrainerStatus.Offline(installation.Message) });
                     transferred = true;
                 }
@@ -140,7 +140,7 @@ public partial class MainWindow
                     throw new IOException(Localization.Choose("Trainer installation did not verify. ", "修改器安装验证未通过。") + Localization.Message(installation.Message));
             }
             progress?.Invoke(Localization.Choose("Refreshing Library…", "正在刷新游戏库……"));
-            var item = new GameItem(replacement) { Installation = installation,
+            var item = new GameItem(replacement, _dataRoot) { Installation = installation,
                 Toggles = previous?.Toggles ?? new(),
                 Status = await replacement.ReadStatusAsync(installation), LoadedCheatVersion = release.Version };
             if (previous != null) Games[Games.IndexOf(previous)] = item;
@@ -165,7 +165,7 @@ public partial class MainWindow
             // A newly downloaded trainer must remain discoverable when game setup needs a retry.
             if (!transferred && previous == null && replacement != null)
             {
-                Games.Add(new GameItem(replacement) { Installation = discovered,
+                Games.Add(new GameItem(replacement, _dataRoot) { Installation = discovered,
                     LoadedCheatVersion = release.Version, Status = TrainerStatus.Offline(error.Message) });
                 transferred = true;
             }

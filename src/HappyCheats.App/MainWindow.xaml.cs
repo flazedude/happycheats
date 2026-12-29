@@ -12,6 +12,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HappyCheats.Core;
 using HappyCheats.Core.Updates;
@@ -34,6 +35,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private bool _controllerEnabled = true;
     private string _controllerLabel = "Connect an Xbox controller";
     private readonly bool _captureMode;
+    private readonly string _dataRoot;
     private bool _isolatedUpdates;
     private readonly HttpClient UpdateHttp;
     private readonly CancellationTokenSource _updateLifetime = new();
@@ -166,7 +168,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (!_isolatedUpdates) ClientErrorLog.Write("cheat-startup", error.Message);
         }
         UpdateHttp = _updateConfiguration?.CreateHttpClient() ?? new HttpClient();
-        _bundledCheatVersions = CheatStore.BundledVersions(dataRoot ?? AppContext.BaseDirectory);
+        _dataRoot = Path.GetFullPath(dataRoot ?? AppContext.BaseDirectory);
+        _bundledCheatVersions = CheatStore.BundledVersions(_dataRoot);
         if (!_isolatedUpdates)
         {
             try
@@ -180,7 +183,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var initialModules = ModuleCatalog.Create(dataRoot);
         if (_cheatStore != null) initialModules = _cheatStore.Load(initialModules, _bundledCheatVersions, UpdateLauncher.CurrentVersion,
             error => { _cheatLoadError = error; ClientErrorLog.Write("cheat-load", error); });
-        foreach (var module in initialModules) Games.Add(new GameItem(module));
+        foreach (var module in initialModules) Games.Add(new GameItem(module, _dataRoot));
         RefreshCheatVersions(loaded: true);
         InitializeComponent();
         if (!captureMode) WindowLayout.Attach(this);
@@ -1092,14 +1095,20 @@ public sealed class GameItem : INotifyPropertyChanged
     public string SearchText => Module.Definition.Name + " " + Localization.GameName(Module.Definition, "zh") + " " + Module.Definition.Id;
     public string Subtitle => Localization.Subtitle(Module.Definition);
     public string Initials => Module.Definition.Initials;
-    public string IconUri => GameArtwork.IconUri(Id).AbsoluteUri;
-    public string LogoUri => GameArtwork.LogoUri(Id).AbsoluteUri;
+    private BitmapSource? _icon, _logo;
+    private readonly string _dataRoot;
+    public BitmapSource Icon => _icon ??= GameArtwork.Icon(Module, _dataRoot);
+    public BitmapSource Logo => _logo ??= GameArtwork.Logo(Module, _dataRoot);
     public string HeroLine => Localization.GameDescription(Module.Definition);
     public string LibraryDetail => GameIsInstalled
         ? Localization.Choose($"{Module.Definition.Features.Count(f => f.Id != "disable_all")} controls · Installed", $"{Module.Definition.Features.Count(f => f.Id != "disable_all")} 项功能 · 游戏已安装")
         : Localization.Choose($"{Module.Definition.Features.Count(f => f.Id != "disable_all")} trainer controls", $"{Module.Definition.Features.Count(f => f.Id != "disable_all")} 项修改器功能");
     public Brush TileBrush => ThemeManager.Brush("RaisedBrush");
-    public GameItem(IGameModule module) => Module = module;
+    public GameItem(IGameModule module, string? dataRoot = null)
+    {
+        Module = module;
+        _dataRoot = dataRoot ?? AppContext.BaseDirectory;
+    }
     public event PropertyChangedEventHandler? PropertyChanged;
     public void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
 }

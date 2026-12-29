@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.Loader;
@@ -11,6 +12,21 @@ namespace HappyCheats.Core.Cheats;
 /// <summary>Versioned per-user modules survive client updates. Active receipts are signed catalogs.</summary>
 public sealed class CheatStore(string root, CheatFeedConfiguration trust)
 {
+    public const int MaximumArtworkBytes = 8 * 1024 * 1024;
+
+    /// <summary>Bound the PNG before publishing it or allocating a decoded bitmap.</summary>
+    public static bool HasValidArtworkHeader(Stream stream)
+    {
+        if (stream.Length is < 33 or > MaximumArtworkBytes) return false;
+        Span<byte> header = stackalloc byte[24];
+        stream.ReadExactly(header);
+        stream.Position = 0;
+        ReadOnlySpan<byte> pngHeader = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82];
+        return header[..16].SequenceEqual(pngHeader)
+            && BinaryPrimitives.ReadUInt32BigEndian(header[16..]) is > 0 and <= 4096
+            && BinaryPrimitives.ReadUInt32BigEndian(header[20..]) is > 0 and <= 4096;
+    }
+
     public string Root { get; } = Path.GetFullPath(root);
     public static string DefaultRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HappyCheats", "Cheats");
     private string Active(string id) => SafePath(Root, $"active/{id}.json");
@@ -135,9 +151,12 @@ public sealed class CheatStore(string root, CheatFeedConfiguration trust)
                 await download(archive).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 activity?.Invoke(new(CheatUpdateStage.VerifyingPackage));
-                VerifyArchive(archive, release);
-                activity?.Invoke(new(CheatUpdateStage.Extracting));
-                Extract(archive, stage, release.Id);
+                using (var input = File.OpenRead(archive))
+                {
+                    VerifyArchive(input, release);
+                    activity?.Invoke(new(CheatUpdateStage.Extracting));
+                    Extract(input, stage, release.Id);
+                }
                 activity?.Invoke(new(CheatUpdateStage.VerifyingModule));
                 var probe = LoadPackage(stage, release);
                 ReleaseModule(probe);
@@ -169,8 +188,23 @@ public sealed class CheatStore(string root, CheatFeedConfiguration trust)
 
     public static void VerifyArchive(string path, CheatRelease release)
     {
-        if (new FileInfo(path).Length != release.PackageSize || !Hash(path).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
+        using var input = File.OpenRead(path);
+        VerifyArchive(input, release);
+    }
+
+    private static void VerifyArchive(FileStream input, CheatRelease release)
+    {
+        if (input.Length != release.PackageSize || !Convert.ToHexString(SHA256.HashData(input)).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Cheat package size or SHA-256 failed. No fallback was attempted.");
+        input.Position = 0;
+    }
+
+    /// <summary>Returns an independent read-only stream for this loaded package's icon or logo, when supplied.</summary>
+    public static Stream? OpenArtwork(IGameModule module, string kind)
+    {
+        if (kind is not ("icon" or "logo")) return null;
+        var context = AssemblyLoadContext.GetLoadContext(module.GetType().Assembly) as ModuleContext;
+        return context?.OpenArtwork(kind);
     }
 
     public static void ReleaseModule(IGameModule module)
@@ -198,9 +232,9 @@ public sealed class CheatStore(string root, CheatFeedConfiguration trust)
         }
     }
 
-    private static void Extract(string archive, string stage, string id)
+    private static void Extract(Stream archive, string stage, string id)
     {
-        using var zip = ZipFile.OpenRead(archive);
+        using var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
         foreach (var entry in Entries(zip, id))
         {
             var path = SafePath(stage, "content/" + entry.FullName);
@@ -212,17 +246,31 @@ public sealed class CheatStore(string root, CheatFeedConfiguration trust)
 
     public static IGameModule LoadPackage(string directory, CheatRelease release)
     {
-        var archive = SafePath(directory, "package.zip");
+        // Keep the same read handle from signed hash verification through the last entry.
+        using var archive = File.OpenRead(SafePath(directory, "package.zip"));
         VerifyArchive(archive, release);
-        using var zip = ZipFile.OpenRead(archive);
+        using var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
         var content = SafePath(directory, "content");
         var libraries = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        var artwork = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var entry in Entries(zip, release.Id))
         {
             var path = SafePath(content, entry.FullName);
             if (!File.Exists(path) || new FileInfo(path).Length != entry.Length) throw new InvalidDataException("Installed cheat file is missing or changed: " + entry.FullName);
             using var expected = entry.Open(); using var actual = File.OpenRead(path);
-            if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(expected), SHA256.HashData(actual))) throw new InvalidDataException("Installed cheat file failed verification: " + entry.FullName);
+            byte[] expectedHash;
+            // Oversized optional images still undergo the normal integrity checks.
+            // Only bounded archive bytes can be displayed, never the mutable extracted copy.
+            if (entry.FullName is ("artwork/icon.png" or "artwork/logo.png") && entry.Length is > 0 and <= MaximumArtworkBytes)
+            {
+                var bytes = new byte[(int)entry.Length];
+                expected.ReadExactly(bytes);
+                if (expected.ReadByte() != -1) throw new InvalidDataException("Artwork exceeds its declared size.");
+                expectedHash = SHA256.HashData(bytes);
+                artwork.Add(entry.FullName, bytes);
+            }
+            else expectedHash = SHA256.HashData(expected);
+            if (!CryptographicOperations.FixedTimeEquals(expectedHash, SHA256.HashData(actual))) throw new InvalidDataException("Installed cheat file failed verification: " + entry.FullName);
             if (entry.FullName.StartsWith("lib/", StringComparison.Ordinal))
             {
                 if (entry.FullName.Count(c => c == '/') != 1 || !entry.FullName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Unexpected module library.");
@@ -231,7 +279,7 @@ public sealed class CheatStore(string root, CheatFeedConfiguration trust)
             }
         }
         if (!libraries.TryGetValue("HappyCheats.Core", out var main)) throw new InvalidDataException("Cheat module library is missing.");
-        var context = new ModuleContext(libraries);
+        var context = new ModuleContext(libraries, artwork);
         try
         {
             using var input = new MemoryStream(main);
@@ -263,8 +311,11 @@ public sealed class CheatStore(string root, CheatFeedConfiguration trust)
                 throw new InvalidDataException("Cheat module has incomplete feature metadata.");
     }
 
-    private sealed class ModuleContext(Dictionary<string, byte[]> libraries) : AssemblyLoadContext(isCollectible: true)
+    private sealed class ModuleContext(Dictionary<string, byte[]> libraries, Dictionary<string, byte[]> artwork) : AssemblyLoadContext(isCollectible: true)
     {
+        public Stream? OpenArtwork(string kind) => artwork.TryGetValue($"artwork/{kind}.png", out var bytes)
+            ? new MemoryStream(bytes.ToArray(), writable: false) : null;
+
         protected override Assembly? Load(AssemblyName name)
         {
             if (name.Name == typeof(IGameModule).Assembly.GetName().Name) return typeof(IGameModule).Assembly;

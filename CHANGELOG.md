@@ -2,7 +2,15 @@
 
 **[Download the latest release / 下载最新版本](https://github.com/flazedude/happycheats/releases/latest)** · [Home](README.md) · [中文首页](README.zh-CN.md)
 
-## Latest · 0.3.79
+## Latest · 0.3.80
+
+Library icons and game page logos now come from each trainer. After this one client upgrade, use **Library → Update** for new artwork. Includes Dearbnb 1.0.1 and Nomad Drive 1.0.3 with their existing in-game plugins.
+
+游戏库图标和详情页标志现由各修改器提供。本次升级客户端后，图片可随“游戏库 → 更新”中的单个修改器一起更新。已包含 Dearbnb 1.0.1 和 Nomad Drive 1.0.3，两款游戏的插件均保持不变。
+
+[English](docs/releases/0.3.80.en.txt) · [中文](docs/releases/0.3.80.zh.txt)
+
+## 0.3.79
 
 Dearbnb’s Steam icon and logo now appear offline in the Library and on its game page. All 22 trainers are unchanged.
 

@@ -157,7 +157,7 @@
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="item" CornerRadius="9" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" Padding="10,12"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="item" Property="Background" Value="{DynamicResource SelectionBrush}"/><Setter TargetName="item" Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="item" Property="Background" Value="{DynamicResource RaisedBrush}"/></Trigger><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="item" Property="BorderBrush" Value="{DynamicResource GoldBrush}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
           </Style></ListBox.ItemContainerStyle>
           <ListBox.ItemTemplate><DataTemplate><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <Border Width="40" Height="40" Background="{DynamicResource ArtworkBrush}" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center"><Image Source="{Binding IconUri}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="{Binding Name}"/></Border>
+            <Border Width="40" Height="40" Background="{DynamicResource ArtworkBrush}" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center"><Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="{Binding Name}"/></Border>
             <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap"/><TextBlock Text="{Binding LibraryDetail}" Foreground="{DynamicResource MutedBrush}" FontSize="10" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/></StackPanel>
             <Button x:Name="TrainerWarningButton" Grid.Column="2" Content="!" Tag="{Binding}" Click="TrainerWarningClicked"
                     Visibility="{Binding TrainerWarningVisibility}" Foreground="#FFFFFF" Background="#C52F3D" BorderBrush="#C52F3D"
@@ -220,7 +220,7 @@
               </StackPanel>
               <Border Grid.Column="1" VerticalAlignment="Center" Padding="8" Background="{DynamicResource ArtworkBrush}" CornerRadius="8">
                 <Border.Style><Style TargetType="Border"><Setter Property="Width" Value="156"/><Style.Triggers><DataTrigger Binding="{Binding IsCompactLayout}" Value="True"><Setter Property="Width" Value="112"/></DataTrigger></Style.Triggers></Style></Border.Style>
-                <Image Source="{Binding Selected.LogoUri}" Height="80" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="{Binding Selected.Name}"/>
+                <Image Source="{Binding Selected.Logo}" Height="80" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="{Binding Selected.Name}"/>
               </Border>
             </Grid>
           </Border>

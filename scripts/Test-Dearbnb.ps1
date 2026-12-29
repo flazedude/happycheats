@@ -6,7 +6,7 @@ $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 & dotnet run --project (Join-Path $root 'modules/dearbnb/tests') -c Release --no-launch-profile
 if ($LASTEXITCODE -ne 0) { throw 'Dearbnb offline fixtures failed.' }
 $payload = Join-Path $root 'payload/dearbnb'
-$version = (Get-Content (Join-Path $root 'modules/cheat-versions.json') -Raw | ConvertFrom-Json).dearbnb
+$version = ([xml](Get-Content (Join-Path $root 'modules/dearbnb/Dearbnb.Trainer.csproj') -Raw)).Project.PropertyGroup.Version
 $manifest = Get-Content (Join-Path $payload 'package.json') -Raw | ConvertFrom-Json
 $plugin = 'BepInEx/plugins/HappyCheats.Dearbnb/HappyCheats.Dearbnb.dll'
 if ($manifest.game_id -cne 'dearbnb' -or $manifest.steam_app_id -ne 4338180 -or $manifest.build_id -cne '27476004' -or

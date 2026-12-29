@@ -67,8 +67,7 @@ internal static class EldenRingUiChecks
         static bool Bilingual(string label) => label.Any(char.IsAsciiLetter) && label.Any(character => character is >= '\u3400' and <= '\u9fff');
         Check(definition.Features.Skip(4).All(f => Bilingual(f.Name) && Bilingual(f.Description)),
             "every independently added control needs English and Chinese metadata");
-        foreach (var uri in new[] { GameArtwork.IconUri(game.Id), GameArtwork.LogoUri(game.Id) }) {
-            var image = BitmapFrame.Create(uri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        foreach (var image in new[] { game.Icon, game.Logo }) {
             Check(image.PixelWidth > 0 && image.PixelHeight > 0, "bundled artwork did not load");
         }
 
