@@ -1,18 +1,18 @@
 # HappyCheats
 
-Windows 游戏修改器合集，内置 22 款游戏的修改器，支持中英双语和统一游戏内菜单。今后可通过游戏库签名目录添加新修改器。
+Windows 游戏修改器合集，内置 23 款游戏的修改器，支持中英双语和统一游戏内菜单。今后可通过游戏库签名目录添加新修改器。
 
 **[下载 HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [最新发行版](https://github.com/flazedude/happycheats/releases/latest) · [更新日志](CHANGELOG.md) · [English](README.md)
 
-## 最新版本 · 0.3.80
+## 最新版本 · 0.3.81
 
-本次升级客户端后，游戏库图标和游戏详情页标志可随[单个修改器](docs/individual-cheat-updates.md)一起更新，离线也能显示。[完整更新说明](docs/releases/0.3.80.zh.txt)
+游戏库中 **Z–A** 右侧的**更新**按钮会显示红色数字，统计可添加的新修改器和已安装游戏可用的修改器更新。点击即可查看[修改器列表](docs/individual-cheat-updates.md)。升级客户端请使用左下角的“客户端更新”。[完整更新说明](docs/releases/0.3.81.zh.txt)
 
 **客户端和修改器更新均优先从 JACK-NAS 下载。** HappyCheats 会同时检查各个官方更新源，选择通过验证的最新版本。如果 NAS 离线或尚未同步所需的更新包，客户端会依次尝试 JACK-PC、GPD-PC 和 GitHub。[更新源说明](docs/lan-updates.md)
 
-## 添加 RAILGRADE 修改器
+## RAILGRADE 设置
 
-请先关闭游戏，再选择“游戏库 → 更新 → RAILGRADE → 添加修改器”。[使用说明](docs/railgrade.md#中文说明)介绍了 Steam 构建 27142092 的七项功能和首次测试步骤。本实验性修改器需单独下载。
+已内置 RAILGRADE 1.0.0。请先关闭游戏，再选择“全部游戏 → RAILGRADE → 安装 / 更新”。[使用说明](docs/railgrade.md#中文说明)介绍了 Steam 构建 27142092 的七项实验性功能、首次测试步骤和旧版客户端的安装方法。
 
 ## Dearbnb 设置
 

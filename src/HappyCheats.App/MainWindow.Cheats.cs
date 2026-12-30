@@ -55,9 +55,14 @@ public partial class MainWindow
         var client = new CheatUpdateClient(UpdateHttp, _cheatConfiguration);
         client.ActivityChanged += activity => Dispatcher.InvokeAsync(() => _cheatWindow?.ReportCatalogActivity(activity));
         var check = await client.CheckAsync(_cheatStore.Root, _updateLifetime.Token);
-        _cheatCatalog = check.Catalog;
-        RefreshCheatVersions();
+        ApplyCheatCatalog(check.Catalog);
         return check;
+    }
+
+    internal void ApplyCheatCatalog(CheatCatalog? catalog)
+    {
+        _cheatCatalog = catalog;
+        RefreshCheatVersions();
     }
 
     private async Task CheckCheatsInBackgroundAsync()
@@ -68,11 +73,44 @@ public partial class MainWindow
         catch (Exception error) { ClientErrorLog.Write("cheat-version-check", error.Message); }
     }
 
+    private IReadOnlyDictionary<string, string>? _installedCheatVersions;
+    public int CheatUpdateCount { get; private set; }
+    public string CheatUpdateBadgeLabel => CheatUpdateCount > 99 ? "99+" : CheatUpdateCount.ToString();
+    public Visibility CheatUpdateBadgeVisibility => CheatUpdateCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public string CheatUpdateHint => CheatUpdateCount switch
+    {
+        0 => Localization.Choose("Check for new trainers and updates", "检查新修改器和可用更新"),
+        1 => Localization.Choose("1 new or updated trainer available", "有 1 款修改器可添加或更新"),
+        _ => Localization.Choose($"{CheatUpdateCount} new or updated trainers available", $"有 {CheatUpdateCount} 款修改器可添加或更新")
+    };
+
+    private void RefreshCheatUpdateBadge()
+    {
+        var count = 0;
+        if (_cheatCatalog != null && _installedCheatVersions != null)
+        {
+            // Count the entire Library, independent of search, sidebar filters and per-game dialogs.
+            var games = Games.ToDictionary(game => game.Id);
+            foreach (var release in _cheatCatalog.Games)
+            {
+                var row = CheatUpdateRow.ForRelease(release, games.GetValueOrDefault(release.Id), _installedCheatVersions, _bundledCheatVersions);
+                if (row?.IsUpdate == true) count++;
+            }
+        }
+        if (count == CheatUpdateCount) return;
+        CheatUpdateCount = count;
+        Notify(nameof(CheatUpdateCount));
+        Notify(nameof(CheatUpdateBadgeLabel));
+        Notify(nameof(CheatUpdateBadgeVisibility));
+        Notify(nameof(CheatUpdateHint));
+    }
+
     private void RefreshCheatVersions(bool loaded = false)
     {
         try
         {
             var installed = _cheatStore?.InstalledVersions(_bundledCheatVersions) ?? _bundledCheatVersions;
+            _installedCheatVersions = installed;
             foreach (var game in Games)
             {
                 if (loaded) game.LoadedCheatVersion = installed.GetValueOrDefault(game.Id);
@@ -80,6 +118,7 @@ public partial class MainWindow
                 game.AvailableCheatVersion = _cheatCatalog?.Games.SingleOrDefault(x => x.Id == game.Id)?.Version;
                 game.Changed();
             }
+            RefreshCheatUpdateBadge();
         }
         catch (Exception error) { _cheatLoadError = error.Message; ClientErrorLog.Write("cheat-version-inventory", error.Message); }
     }

@@ -87,7 +87,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public bool CanManage => !_busy;
     public string ClientVersionLabel => "HappyCheats  /  " + UpdateLauncher.CurrentVersion;
     public string CheatUpdateLabel => Localization.Choose("Update", "更新");
-    public string CheatUpdateHint => Localization.Choose("Check trainer updates for installed games", "检查已安装游戏的修改器更新");
     public Visibility UpdateBadgeVisibility => _availableRelease == null ? Visibility.Collapsed : Visibility.Visible;
     public string UpdateBadgeLabel => _updates?.Staged != null ? Localization.Choose("RESTART", "重启安装")
         : _updates?.State == BackgroundUpdateState.Downloading ? Localization.Choose("DOWNLOADING", "下载中") : Labels["newUpdate"];
@@ -205,7 +204,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         SetLibrarySort(_paths.GetValueOrDefault("__library_sort", "az"), persist: false);
         // WPF may defer binding ItemsSource until the window is shown.
         if (AllGames) Library.SelectedIndex = 0;
-        Activated += (_, _) => { if (_initialized && !_busy && InstalledOnly) RefreshLibrary(); };
+        Activated += (_, _) =>
+        {
+            if (!_initialized || _busy) return;
+            RefreshCheatUpdateBadge();
+            if (InstalledOnly) RefreshLibrary();
+        };
         _pollTimer.Tick += async (_, _) => await PollAsync();
         _controllerTimer.Tick += async (_, _) => await PollControllerAsync();
         Closing += (_, e) => { if (_installingUpdate && !_updateHandoff) { e.Cancel = true; _updateWindow?.Activate(); } };
@@ -531,7 +535,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 var discovered = await game.Module.DiscoverAsync(installation.Directory);
                 if (_busy || epoch != _controlEpoch) return;
                 game.Installation = discovered; installation = discovered; game.Changed();
-                if (InstalledOnly && !game.GameIsInstalled) { RefreshLibrary(); return; }
+                if (!game.GameIsInstalled)
+                {
+                    RefreshCheatUpdateBadge();
+                    if (InstalledOnly) { RefreshLibrary(); return; }
+                }
             }
             var previous = game.Status;
             game.Toggles.Observe(game.Module.Definition.Features, previous);
@@ -617,6 +625,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private async Task DiscoverAsync(GameItem game, string? directory = null)
     {
         game.Installation = await game.Module.DiscoverAsync(directory);
+        RefreshCheatUpdateBadge();
         RefreshLibrary();
         game.Status = game.Installation.IsInstalled ? await game.Module.ReadStatusAsync(game.Installation) : TrainerStatus.Offline(game.Installation.Message);
         game.Toggles.Observe(game.Module.Definition.Features, game.Status);

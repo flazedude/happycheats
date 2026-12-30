@@ -148,6 +148,12 @@
                          AutomationProperties.Name="{Binding Labels[sortDescending]}" AutomationProperties.HelpText="{Binding Labels[sortHint]}"/>
             <Button x:Name="CheatUpdatesButton" Grid.Column="3" Content="{Binding CheatUpdateLabel}" Click="CheatUpdatesClicked" Margin="4,0,0,0"
                     Padding="5,3" FontSize="10" MinHeight="44" ToolTip="{Binding CheatUpdateHint}" AutomationProperties.Name="{Binding CheatUpdateHint}"/>
+            <Border x:Name="CheatUpdateBadge" Grid.Column="3" Visibility="{Binding CheatUpdateBadgeVisibility}"
+                    IsHitTestVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-4,0"
+                    Background="#C91F35" CornerRadius="9" MinWidth="18" Height="18" Padding="4,0">
+              <TextBlock x:Name="CheatUpdateBadgeText" Text="{Binding CheatUpdateBadgeLabel}" FontSize="11" FontWeight="Bold"
+                         Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
           </Grid>
         </Grid>
         <ListBox x:Name="Library" Grid.Row="3" ItemsSource="{Binding Games}" SelectionChanged="GameSelected" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource InkBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="False" ScrollViewer.PanningMode="VerticalOnly" Padding="0">

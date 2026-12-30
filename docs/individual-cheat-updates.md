@@ -6,9 +6,13 @@ HappyCheats **0.3.65** introduces independently versioned game packages. This is
 
 ## Using the client
 
+From **0.3.81**, look for the red number on **Update / 更新** beside **Z–A**. It counts new trainers missing from the Library, even if their games have yet to be detected, plus newer trainer versions for installed games. HappyCheats checks the signed catalog at startup, every 30 minutes and when you open **Update** or select **Check for updates**.
+
+Opening the list leaves the count intact. Each verified addition or update reduces the count, and the number disappears at zero. If a downloaded trainer still needs setup, **Finish update / 完成更新** remains available without adding to the count.
+
 From **0.3.70**, Library **Update** also lists signed catalog trainers absent from this client's Library. Click **Add trainer / 添加修改器** with the game closed. The client verifies the package, loads the new module, finds the game and installs its trainer in one operation. No placeholder Library entry or first-add script is required. Unknown trainers are offered even before their game folder can be detected; a missing folder, running game or setup failure leaves the downloaded trainer in Library with a retryable **Finish update** entry. Use Library's Find in Steam / Browse folder when needed, then retry. A newer client requirement is shown as an actionable error before download. No game is launched or closed automatically.
 
-From **0.3.68**, the trainer update list shows only newer packages for games found on this PC, plus unfinished updates that need setup retried. Current or older packages and absent games are omitted in both the normal and game-focused views. Verified installations leave the list. **Finish update / 完成更新** retries downloaded setup; use **Install / update** on the game's Library page for ordinary current-trainer setup or repair. The empty state explains that no installed games need trainer updates.
+For trainers already in the Library, **0.3.68** introduced filtering by game installation and package version. The list offers newer packages for games found on this PC and keeps unfinished updates available for retry. Verified installations leave the list. Use **Install / update** on the game's Library page for ordinary setup or repair.
 
 From **0.3.67**, close the affected game and click **Update / 更新**. One operation downloads and verifies the signed package, repairs its cache when needed, loads that game's module and installs/repairs the trainer through its existing installer. Installation verifies before completion is reported. There is no separate Repair or Reload library step. If setup fails, the same action retries it. Missing game folders can be selected through Library's Find in Steam / Browse folder controls. Unsupported game builds still require a compatible trainer release. Elden Ring's live Connect action remains explicit after offline launch.
 

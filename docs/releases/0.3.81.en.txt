@@ -1,0 +1,9 @@
+HappyCheats 0.3.81 — Trainer notifications
+
+Look for a red number on Update beside Z–A in the Library. It counts trainers you can add and newer trainer versions for installed games. HappyCheats verifies the catalog at startup, every 30 minutes and when you check manually.
+
+Opening the list keeps the count visible. After a verified download, any remaining setup stays under Finish update without adding to the count. The number disappears at zero. Use Updates at the bottom left for client upgrades.
+
+All 23 trainers are bundled, including RAILGRADE 1.0.0. Close the game, then choose All games → RAILGRADE → Install / update.
+
+Offline checks used simulated trainer additions and updates. No game was launched. Live gameplay and physical controller input remain untested.

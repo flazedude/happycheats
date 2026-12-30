@@ -1,10 +1,11 @@
 # RAILGRADE trainer 1.0.0
 
-Supports [RAILGRADE on Steam](https://store.steampowered.com/app/1355090/) for Windows, build **27142092**. The trainer requires HappyCheats **0.3.70 or later**. Trainer artwork appears from 0.3.80 onward. This is an independent package. The 0.3.80 standalone client still has its original 22 bundled games.
+Supports [RAILGRADE on Steam](https://store.steampowered.com/app/1355090/) for Windows, build **27142092**. HappyCheats **0.3.81** bundles RAILGRADE 1.0.0. Trainer artwork appears from 0.3.80 onward.
 
 ## Setup
 
-1. Close RAILGRADE. In HappyCheats, choose **Library → Update** beside Sort, then **RAILGRADE → Add trainer**. If Steam discovery misses the game, select its installation folder in the Library and retry **Finish update**.
+1. Close RAILGRADE. In HappyCheats **0.3.81 or later**, choose **All games → RAILGRADE → Install / update**. If Steam discovery misses the game, use **Browse folder** to select the game's installation folder first.
+   On **0.3.70–0.3.80**, choose **Library → Update** beside **Z–A**, then **RAILGRADE → Add trainer**. If setup stops after download, select the game folder in the Library and retry **Finish update**.
 2. Leave HappyCheats open, select RAILGRADE, start the game normally and load a mission. Wait for the mission connection. Use the client or the [shared menu](in-game-menu.md) in windowed or borderless mode.
 3. Press **Ctrl+Del** or, with Xbox shortcuts enabled, hold **Menu for 350 ms and tap RB**. Use the mouse and keyboard for the menu controls.
 
@@ -39,7 +40,11 @@ Offline checks cover the executable identity, installer ownership and rollback, 
 
 ## 中文说明
 
-适用于 Windows Steam 构建 **27142092**。关闭游戏，在 HappyCheats 0.3.70 或更高版本的“游戏库 → 更新”中找到 RAILGRADE，选择“添加修改器”。保持客户端运行，进入带计时的备用关卡。在窗口或无边框模式下按 **Ctrl+Del**，或启用 Xbox 快捷键后按住 **Menu 350 毫秒再点按 RB**，用键盘和鼠标操作菜单。
+适用于 Windows Steam 构建 **27142092**。请先关闭游戏。HappyCheats **0.3.81** 起已内置修改器，选择“全部游戏 → RAILGRADE → 安装 / 更新”。如未检测到游戏，先点击“选择文件夹”并选中游戏安装目录。
+
+使用 **0.3.70–0.3.80** 时，点击游戏库中 **Z–A** 右侧的“更新”，找到 RAILGRADE，选择“添加修改器”。如下载后未能安装，请先在游戏库中指定游戏目录，再点击“完成更新”。
+
+保持客户端运行，进入带计时的备用关卡。在窗口或无边框模式下按 **Ctrl+Del**，或启用 Xbox 快捷键后按住 **Menu 350 毫秒再点按 RB**，用键盘和鼠标操作菜单。
 
 “暂停计时”只冻结任务计时，列车继续运行。“暂停模拟”会停止列车和生产。加速请先选择 2、3 或 5 倍，再打开开关。资金可单次设置为 0 至 100,000,000 的整数。开启“无限资金”后，资金低于 100 万时自动补足。先选择项目再使用“完成研究”。
 

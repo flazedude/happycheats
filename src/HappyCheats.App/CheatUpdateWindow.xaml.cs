@@ -94,19 +94,10 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
         {
             if (_gameId != null && release.Id != _gameId) continue;
             games.TryGetValue(release.Id, out var game);
-            var missingFromLibrary = game == null;
-            var pendingAddition = !_bundled.ContainsKey(release.Id) && installed.ContainsKey(release.Id)
-                && (game == null || !game.GameIsInstalled || game.Installation?.TrainerInstalled != true);
-            if (game != null && !game.GameIsInstalled && !pendingAddition && !_unfinished.Contains(release.Id + "/" + release.Version)) continue;
-            var name = game?.Name ?? release.Name;
-            _names[release.Id] = name;
-            var current = installed.GetValueOrDefault(release.Id);
-            if (game != null && (current == null || TrainerVersionWarning.Newer(game.LoadedCheatVersion, current))) current = game.LoadedCheatVersion;
-            // A downloaded receipt alone does not mean setup in the game finished.
-            var pending = (_unfinished.Contains(release.Id + "/" + release.Version) || game?.NeedsCheatReload == true || pendingAddition || missingFromLibrary && current != null)
-                && (current == null || ReleaseVersion.Parse(release.Version).CompareTo(ReleaseVersion.Parse(current)) >= 0);
-            var row = new CheatUpdateRow(release.Id, name, current, release, pending, missingFromLibrary);
-            if (row.IsUpdate || pending) Rows.Add(row);
+            var row = CheatUpdateRow.ForRelease(release, game, installed, _bundled, _unfinished.Contains(release.Id + "/" + release.Version));
+            if (row == null) continue;
+            _names[release.Id] = row.Name;
+            Rows.Add(row);
         }
     }
 
@@ -277,6 +268,23 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
 
 public sealed record CheatUpdateRow(string Id, string Name, string? InstalledVersion, CheatRelease? Release, bool PendingSetup = false, bool NewTrainer = false)
 {
+    // Use the same version and game discovery rules in the Library badge and the updates window.
+    internal static CheatUpdateRow? ForRelease(CheatRelease release, GameItem? game, IReadOnlyDictionary<string, string> installed,
+        IReadOnlyDictionary<string, string> bundled, bool unfinished = false)
+    {
+        var current = installed.GetValueOrDefault(release.Id);
+        var gameInstalled = game?.GameIsInstalled == true;
+        var pendingAddition = current != null && !bundled.ContainsKey(release.Id)
+            && (!gameInstalled || game?.Installation?.TrainerInstalled != true);
+        if (game != null && !gameInstalled && !pendingAddition && !unfinished) return null;
+        if (game != null && (current == null || TrainerVersionWarning.Newer(game.LoadedCheatVersion, current))) current = game.LoadedCheatVersion;
+        // A downloaded receipt alone does not mean setup in the game finished.
+        var pending = (unfinished || game?.NeedsCheatReload == true || pendingAddition || game == null && current != null)
+            && (current == null || ReleaseVersion.Parse(release.Version).CompareTo(ReleaseVersion.Parse(current)) >= 0);
+        var row = new CheatUpdateRow(release.Id, game?.Name ?? release.Name, current, release, pending, game == null);
+        return row.IsUpdate || pending ? row : null;
+    }
+
     public bool IsUpdate => Release != null && (InstalledVersion == null || ReleaseVersion.Parse(Release.Version).CompareTo(ReleaseVersion.Parse(InstalledVersion)) > 0);
     public string Versions => Localization.Choose($"Current: {InstalledVersion ?? "Not installed"}   ·   Available: {Release?.Version ?? "Check for updates"}",
         $"当前版本：{InstalledVersion ?? "未安装"}   ·   可用版本：{Release?.Version ?? "请检查更新"}")

@@ -1,18 +1,18 @@
 # HappyCheats
 
-A Windows trainer library with 22 bundled games, English / 中文, and one shared in-game menu. Add future trainers through the signed Library catalog.
+A Windows trainer library with 23 bundled games, English / 中文, and one shared in-game menu. Add future trainers through the signed Library catalog.
 
 **[Download HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [Latest release](https://github.com/flazedude/happycheats/releases/latest) · [Changelog](CHANGELOG.md) · [中文说明](README.zh-CN.md)
 
-## Latest version · 0.3.80
+## Latest version · 0.3.81
 
-Install this client update once. From here on, each [trainer update](docs/individual-cheat-updates.md) can supply its own Library icon and game page logo. Both work offline. [Full release notes](docs/releases/0.3.80.en.txt)
+The red number on **Update** beside **Z–A** counts new trainers you can add and newer trainer versions for installed games. Open it to see [available trainers](docs/individual-cheat-updates.md). The bottom-left **Updates** button handles client upgrades. [Full release notes](docs/releases/0.3.81.en.txt)
 
 **JACK-NAS is the first download source** for client and trainer updates. HappyCheats checks all official sources in parallel and chooses the newest verified version. If the NAS is offline or lacks that package, it tries JACK-PC, GPD-PC, then GitHub. [How update sources work](docs/lan-updates.md)
 
-## Add RAILGRADE
+## RAILGRADE setup
 
-Close the game and choose **Library → Update → RAILGRADE → Add trainer**. The [RAILGRADE guide](docs/railgrade.md) covers Steam build 27142092, all seven controls and a first playtest. This experimental trainer downloads separately from the starter EXE.
+RAILGRADE 1.0.0 is included. Close the game and choose **All games → RAILGRADE → Install / update**. The [RAILGRADE guide](docs/railgrade.md) covers Steam build 27142092, all seven experimental controls, the first playtest and setup on older clients.
 
 ## Dearbnb setup
 

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using System.Windows.Media;
@@ -9,6 +10,7 @@ using System.Windows.Media.Imaging;
 using System.IO;
 using HappyCheats.App;
 using HappyCheats.Core;
+using HappyCheats.Core.Cheats;
 using HappyCheats.TestSupport;
 
 namespace HappyCheats.App.Tests;
@@ -24,6 +26,7 @@ internal static class CheatUpdateUiChecks
         Check(update.IsEnabled && Grid.GetColumn(update)==3 && update.ActualHeight>=44,"Library update button is missing, disabled or not beside Sort");
         CheckWarnings(main, update, Check, artifacts);
         CheckFiltering(main, Check);
+        CheckBadge(main, update, Check, artifacts);
         CheckNewTrainers(main, Check);
         main.SetLanguage("en",false);
         using var fixture=new CheatFixture();
@@ -283,6 +286,70 @@ internal static class CheatUpdateUiChecks
         finally { window.Close(); SynchronizationContext.SetSynchronizationContext(context); }
     }
 
+    private static CheatCatalog VerifiedCatalog(CheatFixture fixture) =>
+        CheatSigning.Verify(fixture.Proof(), fixture.Configuration.PublicKeyPem, fixture.Configuration.Channel);
+
+    private static void CheckBadge(MainWindow main, Button update, Action<bool,string> check, string? artifacts)
+    {
+        using var fixture = new CheatFixture();
+        var badge = (Border)main.FindName("CheatUpdateBadge");
+        var text = (TextBlock)main.FindName("CheatUpdateBadgeText");
+        var width = main.Width;
+        var theme = ThemeManager.IsLight ? "light" : "dark";
+        var language = Localization.Language;
+        long revision = 0;
+        void Present(int count)
+        {
+            var entries = Enumerable.Range(1, count).Select(index => fixture.Release with
+            {
+                Id = $"future-game-{index}",
+                PackageUrl = fixture.Release.PackageUrl.Replace("future-game", $"future-game-{index}")
+            }).ToArray();
+            var proof = CheatSigning.Sign(new CheatCatalog { Revision = ++revision, Games = entries }, fixture.Key.ExportPkcs8PrivateKeyPem());
+            main.ApplyCheatCatalog(CheatSigning.Verify(proof, fixture.Configuration.PublicKeyPem, fixture.Configuration.Channel));
+            main.UpdateLayout();
+            check(main.CheatUpdateCount == count && badge.IsVisible == (count > 0), $"badge visibility or count is wrong for {count} new trainers");
+            if (count == 0) return;
+            check(text.Text == (count > 99 ? "99+" : count.ToString()), "incorrect badge text");
+            check(main.CheatUpdateHint.Contains(count.ToString()) && Equals(update.ToolTip, main.CheatUpdateHint)
+                && AutomationProperties.GetName(update) == main.CheatUpdateHint, "Update lacks the full accessible count");
+        }
+        try
+        {
+            check(main.CheatUpdateCount == 0 && badge.Visibility == Visibility.Collapsed, "badge appeared before a signed catalog check");
+            Present(0);
+            foreach (var (size, color, lang) in new[] { (1180, "dark", "en"), (800, "light", "zh") })
+            {
+                main.Width = size;
+                main.SetTheme(color, false);
+                main.SetLanguage(lang, false);
+                main.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                main.UpdateLayout();
+                var buttonWidth = update.ActualWidth;
+                Present(1);
+                check(main.CheatUpdateHint.Contains(lang == "en" ? "trainer" : "修改器", StringComparison.OrdinalIgnoreCase), "Update hint did not change language");
+                check(badge.Background is SolidColorBrush red && red.Color.R > red.Color.G && red.Color.R > red.Color.B,
+                    "Update badge is not red");
+                if (artifacts != null) Capture(main, artifacts, $"trainer-badge-{color}-{lang}.png");
+                Present(2);
+                Present(100);
+                var bounds = badge.TransformToVisual(update).TransformBounds(new Rect(badge.RenderSize));
+                check(bounds.IntersectsWith(new Rect(update.RenderSize)) && !badge.IsHitTestVisible && update.IsEnabled
+                    && update.ActualWidth == buttonWidth && update.ActualHeight >= 44, "badge moved, blocked or resized Library Update");
+                check(text.ActualWidth > 0 && text.ActualWidth <= badge.ActualWidth, "large badge count does not fit");
+                Present(0);
+            }
+        }
+        finally
+        {
+            main.ApplyCheatCatalog(null);
+            main.Width = width;
+            main.SetTheme(theme, false);
+            main.SetLanguage(language, false);
+            main.UpdateLayout();
+        }
+    }
+
     private static void CheckNewTrainers(MainWindow main, Action<bool,string> check)
     {
         var context=SynchronizationContext.Current;
@@ -304,8 +371,11 @@ internal static class CheatUpdateUiChecks
                 var window=Create();
                 try
                 {
+                    main.ApplyCheatCatalog(VerifiedCatalog(fixture));
+                    check(main.CheatUpdateCount == 1, "catalog-only trainer was missing from the badge");
                     var task=window.CheckAsync();Pump(()=>task.IsCompleted);
                     check(window.Rows.Count==1 && window.Error.Length==0,"unknown signed trainer was filtered out");
+                    check(main.CheatUpdateCount == 1, "checking the available trainer dismissed the badge");
                     var row=window.Rows.Single();
                     check(row.InstalledVersion==null && row.ActionLabel==Localization.Choose("Add trainer","添加修改器"),"new trainer is mislabeled as an update");
                     foreach(var language in new[]{"en","zh"}) {
@@ -315,6 +385,7 @@ internal static class CheatUpdateUiChecks
                     window.FocusGame("future-game");check(window.WindowTitle.Contains("Future Game"),"new trainer lacks its catalog title");
                     task=window.InstallAsync(row);Pump(()=>task.IsCompleted);
                     check(main.Games.Count(x=>x.Id=="future-game")==1,"new trainer was not added exactly once");
+                    check(main.CheatUpdateCount == 0, "already added trainer still contributed to the badge during " + scenario);
                     var addedGame = main.Games.Single(x => x.Id == "future-game");
                     check(ArtworkChecks.Matches(addedGame.Icon, icon) && ArtworkChecks.Matches(addedGame.Logo, logo),
                         $"new trainer artwork was lost during {scenario}");
@@ -338,7 +409,11 @@ internal static class CheatUpdateUiChecks
                 }
             }
         }
-        finally{SynchronizationContext.SetSynchronizationContext(context);}
+        finally
+        {
+            main.ApplyCheatCatalog(null);
+            SynchronizationContext.SetSynchronizationContext(context);
+        }
     }
 
     private static BitmapSource Swatch(Color color) => BitmapSource.Create(32, 32, 96, 96, PixelFormats.Bgra32, null,
@@ -384,10 +459,13 @@ internal static class CheatUpdateUiChecks
         void Update(string version, byte[]? icon, byte[]? logo)
         {
             fixture.PreparePackage(version, icon, logo);
+            main.ApplyCheatCatalog(VerifiedCatalog(fixture));
+            check(main.CheatUpdateCount == 1, "newer package for an installed game did not set the badge");
             var task = window.CheckAsync(); Pump(() => task.IsCompleted);
             check(window.Rows.Count == 1 && window.Rows.Single().IsUpdate, $"missing trainer update {version}: " + window.Error);
             task = window.InstallAsync(window.Rows.Single()); Pump(() => task.IsCompleted);
             check(window.Error.Length == 0 && window.Rows.Count == 0, $"failed to apply trainer {version}: " + window.Error);
+            check(main.CheatUpdateCount == 0, "completed trainer update did not clear the badge");
         }
         try
         {
@@ -406,6 +484,9 @@ internal static class CheatUpdateUiChecks
             check(ArtworkChecks.Matches(GameArtwork.Icon(last.Module, fixture.Root), originalLogo) &&
                 ArtworkChecks.Matches(GameArtwork.Logo(last.Module, fixture.Root), originalIcon),
                 "optional artwork did not fall back to the matching bundled images");
+            fixture.PreparePackage("0.9.0", null, null);
+            main.ApplyCheatCatalog(VerifiedCatalog(fixture));
+            check(main.CheatUpdateCount == 0, "older catalog package raised an update badge");
         }
         finally { library.SelectedItem = selected; }
     }

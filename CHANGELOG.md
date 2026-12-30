@@ -2,7 +2,15 @@
 
 **[Download the latest release / 下载最新版本](https://github.com/flazedude/happycheats/releases/latest)** · [Home](README.md) · [中文首页](README.zh-CN.md)
 
-## Latest · 0.3.80
+## Latest · 0.3.81
+
+The red number on **Library → Update** counts new trainers and available trainer updates for installed games. Both complete downloads now bundle 23 trainers, including [RAILGRADE 1.0.0](docs/railgrade.md).
+
+“游戏库 → 更新”按钮上的红色数字显示可添加的新修改器和已安装游戏可用的修改器更新总数。两种完整安装包均内置 23 款修改器，包括 [RAILGRADE 1.0.0](docs/railgrade.md#中文说明)。
+
+[English](docs/releases/0.3.81.en.txt) · [中文](docs/releases/0.3.81.zh.txt)
+
+## 0.3.80
 
 Library icons and game page logos now come from each trainer. After this one client upgrade, use **Library → Update** for new artwork. Includes Dearbnb 1.0.1 and Nomad Drive 1.0.3 with their existing in-game plugins.
 
