@@ -6,6 +6,7 @@ public static class ModuleCatalog
     {
         new BuilderSimulatorModule(baseDirectory ?? AppContext.BaseDirectory),
         new DearbnbModule(baseDirectory ?? AppContext.BaseDirectory),
+        new RailgradeModule(baseDirectory ?? AppContext.BaseDirectory),
         new LivinCreamModule(baseDirectory ?? AppContext.BaseDirectory),
         new SurvivalLogModule(baseDirectory ?? AppContext.BaseDirectory),
         new NomadDriveModule(baseDirectory ?? AppContext.BaseDirectory),

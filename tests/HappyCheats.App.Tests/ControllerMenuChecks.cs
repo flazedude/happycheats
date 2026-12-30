@@ -48,6 +48,7 @@ internal static class ControllerMenuChecks
             var catalog = main.Games.ToArray();
             Check(catalog.Any(game => game.Id == "builder-simulator"), "Builder Simulator must use the shared controller path");
             Check(catalog.Any(game => game.Id == "dearbnb"), "Dearbnb must use the shared controller path");
+            Check(catalog.Any(game => game.Id == "railgrade"), "RAILGRADE must use the shared controller path");
             Check(catalog.Any(game => game.Id == "livin-cream"), "Livin Cream must use the shared controller path");
             foreach (var language in new[] { "en", "zh" })
             {

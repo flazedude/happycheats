@@ -1,0 +1,9 @@
+RAILGRADE 1.0.0 for Windows Steam build 27142092
+
+Close RAILGRADE and choose Library → Update → RAILGRADE → Add trainer in HappyCheats 0.3.70 or newer. Keep HappyCheats open and load a mission. Use the client or press Ctrl+Del in windowed or borderless mode.
+
+Freeze the mission timer while trains run, reset the timer, pause the simulation or select 2×, 3× or 5× game speed. Set mission money once or keep at least 1,000,000. Finish research completes the selected project once.
+
+Disable all stops ongoing effects. It cannot undo a timer reset, money changes or research. Autosaves can retain changes. Try a spare mission first.
+
+Experimental. The Steam executable, trainer package, installer, simulated controls and shared menu were checked offline. Game startup, live effects and physical controller input remain unverified.

@@ -8,6 +8,7 @@ Each PNG must be non-empty, at most 8 MiB, and no larger than 4096 × 4096 pixel
 
 | Module | Steam app | Icon source | Logo source |
 | --- | --- | --- | --- |
+| `railgrade` | [RAILGRADE](https://store.steampowered.com/app/1355090/) | Original 256×256 PNG in the [Steam shortcut icon](https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/1355090/a255e6b6b3f30810e2c7aeab11c2d6d7d67e9ff5.ico) | Local `appcache/librarycache/1355090/logo.png` |
 | `dearbnb` | [Dearbnb](https://store.steampowered.com/app/4338180/) | Original 256×256 PNG in `steam/games/0a6337cd5d9de6c03b224934d65c2f3330865ec4.ico` | Local `appcache/librarycache/4338180/942047fdc566b61a8b8813b7bd0a82cde9df80fa/logo.png` |
 | `chinese-parents` | [Chinese Parents](https://store.steampowered.com/app/736190/) | Local `steam/games/39b171aa02801a94d02bd3d1b375678a688b1488.ico` | Local `appcache/librarycache/736190/logo.png` |
 | `onimusha` | [Onimusha: Way of the Sword](https://store.steampowered.com/app/2638890/) | [Steam shortcut icon](https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/2638890/5eb7d3081d17f214b5b3c557933840c340814caa.ico) | [Steam library logo](https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2638890/b67dd8218970ed7fc90ae774bbfe47c237ceaccc/logo.png) |
@@ -16,7 +17,7 @@ Each PNG must be non-empty, at most 8 MiB, and no larger than 4096 × 4096 pixel
 | `stardew` | [Stardew Valley](https://store.steampowered.com/app/413150/) | Local `steam/games/913064b27b4b25e2c03cbd261a8b03fd67da693c.ico` | Local `appcache/librarycache/413150/logo.png` |
 | `dawnwalker` | [The Blood of Dawnwalker](https://store.steampowered.com/app/3751260/) | [Steam shortcut icon](https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/3751260/c9691197a229bd4a304c01a6afc6704d02c85bf7.ico) | [Steam library logo](https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3751260/ff879d3360b28fea99280726bac7210110646575/logo.png) |
 
-Local source paths are relative to the Steam installation directory. Remote asset hashes were verified against the installed Steam client's `appcache/appinfo.vdf` game metadata.
+Local source paths are relative to the Steam installation directory. Remote asset hashes were verified against the installed Steam client's game metadata in `appcache/appinfo.vdf` or, for RAILGRADE, `appcache/appinfo/appinfo_ae.vdf`.
 
 The original collection began on 26 September 2026. The icons use Steam shortcut ICO frames or cached game images converted without resizing. The transparent Steam library logos are unchanged. The ASTRONEER wordmark is white and intended for a dark background.
 

@@ -10,6 +10,10 @@ Install this client update once. From here on, each [trainer update](docs/indivi
 
 **JACK-NAS is the first download source** for client and trainer updates. HappyCheats checks all official sources in parallel and chooses the newest verified version. If the NAS is offline or lacks that package, it tries JACK-PC, GPD-PC, then GitHub. [How update sources work](docs/lan-updates.md)
 
+## Add RAILGRADE
+
+Close the game and choose **Library → Update → RAILGRADE → Add trainer**. The [RAILGRADE guide](docs/railgrade.md) covers Steam build 27142092, all seven controls and a first playtest. This experimental trainer downloads separately from the starter EXE.
+
 ## Dearbnb setup
 
 **[Dearbnb](docs/dearbnb.md)** is included. Close the game, select Dearbnb and choose **Install / update**. After loading your game, **Add money** gives you $100,000 by default. You can set another amount, increase an active quest's budget, add skill points or advance one rank. Each click applies once and the game may save the change.

@@ -64,6 +64,9 @@ internal static class GameOverlayChecks
             main.SetTheme("dark", persist: false);
             Check(catalog.Any(module => module.Definition.Id == "livin-cream"), "Livin Cream must use the shared menu regression");
             Check(catalog.Any(module => module.Definition.Id == "dearbnb"), "Dearbnb must use the shared menu regression");
+            Check(catalog.Any(module => module.Definition.Id == "railgrade" && module.Definition.AppId == "1355090"
+                && module.GameExecutables.Contains("Railgrade/Binaries/Win64/Railgrade-Win64-Shipping.exe")),
+                "RAILGRADE must target the Steam shipping executable for the shared menu");
             Check(catalog.Count >= 20 && catalog.Select(module => module.Definition.Id).Distinct().Count() == catalog.Count,
                 "the complete catalog must have unique game IDs");
             Check(typeof(MainWindow).GetFields(Private).Any(field => field.FieldType == typeof(GameOverlay)),
