@@ -1,0 +1,7 @@
+Elden Ring 1.0.6 • Offline connection fix
+
+Fixes “Elden Ring runtime type does not match this profile” when you select Connect trainer on Steam build 25827938 (1.17.2). The trainer now verifies the full runtime names of the world and session managers. Offline, anti-cheat, file and local character checks remain in place.
+
+Close Elden Ring, then choose Library → Update beside Sort and update Elden Ring. Use Offline launch, load your character and select Connect trainer. Requires HappyCheats 0.3.69 or newer. The client EXE and all 36 controls are unchanged.
+
+A read-only diagnostic reproduced the error in a running offline game. With the fix, the connection succeeded and three successive checks reported the character ready. No control was activated and no save was accessed. Gameplay effects remain untested.

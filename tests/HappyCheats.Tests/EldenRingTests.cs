@@ -10,6 +10,51 @@ internal static class EldenRingTests
     public static int RunAll(string? gameDirectory = null)
     {
         passed = failed = 0;
+        Run("Elden Ring verifies the exact Steam 25827938 manager types at their respective globals", () =>
+        {
+            using var memory = new FakeMemory();
+            const long image = 0x140000000;
+            const int size = 0x5DFD600;
+            const string world = ".?AVWorldChrManImp@CS@@", session = ".?AVCSSessionManagerImp@CS@@";
+            void Manager(long global, int offset, string name)
+            {
+                var obj = 0x100000 + offset;
+                var table = image + offset;
+                memory.Ptr(image + global, obj);
+                memory.Ptr(obj, table);
+                memory.Ptr(table - 8, table + 0x100);
+                memory.Put(table + 0x100, new byte[24]);
+                memory.Int(table + 0x100, 1);
+                memory.Int(table + 0x10C, offset + 0x200);
+                memory.Put(table + 0x210, new byte[128]);
+                memory.Put(table + 0x210, System.Text.Encoding.ASCII.GetBytes(name));
+            }
+            void Verify() => EldenRingMemory.VerifyManagers(memory, image, size);
+            Manager(EldenRingProfile.WorldRva, 0x1000, world);
+            Manager(EldenRingProfile.SessionRva, 0x2000, session);
+            Verify();
+            foreach (var wrong in new[] { session, ".?AVWorldChrMan@CS@@", ".?AVOtherWorldChrManImp@CS@@", world + "Extra" })
+            {
+                Manager(EldenRingProfile.WorldRva, 0x1000, wrong);
+                FailsIo(Verify);
+            }
+            Manager(EldenRingProfile.WorldRva, 0x1000, world);
+            foreach (var wrong in new[] { world, ".?AVCSSessionManager@CS@@", ".?AVCSSessionManagerImp@Other@@", session + "Extra" })
+            {
+                Manager(EldenRingProfile.SessionRva, 0x2000, wrong);
+                FailsIo(Verify);
+            }
+            Manager(EldenRingProfile.SessionRva, 0x2000, session);
+            memory.Ptr(image + EldenRingProfile.WorldRva, 0); // World can be absent during loading.
+            Verify();
+            memory.Int(image + 0x2100, 0);
+            FailsIo(Verify);
+            memory.Int(image + 0x2100, 1);
+            memory.Put(image + size, memory.Read(image + 0x2100, 24));
+            memory.Ptr(image + 0x2000 - 8, image + size);
+            FailsIo(Verify);
+            Assert(memory.Writes.Count == 0);
+        });
         if (gameDirectory != null)
             Run("Elden Ring installed Steam runtime files pass read-only verification twice", () =>
             {

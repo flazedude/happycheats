@@ -1,6 +1,6 @@
 # Elden Ring
 
-HappyCheats **Elden Ring 1.0.5** provides **36 controls** for offline single-player on Steam (App ID 1245620). The experimental runtime and profile **0.3.0** target worldwide App **1.17.2**, Windows file **2.7.2.0**. Nightreign is a different game.
+HappyCheats **Elden Ring 1.0.6** provides **36 controls** for offline single-player on Steam (App ID 1245620). The experimental runtime and profile **0.3.0** target worldwide App **1.17.2**, Windows file **2.7.2.0**. Nightreign is a different game.
 
 **Back up your save before editing your character.** The game may autosave changes to runes, level, attributes and location. Level and each base attribute are separate fields. Changing one leaves the others alone and can make a character inconsistent. Keep modified characters offline. There is no guarantee against penalties if you later go online.
 
@@ -14,7 +14,9 @@ HappyCheats **Elden Ring 1.0.5** provides **36 controls** for offline single-pla
 
 If Windows denies access to a running game, HappyCheats keeps the detected folder and Steam build visible. HappyCheats treats the game as running until it can confirm that it is closed. Close Elden Ring yourself before updating. A detected folder alone does not establish a trainer connection.
 
-Version 1.0.5 recognizes the five runtime DLLs shipped in the Game folder for Steam build 25827938. When one loads, HappyCheats checks its size and SHA-256 against the reviewed copy. If a file is unrecognized or differs, the message names it. Close the game, verify its files in Steam and check for a trainer update. A new Steam build may require a new trainer. Leave Easy Anti-Cheat and game files intact.
+If **Connect trainer** reports “Elden Ring runtime type does not match this profile” on Steam build 25827938, close the game and update the Elden Ring trainer to **1.0.6** or later. Earlier versions expected shortened names for two game objects. The trainer now checks the exact runtime names of the world and session managers at their respective locations.
+
+HappyCheats also checks the size and SHA-256 of each of the five runtime DLLs shipped in the Game folder for this build when it loads. If a file is unrecognized or differs, the message names it. Close the game, verify its files in Steam and check for a trainer update. A new Steam build may require a new trainer. Leave Easy Anti-Cheat and game files intact.
 
 ## Choosing protection
 
@@ -63,15 +65,19 @@ The public [Cheat Happens](https://www.cheathappens.com/76837-pc-elden-ring-trai
 
 Elden Ring uses [Easy Anti-Cheat](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-1101). HappyCheats refuses protected launchers, EAC, detected online sessions and Seamless Co-op. Its existing [direct launch approach](https://github.com/soulsmods/ModEngine2/blob/main/launcher/launcher.cpp) sets Steam application identity for the child process and leaves game files and anti-cheat components unchanged. Connection and writes require positive offline, identity and build checks.
 
-On 20 December 2026 the installed executable matched the [recorded file version, hash, signature targets and image layout](../tools/InspectEldenRing/verified-build.json) in a read-only check. All five runtime files matched Steam depot 1245621, manifest 1925130620768035844. Run `./scripts/Test-EldenRing.ps1 -GameDirectory '<installation folder>'` in PowerShell 7 to include the optional read-only file checks. Synthetic tests cover substituted files, the offline guards, owned flags, gauges, numeric limits, local travel, cleanup, client and shared-menu dispatch, language and theme changes. No game was launched or attached and no saves were accessed. Live connection, gameplay, physical controllers, exclusive fullscreen and landing safety remain unverified.
+The installed executable matched the [recorded build](../tools/InspectEldenRing/verified-build.json). All five runtime files matched Steam depot 1245621, manifest 1925130620768035844. Run `./scripts/Test-EldenRing.ps1 -GameDirectory '<installation folder>'` in PowerShell 7 to include the optional read-only file checks. Synthetic tests cover manager identities, substituted files, offline guards, owned flags, gauges, numeric limits, local travel, cleanup, client and shared-menu dispatch, language and theme changes.
+
+On 1 January 2027 a read-only diagnostic build reproduced the connection failure in an already running offline game. The game reported `CS::WorldChrManImp` and `CS::CSSessionManagerImp`. With the corrected checks, Connect succeeded and three consecutive status reads reported the character ready. No trainer control was activated and no save was accessed. Gameplay effects, physical controllers, exclusive fullscreen and landing safety remain unverified.
 
 ## 中文说明
 
-独立修改器 **1.0.5**（运行时和配置 **0.3.0**）提供 **36 项功能**，仅支持 Steam《艾尔登法环》全球版 1.17.2（程序版本 2.7.2.0）的离线单人模式，不支持《黑夜君临》。关闭游戏，在 HappyCheats 0.3.69 或更高版本的游戏库中选择「更新」并更新本游戏。无需更换客户端或独立 EXE。
+独立修改器 **1.0.6**（运行时和配置 **0.3.0**）提供 **36 项功能**，仅支持 Steam《艾尔登法环》全球版 1.17.2（程序版本 2.7.2.0）的离线单人模式，不支持《黑夜君临》。关闭游戏，在 HappyCheats 0.3.69 或更高版本的游戏库中选择「更新」并更新本游戏。无需更换客户端或独立 EXE。
 
 如果旧版修改器提示找不到游戏，请关闭游戏，在「游戏库 → 全部游戏 → 艾尔登法环」中点击「在 Steam 中查找」，然后更新。Windows 拒绝访问游戏进程时仍会显示已找到的安装目录和 Steam 版本号。确认游戏已关闭后才能更新。
 
-1.0.5 版会核对 Steam 版本 25827938 随附的五个运行库 DLL 的大小和 SHA-256。若出现文件名提示，请关闭游戏，在 Steam 中验证游戏文件完整性并检查修改器更新。请勿修改游戏或 Easy Anti-Cheat 文件。已只读验证本机文件，未测试实际连接。
+如果在 Steam 版本 25827938 上点击「连接修改器」时出现「运行时对象类型与当前配置不符」，请关闭游戏并将修改器更新到 **1.0.6** 或更高版本。旧版使用了两个对象的简称。新版会在各自的位置核对世界管理器和会话管理器的完整运行时类型名。
+
+修改器仍会核对该版本随附的五个运行库 DLL 的大小和 SHA-256。若出现文件名提示，请关闭游戏，在 Steam 中验证游戏文件完整性并检查修改器更新。请勿修改游戏或 Easy Anti-Cheat 文件。
 
 **编辑角色前请先备份存档。** 游戏可能自动保存卢恩、属性、等级和位置的变化。等级与各项基础属性独立修改，可能出现数值不匹配。请将修改过的角色保留在离线模式。
 
@@ -87,4 +93,4 @@ F1–F4 和 F12 需要客户端获得焦点。游戏获得焦点时可使用 Ctr
 
 本次客户端运行期间，加载或更换角色后，待恢复的开关会显示「已开启 · 等待恢复」。连接、就绪且目标可用后才尝试恢复。失败会报告并记录，可先关闭再开启重试。主动关闭或 F12「关闭全部」取消恢复，不撤销已执行的单次操作。数值编辑、传送和单次补充不会自动重放。重新启动客户端后不会保留之前的请求。
 
-2026 年 12 月 20 日仅进行了程序文件只读检查、模拟内存和界面测试，未启动或连接游戏，也未访问存档。实际效果、实体手柄、独占全屏和落点安全均未验证。
+2027 年 1 月 1 日，使用只读诊断版本在已运行的离线游戏中复现了连接错误。修正两个类型名后成功连接，连续三次读取状态均显示角色已就绪。未启用任何修改功能，也未访问存档。实际效果、实体手柄、独占全屏和落点安全均未验证。

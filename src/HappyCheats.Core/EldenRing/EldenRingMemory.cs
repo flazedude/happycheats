@@ -476,25 +476,8 @@ public sealed partial class EldenRingMemory : IDisposable
             }
             foreach (var sentinel in sentinels)
                 if (!Read(sentinel.Address, sentinel.Bytes.Length).SequenceEqual(sentinel.Bytes)) throw new IOException("Elden Ring compatibility code changed.");
-            VerifyObject(EldenRingProfile.WorldRva, "WorldChrMan");
-            VerifyObject(EldenRingProfile.SessionRva, "CSSessionManager");
+            VerifyManagers(this, Image, imageSize);
         }
-
-        private void VerifyObject(long rva, string type)
-        {
-            var obj = BitConverter.ToInt64(Read(Image + rva, 8));
-            if (obj == 0) return;
-            var vtable = BitConverter.ToInt64(Read(obj, 8));
-            if (!InImage(vtable - 8, 16)) throw new IOException("Elden Ring object identity is invalid.");
-            var locator = BitConverter.ToInt64(Read(vtable - 8, 8));
-            if (!InImage(vtable, 8) || !InImage(locator, 24)) throw new IOException("Elden Ring object identity is invalid.");
-            var rtti = Read(locator, 24);
-            var name = Image + BitConverter.ToUInt32(rtti, 12) + 16;
-            if (BitConverter.ToUInt32(rtti) != 1 || !InImage(name, 128)) throw new IOException("Elden Ring runtime type is invalid.");
-            var typeName = Encoding.ASCII.GetString(Read(name, 128)).Split('\0')[0];
-            if (!typeName.Contains(type + "@", StringComparison.Ordinal)) throw new IOException("Elden Ring runtime type does not match this profile.");
-        }
-        private bool InImage(long address, int length) => address >= Image && address <= Image + imageSize - length;
         public byte[] Read(long address, int length)
         {
             if (address < 0x10000 || length < 1 || address > 0x00007FFFFFFFFFFF - length) throw new IOException("Invalid Elden Ring memory range.");
@@ -530,6 +513,31 @@ public sealed partial class EldenRingMemory : IDisposable
             finally { handle.Dispose(); }
         }
     }
+
+    internal static void VerifyManagers(IMemory memory, long image, int imageSize)
+    {
+        // Steam 25827938 exposes the concrete CS implementation names in MSVC RTTI.
+        // Match each full name, including its terminator, at its own profile global.
+        VerifyObject(EldenRingProfile.WorldRva, ".?AVWorldChrManImp@CS@@\0"u8);
+        VerifyObject(EldenRingProfile.SessionRva, ".?AVCSSessionManagerImp@CS@@\0"u8);
+
+        bool InImage(long address, int length) => address >= image && address <= image + imageSize - length;
+        void VerifyObject(long rva, ReadOnlySpan<byte> expected)
+        {
+            var obj = BitConverter.ToInt64(memory.Read(image + rva, 8));
+            if (obj == 0) return;
+            var vtable = BitConverter.ToInt64(memory.Read(obj, 8));
+            if (!InImage(vtable - 8, 16)) throw new IOException("Elden Ring object identity is invalid.");
+            var locator = BitConverter.ToInt64(memory.Read(vtable - 8, 8));
+            if (!InImage(locator, 24)) throw new IOException("Elden Ring object identity is invalid.");
+            var rtti = memory.Read(locator, 24);
+            var name = image + BitConverter.ToUInt32(rtti, 12) + 16;
+            if (BitConverter.ToUInt32(rtti) != 1 || !InImage(name, expected.Length)) throw new IOException("Elden Ring runtime type is invalid.");
+            if (!memory.Read(name, expected.Length).AsSpan().SequenceEqual(expected))
+                throw new IOException("Elden Ring runtime type does not match this profile.");
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct MemoryRegion { public nint BaseAddress, AllocationBase; public uint AllocationProtect; public nuint RegionSize; public uint State, Protect, Type; }
     [DllImport("kernel32.dll", SetLastError = true)] private static extern SafeProcessHandle OpenProcess(uint access, bool inherit, int pid);
