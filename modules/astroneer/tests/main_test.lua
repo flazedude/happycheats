@@ -14,6 +14,7 @@ end
 
 local files, jobs, keys, messages = {}, {}, {}, {}
 local latest, interval_callback
+local publications, fresh = 0, 0
 local now, game_thread = 1000, false
 local state = { ready = true, key = "world-1/player-1/game", bytes = 0, selected_multiplier = 10, selected_run_speed = 3,
     flags = { resource_collection_10x = false, unlimited_oxygen = false, unlimited_power = false, invulnerability = false, player_run_speed = false },
@@ -22,8 +23,9 @@ local trainer = {}
 local function on_game_thread()
     assert(game_thread, "Engine binding accessed outside the scheduled game thread")
 end
-function trainer:refresh()
+function trainer:refresh(allow_cached)
     on_game_thread()
+    if not allow_cached then fresh = fresh + 1 end
     state.refresh_count = state.refresh_count + 1
     if state.refresh_error then error("Mock transient lifecycle failure") end
     if state.bound_key ~= state.key then
@@ -49,8 +51,9 @@ function trainer:disable_all()
     state.restoration_pending, state.pending_run_speed = false, nil
     return true, "All features disabled"
 end
-function trainer:apply(action, enabled, multiplier)
+function trainer:apply(action, enabled, multiplier, reuse_refresh)
     on_game_thread()
+    assert(reuse_refresh, "Action should reuse its same-thread discovery")
     state.apply_calls[#state.apply_calls + 1] = { action = action, enabled = enabled, multiplier = multiplier }
     if action == "disable_all" then return self:disable_all() end
     if not state.ready then return false, "Load a save" end
@@ -107,6 +110,7 @@ end
 local fake_os = { time = function() return now end }
 function fake_os.remove(path) files[basename(path)] = nil; return true end
 function fake_os.rename(from, to)
+    publications = publications + 1
     local old_name, new_name = basename(from), basename(to)
     assert(files[old_name] ~= nil, "Status temporary file was not written")
     files[new_name], files[old_name] = files[old_name], nil
@@ -167,6 +171,11 @@ equal(type(keys[4]), "function")
 equal(type(keys[5]), "function")
 equal(type(keys[6]), "function")
 equal(type(keys[10]), "function")
+tick(); tick(); tick()
+equal(publications, 1, "Stable status coalesces between heartbeats")
+now = now + 1; tick()
+equal(publications, 2)
+equal(fresh, 0, "Timer polls allow cached discovery")
 
 -- Stale queued actions are consumed without running a binding.
 queue("add_bytes", 1, false, nil, now - 9)
@@ -175,7 +184,9 @@ equal(#state.apply_calls, 0)
 equal(files["command.txt"], nil)
 equal(state.bytes, 0)
 queue("add_bytes", 1, false)
+local before_fresh = fresh
 tick()
+equal(fresh, before_fresh + 1, "Mailbox action requests one fresh discovery")
 equal(state.bytes, 10000)
 equal(latest.last_success, true)
 local accepted_id = latest.last_command
@@ -206,10 +217,12 @@ equal(state.apply_calls[#state.apply_calls].action, "disable_all")
 
 -- Each focused game shortcut creates one dispatch after game-thread refresh.
 local before_key = #state.apply_calls
+before_fresh = fresh
 keys[1]()
 equal(#state.apply_calls, before_key, "Hotkeys defer all engine mutations")
 equal(#jobs, 1)
 flush()
+equal(fresh, before_fresh + 1, "Hotkey requests one fresh discovery")
 equal(#state.apply_calls, before_key + 1)
 equal(state.apply_calls[#state.apply_calls].action, "resource_collection_10x")
 equal(state.flags.resource_collection_10x, true)

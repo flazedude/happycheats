@@ -3,10 +3,14 @@ local scripts = "modules/railgrade/Scripts/"
 local client, other = ("a"):rep(32), ("b"):rep(32)
 local files, now, world = {}, 1800000000, "mission-A"
 local poll, job, inGame, dropStatus
+local publications, commandRead = 0, false
 local game = {calls=0, money=0, resets=0, cleanups=0, frozen=false}
 
-function game:connect()
+function game:connect(pollTime)
     assert(inGame)
+    assert(not files["command.txt"], "Commands are consumed before any game work")
+    assert(commandRead and not pollTime or not commandRead and pollTime == now)
+    commandRead = false
     if self.world ~= world then self.world, self.frozen = world, false end
     return self.world
 end
@@ -52,6 +56,7 @@ function env.io.open(path, mode)
     if mode == "rb" then
         local data = files[key]
         if not data then return nil end
+        if key == "command.txt" then commandRead = true end
         return {
             read=function(_, n) if #data > 0 then return data:sub(1,n) end end,
             close=function() return true end
@@ -72,6 +77,7 @@ end
 function env.os.rename(from, to)
     assert(name(from) == "status.tmp" and name(to) == "status.json")
     if dropStatus then return nil, "Publication interrupted" end
+    publications = publications + 1
     files["status.json"], files["status.tmp"] = assert(files["status.tmp"]), nil
     return true
 end
@@ -115,6 +121,11 @@ has('"ready":true')
 has('"enabled":{"rg_freeze":false}')
 local first = session()
 assert(#first >= 8 and #first <= 96)
+for i = 1, 9 do tick() end
+assert(publications == 1, "Stable mission rewrote status before its heartbeat")
+now = now + 1
+tick()
+assert(publications == 2, "Missing mission heartbeat")
 files["command.txt"] = ""
 tick()
 send(1, "rg_money\nvalue=19\nvalue=999")

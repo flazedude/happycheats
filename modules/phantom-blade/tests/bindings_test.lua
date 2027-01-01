@@ -94,7 +94,7 @@ local function make_player(class, world)
     end})
     return pawn, controller
 end
-local function fixture()
+local function fixture(metrics)
     local f = {writes={},native_calls={},missing={},read_errors={},base_errors={},scans=0,finds={},now=1000,
         data_reads=0,missing_data={},invalid_data={},unmapped_object={},unmapped_property={}}
     f.class, f.local_class, f.basic, f.world, f.movement_class = object(), object(), object(), object(), object()
@@ -145,6 +145,20 @@ local function fixture()
             return f.controllers
         end,
     },{__index=_G})
+    if metrics then
+        -- Instrument only these bindings, leaving the runtime and fixtures alone.
+        env.table=setmetatable({pack=function(...)
+            metrics.packs=metrics.packs+1
+            return table.pack(...)
+        end},{__index=table})
+        env.pcall=function(fn,...)
+            if not metrics.seen[fn] then
+                metrics.seen[fn]=true
+                metrics.callbacks=metrics.callbacks+1
+            end
+            return pcall(fn,...)
+        end
+    end
     f.trainer = assert(loadfile("modules/phantom-blade/Scripts/bindings.lua","t",env))().new()
     return f
 end
@@ -181,6 +195,25 @@ test("read-only startup and idle refresh never enable a cheat", function()
     equal(#f.native_calls,0,"Idle refresh never invokes health restoration")
     local flags=f.trainer:enabled(); flags.pbz_health=true
     equal(f.trainer:enabled().pbz_health,false,"Returned flags cannot mutate trainer")
+end)
+
+test("idle polling reuses protected read functions without packing method arguments",function()
+    local metrics={packs=0,callbacks=0,seen={}}
+    local f=fixture(metrics)
+    ready(f)
+    local scans,callbacks=f.scans,metrics.callbacks
+    assert(callbacks>0,"Fixture did not observe protected calls")
+    metrics.packs=0
+    for i=1,10 do
+        f.attrs.Shachi=i
+        local values=ready(f)
+        equal(tonumber(values.pbz_stamina),i,"Every poll still reads the current value")
+        f.trainer:tick(true)
+    end
+    equal(metrics.packs,0,"No temporary argument tables")
+    equal(metrics.callbacks,callbacks,"No new protected-call closures per idle poll")
+    equal(f.scans,scans,"No extra global searches")
+    equal(#f.writes,0); equal(#f.native_calls,0)
 end)
 
 for _,spec in ipairs({{"pbz_health","Health","Health_Max"},{"pbz_stamina","Shachi","Shachi_Max"}}) do

@@ -1,5 +1,7 @@
 # GTA V Enhanced — Story Mode
 
+[Package 1.0.1](cheats/gta-v-enhanced/1.0.1.en.txt) checks adjacent script records against the same validated memory region within one scheduler callback. The next callback rechecks memory access from scratch.
+
 HappyCheats trainer 0.2.0 provides an experimental Story Mode menu for the Windows Steam edition (app 3240220), with seven companion controls and an F11 in-game menu. GTA Online, including invite-only sessions, is unsupported. **Native startup and gameplay remain unverified: GTA was kept closed throughout this update.**
 
 ## Compatibility and setup

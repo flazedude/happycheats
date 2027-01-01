@@ -1,0 +1,5 @@
+RAILGRADE 1.0.1
+
+During loading or in menus, the trainer now searches for the mission controller at most once per second in the background. It combines duplicate status writes while keeping the 100 ms command and active effect checks. Explicit commands still trigger an immediate check.
+
+With the game closed, choose Update beside Library Sort. Offline tests used simulated game state. Gameplay and frame rates remain unverified.

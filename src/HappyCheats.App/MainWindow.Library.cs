@@ -43,7 +43,16 @@ public partial class MainWindow
         InstalledGamesButton.Checked += async (_, _) => await RefreshInstallationsAsync();
         InstalledGamesButton.Click += async (_, _) => await RefreshInstallationsAsync();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
-        timer.Tick += async (_, _) => await RefreshInstallationsAsync();
+        var backgroundTicks = 0;
+        timer.Tick += async (_, _) =>
+        {
+            // Steam discovery is for missing games only. While another game
+            // has focus, leave the disk alone between minute checks. Bringing
+            // the Library forward or clicking Installed still refreshes now.
+            if (!IsActive && _controllerProcessIds.Count == 1 && ++backgroundTicks < 4) return;
+            backgroundTicks = 0;
+            await RefreshInstallationsAsync();
+        };
         Closed += (_, _) => timer.Stop();
         if (!_captureMode) timer.Start();
     }

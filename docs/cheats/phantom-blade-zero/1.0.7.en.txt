@@ -1,0 +1,5 @@
+Phantom Blade Zero 1.0.7
+
+Frequent player and attribute checks now reuse Lua functions, avoiding temporary argument tables and callbacks on each read. The trainer still checks the current player, verifies attribute ownership and applies enabled controls on the same schedule.
+
+With the game closed, choose Update beside Library Sort. Offline tests used simulated game state. Gameplay and frame rates remain unverified.

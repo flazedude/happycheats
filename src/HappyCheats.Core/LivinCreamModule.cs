@@ -23,7 +23,7 @@ public sealed class LivinCreamModule : IGameModule, IFeatureValueModule
         || (string.Equals(assemblyHash, PreviousAssemblyHash, StringComparison.OrdinalIgnoreCase)
             && string.Equals(metadataHash, PreviousMetadataHash, StringComparison.OrdinalIgnoreCase));
 
-    public const string TrainerVersion = "1.0.5";
+    public const string TrainerVersion = "1.0.6";
     public const string BridgeRoot = LivinCreamInstaller.TrainerRoot;
     private readonly string package;
     private readonly SemaphoreSlim commandLock = new(1, 1);

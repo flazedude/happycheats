@@ -2,7 +2,15 @@
 
 **[Download the latest release / 下载最新版本](https://github.com/flazedude/happycheats/releases/latest)** · [Home](README.md) · [中文首页](README.zh-CN.md)
 
-## Latest · 0.3.82
+## Latest · 0.3.83
+
+The client reduces background installation checks and skips unchanged controls across all 23 games. Seven trainers reduce work during play. This bundle also includes Black Myth: Wukong 1.0.1.
+
+客户端减少了所有 23 款游戏的后台安装检查，并跳过未发生变化的控件刷新。7 款修改器还降低了游戏期间的开销。本版也包含《黑神话：悟空》1.0.1。
+
+[English](docs/releases/0.3.83.en.txt) · [中文](docs/releases/0.3.83.zh.txt)
+
+## 0.3.82
 
 **Library → Installed** now detects games installed or moved in Steam while HappyCheats is open. Games appear before trainer setup. Click **Installed** again to check immediately.
 

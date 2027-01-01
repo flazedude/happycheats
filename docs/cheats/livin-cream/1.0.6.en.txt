@@ -1,0 +1,5 @@
+Livin’ the Cream 1.0.6
+
+Reservoir searches now run only for an explicit refill. Unlimited stock still handles consumption directly. Money updates after commands and at 100 ms intervals. Active customer patience checks retain their 250 ms timing. Status file writes no longer hold the game controls lock. This build used archived binding evidence and both reviewed profiles. The game binaries were unavailable for a fresh inspection.
+
+With the game closed, choose Update beside Library Sort. Offline tests used simulated game state. Gameplay and frame rates remain unverified.

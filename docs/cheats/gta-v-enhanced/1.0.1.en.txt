@@ -1,0 +1,5 @@
+Grand Theft Auto V Enhanced 1.0.1
+
+The experimental Story Mode trainer reuses a verified readable memory range when checking adjacent script entries within a single game callback. Each callback starts fresh and reads the entries in order. Online lockout and session checks remain in place.
+
+With the game closed, choose Update beside Library Sort. Offline tests used simulated game state. Gameplay and frame rates remain unverified.

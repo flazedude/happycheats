@@ -1,0 +1,9 @@
+HappyCheats 0.3.83 — Less background work during play
+
+All 23 trainers benefit from fewer full installation checks during stable connections. HappyCheats continues to check live status and the game window once per second. Unchanged controls no longer redraw when a resource counter changes. The Library checks less often for missing games while you play and refreshes when you return.
+
+This release bundles improvements for ASTRONEER, Hotel Architect, RAILGRADE, Livin’ the Cream, Crimson Desert, GTA V Enhanced and Phantom Blade Zero. It also includes Black Myth: Wukong 1.0.1. Active controls retain their timing, hotkeys and session checks.
+
+Close the affected game and use Install / update on its page to refresh an existing trainer. No game starts automatically.
+
+Offline tests cover simulated play, loading, changing targets, toggle restoration and command handling. Livin’ the Cream used archived compatibility evidence. Gameplay, frame rates and physical controller input remain unverified.

@@ -6,6 +6,7 @@ using namespace happygta::source;
 static std::uint8_t* memory{};
 static std::uint8_t tls[0x7B0]{},script[0x198]{};
 static std::uintptr_t threadPointers[1]{};
+static std::uintptr_t expectedScript=reinterpret_cast<std::uintptr_t>(script);
 static unsigned resolvedCount{},nativeCalls{},ticks{},inactiveCalls{};
 static bool observedOnline{};
 static bool flipOnlineBeforeCall{};
@@ -30,7 +31,7 @@ DWORD WINAPI ForeignScheduler(LPVOID){
 }
 void Tick(){
     ++ticks;
-    Check(*reinterpret_cast<std::uintptr_t*>(tls+0x7A0)==reinterpret_cast<std::uintptr_t>(script),"Story Mode TLS not installed");
+    Check(*reinterpret_cast<std::uintptr_t*>(tls+0x7A0)==expectedScript,"Story Mode TLS not installed");
     Check(tls[0x7A8]==1,"TLS script flag not installed");
     if(callFromForeignThread){
         const auto callsBefore=nativeCalls,diagnosticsBefore=inactiveCalls;
@@ -93,6 +94,42 @@ void BuildImage(){
     SetFixtureTls(tls);
     FlushInstructionCache(GetCurrentProcess(),memory,0x8000);
 }
+void CheckScriptSearch(bool (*scheduler)(int)){
+    auto page=static_cast<std::uint8_t*>(VirtualAlloc(nullptr,8192,MEM_RESERVE,PAGE_NOACCESS));
+    Check(page&&VirtualAlloc(page,4096,MEM_COMMIT,PAGE_READWRITE),"unable to create script fixture");
+    std::uintptr_t slots[9]{};
+    for(unsigned i=0;i<9;++i) slots[i]=reinterpret_cast<std::uintptr_t>(page+i*sizeof(script));
+    auto setArray=[](std::uintptr_t* records,std::uint16_t count){
+        std::memcpy(memory+0x5000,&records,sizeof(records));
+        std::memcpy(memory+0x5008,&count,sizeof(count));
+        std::memcpy(memory+0x500A,&count,sizeof(count));
+    };
+    auto run=[&](std::uintptr_t expected){
+        expectedScript=expected;
+        const auto before=nativeCalls;
+        Check(scheduler(100)&&Ready()&&nativeCalls==before+1,"script search missed the live thread");
+    };
+    setArray(slots,9);
+    std::memcpy(reinterpret_cast<void*>(slots[8]),script,sizeof(script));
+    auto queries=FixtureScriptQueries();
+    run(slots[8]);
+    Check(FixtureScriptQueries()==queries+1,"neighboring script records repeated the same region query");
+    std::memcpy(reinterpret_cast<void*>(slots[2]),script,sizeof(script));
+    run(slots[2]); // A new earlier match must still win.
+    *reinterpret_cast<std::uint32_t*>(slots[2]+0x18)=2;
+    run(slots[8]); // Invalid state on a previously selected slot.
+    std::swap(slots[8],slots[5]);
+    slots[1]=reinterpret_cast<std::uintptr_t>(page+4096-16); // Record extends into an unreadable page.
+    run(slots[5]);
+    DWORD oldProtection{};
+    Check(VirtualProtect(page,4096,PAGE_NOACCESS,&oldProtection),"unable to protect script fixture");
+    const auto before=ticks;
+    Check(scheduler(100)&&ticks==before&&!Ready(),"script page validity leaked across scheduler callbacks");
+    setArray(threadPointers,1);
+    Check(VirtualFree(page,0,MEM_RELEASE),"unable to release script fixture");
+    run(threadPointers[0]);
+    std::cout<<"PASS one region query for nine adjacent slots, changed matches, bounds and revalidation\n";
+}
 int main(int argc,char** argv){try{
     BuildImage();Image image;std::string error;Check(image.Parse(memory,0x8000,error),error.c_str());Resolved resolved;
     Check(Resolve(image,resolved,error),error.c_str());Check(resolved.scheduler==reinterpret_cast<std::uintptr_t>(memory+0x2400),"wrong scheduler");
@@ -114,21 +151,23 @@ int main(int argc,char** argv){try{
     Native<>(0x239528EACDC3E7DEULL,8,true);Check(nativeCalls==1,"native allowed outside scheduler");
     *reinterpret_cast<std::uint16_t*>(memory+0x5008)=0;scheduler(100);Check(ticks==1&&inactiveCalls>0,"missing thread did not go inactive");*reinterpret_cast<std::uint16_t*>(memory+0x5008)=1;
     scheduler(100);Check(ticks==2&&resolvedCount==1,"native cache not retained across missing thread");
+    CheckScriptSearch(scheduler);
+    const auto ticksBefore=ticks,callsBefore=nativeCalls;
     if(argc==2&&std::string(argv[1])=="--foreign-thread"){
         const auto diagnosticsBefore=inactiveCalls;
         callFromForeignThread=true;scheduler(100);
-        Check(ticks==3&&nativeCalls==2&&!Ready(),"foreign scheduler did not fail closed");
+        Check(ticks==ticksBefore+1&&nativeCalls==callsBefore&&!Ready(),"foreign scheduler did not fail closed");
         Check(inactiveCalls>diagnosticsBefore&&lastDiagnosticThread==GetCurrentThreadId(),"owner did not publish foreign-thread failure");
         Check(LastError().find("different operating-system thread")!=std::string::npos,"foreign-thread diagnostic missing");
         Check(*reinterpret_cast<std::uintptr_t*>(tls+0x7A0)==0x12345678&&tls[0x7A8]==0,"TLS not restored after foreign-thread violation");
         scheduler(100);Native<>(0x239528EACDC3E7DEULL,9,false);
-        Check(ticks==3&&nativeCalls==2,"native activity resumed after foreign scheduler violation");
+        Check(ticks==ticksBefore+1&&nativeCalls==callsBefore,"native activity resumed after foreign scheduler violation");
         std::cout<<"PASS foreign scheduler atomically disables readiness and natives; diagnostics remain on owner thread\n";
         return 0;
     }
-    flipOnlineBeforeCall=true;scheduler(100);Check(OnlineLatched()&&ticks==3&&observedOnline,"mid-frame Online failed to latch");
+    flipOnlineBeforeCall=true;scheduler(100);Check(OnlineLatched()&&ticks==ticksBefore+1&&observedOnline,"mid-frame Online failed to latch");
     Check(*reinterpret_cast<std::uintptr_t*>(tls+0x7A0)==0x12345678&&tls[0x7A8]==0,"TLS not restored after a mid-frame Online transition");
-    memory[0x5010]=0;scheduler(100);Native<>(0x239528EACDC3E7DEULL,9,false);Check(ticks==3&&nativeCalls==2,"native activity resumed after Online latch");
+    memory[0x5010]=0;scheduler(100);Native<>(0x239528EACDC3E7DEULL,9,false);Check(ticks==ticksBefore+1&&nativeCalls==callsBefore,"native activity resumed after Online latch");
     std::cout<<"PASS synthetic PE resolver, real MinHook scheduler, 41-entry resolver, native ABI, TLS restoration, missing-thread inactivity, mid-frame Online transition, permanent Online lockout\n";
     // Process lifetime fixture: do not unload an active detour or release its image.
     return 0;

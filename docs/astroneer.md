@@ -1,5 +1,7 @@
 # Astroneer — HappyCheats module 0.3.1
 
+[Package 1.0.2](cheats/astroneer/1.0.2.en.txt) reuses a verified astronaut during play. A missing reverse ownership link triggers a fresh search at least every 15 seconds. Commands and hotkeys still force discovery.
+
 Package **1.0.1** adds Steam build **27271880**, version **1.47.12.0** from the installed build.version file. Its exact shipping executable SHA-256 is `82ED6B4BA71843B5B7FCED1A14DDAFEB84EF093BD428BF2627DECC0291F5A851`. All 50 offline reflection, ownership, enum and native movement checks passed. Both DesignAstro files matched the reviewed 25599237 Blueprint byte for byte. The six controls and runtime protocol are unchanged. Close the game and use Library → Update. Loader startup and gameplay on the new build remain untested.
 
 Earlier experimental Steam integration for Astroneer **1.45.1**, Steam build **25599237**, app **361420**. Its inspected shipping executable SHA-256 is `4A57B4B1AC64DEFA09EA6D6C987D5E513D79243A2B33AB05CBA099AD1E377675`. The earlier **1.44.4 / 25119744** executable (`D4FA5EA711A12F3FE87E38F7D385AE4328B2EFC7D8C8B9B0BF495C20CAC54B27`) and **1.43.2.0 / 24409322** executable (`E1764F108E51BB172148F3A4AC71AE38AC031D9ECEB41AD213E139A9CBA61F56`) remain recognized. Other executable hashes are rejected until inspected.

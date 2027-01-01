@@ -27,8 +27,8 @@ local function publish()
     os.remove(bridge.."status.json")
     if os.rename(bridge.."status.tmp",bridge.."status.json") then published_at,published_controls=now,controls end
 end
-local function refresh()
-    status.ready,status.message,status.values,status.available=trainer:refresh()
+local function refresh(allow_cached)
+    status.ready,status.message,status.values,status.available=trainer:refresh(allow_cached)
     local current=trainer:session_key()
     if current~=identity then
         identity=current; serial=serial+1; session=boot.."-"..serial
@@ -37,32 +37,34 @@ local function refresh()
     end
 end
 local function tick()
-    refresh()
+    local file=io.open(bridge.."command.txt","rb")
+    local raw
+    if file then
+        raw=file:read(2049); file:close()
+        -- Consume before dispatch. Never retry progression after uncertain results.
+        if not os.remove(bridge.."command.txt") then raw=nil end
+    end
+    refresh(not raw)
     local now=os.time()
     for id,created in pairs(seen) do if now-created>10 then seen[id]=nil end end
-    local file=io.open(bridge.."command.txt","rb")
-    if file then
-        local raw=file:read(2049); file:close()
-        -- Consume before dispatch. Never retry progression after uncertain results.
-        local removed=os.remove(bridge.."command.txt")
+    if raw then
         local command,reason=P.parse(raw,session,now)
-        if removed and command and not seen[command.request_id] then
+        if command and not seen[command.request_id] then
             seen[command.request_id]=tonumber(command.created_utc)
             last_command=command.request_id
             local disabling=command.enabled==false and trainer:enabled()[command.action]~=nil
             if not status.ready and command.action~="disable_all" and not disabling then
                 last_success,last_message=false,status.message
             else
-                local ok,success,message=pcall(function() return trainer:apply(command.action,command.enabled,command.amount) end)
+                local ok,success,message=pcall(trainer.apply,trainer,command.action,command.enabled,command.amount,true)
                 last_success=ok and success==true
                 last_message=ok and tostring(message) or "Hotel Architect command failed: "..tostring(success)
                 if not ok then trainer:disable_all() end
-                refresh()
+                refresh(true)
             end
         elseif reason then print("[HappyCheats] Ignored command: "..reason.."\n") end
     end
-    -- The same game-thread turn already resolved the current player above (and
-    -- again after a command). Reuse it instead of scanning all UObjects twice.
+    -- This game-thread turn has already validated the hotel and selection.
     trainer:tick(true)
     publish()
 end
@@ -87,8 +89,8 @@ for _,shortcut in ipairs(keys) do
                 refresh()
                 local flags=trainer:enabled()
                 local enable=flags[action]==false
-                local ok,message=trainer:apply(action,enable)
-                refresh(); status.message=tostring(message); publish()
+                local ok,message=trainer:apply(action,enable,nil,true)
+                refresh(true); status.message=tostring(message); publish()
                 if not ok then print("[HappyCheats] "..tostring(message).."\n") end
             end)
         end)

@@ -22,13 +22,22 @@ local function alive(client, now)
     return t and t >= now - 7 and t <= now + 1
 end
 
+local publishedAt, publishedControls
 local function publish()
+    local now = os.time()
+    local controls = P.json({session=status.session_id, ready=status.ready, message=status.message,
+        enabled=status.enabled, available=status.available, last_command=status.last_command,
+        last_success=status.last_success, last_message=status.last_message})
+    if now == publishedAt and controls == publishedControls then return end
     local f = io.open(bridge .. "status.tmp", "wb")
     if not f then return end
     local wrote = f:write(P.json(status))
     if f:close() and wrote then
+        publishedAt, publishedControls = nil, nil
         os.remove(bridge .. "status.json")
-        os.rename(bridge .. "status.tmp", bridge .. "status.json")
+        if os.rename(bridge .. "status.tmp", bridge .. "status.json") then
+            publishedAt, publishedControls = now, controls
+        end
     end
 end
 
@@ -37,8 +46,10 @@ local function refresh()
 end
 
 local function tick()
+    local raw = read("command.txt", 1025)
+    if raw and not os.remove(bridge .. "command.txt") then raw = nil end
+    local key = game:connect(not raw and os.time())
     local now = os.time()
-    local key = game:connect()
     if identity ~= key then
         identity, serial, seen, owner = key, serial + 1, {}, nil
         cleanup, missed = 0, false
@@ -55,9 +66,8 @@ local function tick()
     elseif owner and not missing then
         game:maintain()
     end
-    local raw = read("command.txt", 1025)
-    if raw and os.remove(bridge .. "command.txt") then
-        local cmd = P.parse(raw, status.session_id, now)
+    if raw then
+        local cmd = P.parse(raw, status.session_id, os.time())
         if cmd and not seen[cmd.request_id] then
             seen[cmd.request_id] = true
             status.last_command, status.last_success = cmd.request_id, false
@@ -79,21 +89,23 @@ local function tick()
 end
 
 local queued = false
+local function poll()
+    local ok, err = pcall(tick)
+    if not ok then
+        owner, cleanup = nil, 3
+        local restored, success = pcall(game.disable, game)
+        if restored and success then cleanup = 0 end
+        status.ready, status.last_success = false, false
+        status.enabled, status.values, status.available = {}, {}, {}
+        status.message = "RAILGRADE control failed. " .. tostring(err)
+        status.last_message = status.message
+        pcall(publish)
+    end
+    queued = false
+end
 LoopAsync(100, function()
     if queued then return false end
     queued = true
-    ExecuteInGameThread(function()
-        local ok, err = pcall(tick)
-        if not ok then
-            owner, cleanup = nil, 3
-            pcall(function() if game:disable() then cleanup = 0 end end)
-            status.ready, status.last_success = false, false
-            status.enabled, status.values, status.available = {}, {}, {}
-            status.message = "RAILGRADE control failed. " .. tostring(err)
-            status.last_message = status.message
-            pcall(publish)
-        end
-        queued = false
-    end)
+    ExecuteInGameThread(poll)
     return false
 end)

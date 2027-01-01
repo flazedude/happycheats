@@ -1,10 +1,12 @@
 # Livin' the Cream: Ice Cream Simulator
 
-Independent cheat **1.0.5** supports Steam app **4621810**, inspected builds **27453098** and **26664226**, with HappyCheats **0.3.69+**. Controls dispatch directly without whole-shop readiness, availability or stale UI context vetoes. The game changed from Mono to **IL2CPP (metadata 39)**; package 1.0.1 introduced its native trainer. The client EXE/version stay unchanged for this update. Package 1.0.0 remains an immutable historical release for Mono build 26415994.
+[Package 1.0.6](cheats/livin-cream/1.0.6.en.txt) searches for reservoirs on manual refill. Unlimited stock continues to act on consumption. The build script normally verifies the installed game. Its explicit `-VerifiedProfileOnly` option checks archived evidence and pinned source hashes for this rebuild on a PC without game files. It rejects changed inputs. A new binding requires verification against the installed build.
+
+Independent cheat **1.0.6** supports Steam app **4621810**, inspected builds **27453098** and **26664226**, with HappyCheats **0.3.69+**. Controls dispatch directly without whole-shop readiness, availability or stale UI context vetoes. The game changed from Mono to **IL2CPP (metadata 39)**; package 1.0.1 introduced its native trainer. Package 1.0.0 remains an immutable historical release for Mono build 26415994.
 
 ## Update and connect
 
-HappyCheats **0.3.70+** supports **Add trainer** for catalog games absent from Library. Package **1.0.5** is an independent Library Update download; the complete EXE is unchanged. The first-install helper below is only needed by older clients whose update list hides unknown games.
+HappyCheats **0.3.70+** supports **Add trainer** for catalog games absent from Library. Package **1.0.6** is available through Library Update and is bundled in HappyCheats 0.3.83. The first-install helper below is only needed by older clients whose update list hides unknown games.
 
 Close the game, open **Update** beside Library Sort, and update Livin' the Cream. The operation downloads, verifies and installs the package. Launch normally, load your shop, then click **Connect trainer / 连接修改器**. Each new game process requires explicit connection. Discovery never injects a DLL. Keep HappyCheats open while using continuous effects.
 

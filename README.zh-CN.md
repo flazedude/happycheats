@@ -4,9 +4,9 @@ Windows 游戏修改器合集，内置 23 款游戏的修改器，支持中英�
 
 **[下载 HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [最新发行版](https://github.com/flazedude/happycheats/releases/latest) · [更新日志](CHANGELOG.md) · [English](README.md)
 
-## 最新版本 · 0.3.82
+## 最新版本 · 0.3.83
 
-HappyCheats 运行期间，**游戏库 → 已安装** 现在也能识别在 Steam 中新安装或移动的游戏。例如，Steam 安装好《黑神话：悟空》后，即使还没安装修改器，也能在这里找到游戏。游戏详情页会单独显示修改器的安装状态。[完整更新说明](docs/releases/0.3.82.zh.txt)
+全部 23 款修改器在游戏期间都会降低安装检查频率。其中 7 款还减少了重复搜索、读取或临时内存分配。完整版内置《黑神话：悟空》1.0.1。[完整更新说明](docs/releases/0.3.83.zh.txt)
 
 **客户端和修改器更新均优先从 JACK-NAS 下载。** HappyCheats 会同时检查各个官方更新源，选择通过验证的最新版本。如果 NAS 离线或尚未同步所需的更新包，客户端会依次尝试 JACK-PC、GPD-PC 和 GitHub。[更新源说明](docs/lan-updates.md)
 

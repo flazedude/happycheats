@@ -10,18 +10,20 @@ local now,on_thread=1000,false
 local files,keys,jobs={},{},{}
 local state={key="world1:person1:item1",ready=true,flags={ha_no_needs=false,ha_always_noon=false,ha_furniture_condition=false},calls={},edits=0}
 local failures={}
-local publications,timers,read_limit=0,0,0
+local publications,timers,read_limit,fresh=0,0,0,0
 local function thread() assert(on_thread,"UObject adapter work must run on game thread") end
 local trainer={}
 function trainer:enabled() return copy(state.flags) end
 function trainer:session_key() thread(); return state.key end
 function trainer:disable_all() for action in pairs(state.flags) do state.flags[action]=false end; return true,"Off" end
-function trainer:refresh()
+function trainer:refresh(allow_cached)
+    if not allow_cached then fresh=fresh+1 end
     thread(); if failures.refresh then error("Refresh failed") end
     local available={}; for action in pairs(P.numbers) do available[action]=state.ready end; for action in pairs(P.toggles) do available[action]=state.ready end
     return state.ready,"Load hotel",{diagnostic_ha_world_id="world1",ha_money=state.edits},available
 end
-function trainer:apply(action,enabled,amount)
+function trainer:apply(action,enabled,amount,reuse_refresh)
+    eq(reuse_refresh,true,"Only reuse a fresh same-thread discovery")
     thread(); eq(files["command.txt"],nil,"Consume before mutation")
     state.calls[#state.calls+1]={action=action,enabled=enabled,amount=amount}
     if action=="disable_all" then return self:disable_all() end
@@ -62,7 +64,9 @@ eq(latest.ready,false); eq(latest.updated_utc,now); eq(#state.calls,0); eq(timer
 tick(); eq(latest.ready,true)
 local count=publications; tick(); tick(); eq(publications,count,"Stable status writes coalesce")
 now=now+1; tick(); eq(publications,count+1); eq(latest.updated_utc,now)
+eq(fresh,0,"Timer allows cached context")
 queue("ha_money",1,1234); tick(); eq(read_limit,2049); eq(state.edits,1); eq(state.calls[#state.calls].amount,1234); eq(latest.last_success,true)
+eq(fresh,1,"One fresh discovery per command")
 queue("ha_money",1,1234); tick(); eq(state.edits,1,"Duplicate never replays")
 queue("ha_stars",2,5); failures.remove=true; tick(); eq(state.edits,1); failures.remove=false; tick(); eq(state.edits,2)
 failures.after_edit=true; queue("ha_money",3,900); tick(); eq(state.edits,3); eq(latest.last_success,false)
@@ -73,7 +77,8 @@ queue("ha_no_needs",6,nil,true); tick(); eq(state.flags.ha_no_needs,true)
 local previous=latest.session_id
 queue("ha_money",7,2000); state.key="world1:person2:item1"; tick()
 eq(latest.session_id~=previous,true); eq(state.edits,3); eq(state.flags.ha_no_needs,false)
-press(1); eq(state.flags.ha_no_needs,true)
+local before=fresh
+press(1); eq(state.flags.ha_no_needs,true); eq(fresh,before+1,"One fresh discovery per hotkey")
 press(2); eq(state.flags.ha_always_noon,true)
 press(3); eq(state.flags.ha_furniture_condition,true)
 queue("disable_all",8); tick(); for _,flag in pairs(state.flags) do eq(flag,false) end

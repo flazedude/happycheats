@@ -124,6 +124,7 @@ bool Ready();
 const std::string& LastError();
 #ifdef HC_SOURCE_TESTING
 void SetFixtureTls(void* tls);
+unsigned FixtureScriptQueries();
 #endif
 template<class R = void, class... A> R Native(std::uint64_t hash, A... args) {
     return CurrentRuntime().Native<R>(hash, args...);

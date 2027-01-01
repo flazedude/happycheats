@@ -53,8 +53,7 @@ struct Api {
 struct NativeGame final:Game {
  Api api;
  void *playerType{},*shopType{},*levelType{},*skillType{},*stockType{},*find{},*getShop{},*getMoney{},*setMoney{},*addXP{},*getXP{},*getLevel{},*getRequired{},*earnSkills{},*currentStyle{},*refresh{},*stockAmount{},*stockMax{},*stockRestore{};
- void *shop{},*levels{},*skills{},*skillData{};
- std::set<void*> ownedStocks;
+ void *levels{},*skills{},*skillData{};
  void initialize(HMODULE module){
   api.initialize(module);auto thread=api.threadAttach(api.domainGet());if(!thread)throw std::runtime_error("IL2CPP is not ready. Connect after loading your shop.");
   try {
@@ -81,30 +80,24 @@ struct NativeGame final:Game {
   for(auto value:objects(playerType)){auto current=api.call(getShop,value);if(current)return current;}
   return first(shopType);
  }
- void stocks(){ownedStocks.clear();for(auto stock:objects(stockType))ownedStocks.insert(stock);}
- Context probe(){
-  // Diagnostic observation only: unrelated managers, restore flags and database identities never veto controls.
-  Context context{};context.valid=true;
-  stocks();return context;
- }
  void prepare(const std::string& feature)override{
   if(feature=="lc_add_xp"){
    levels=first(levelType);if(!levels)throw std::runtime_error("The game has no loaded LevelManager for the XP grant.");
   }else if(feature=="lc_add_skills"){
    skills=first(skillType);if(!skills)throw std::runtime_error("The game has no loaded SkillTreeManager for the skill-point grant.");
    skillData=api.get<void*>(skills,"DB");if(!skillData)throw std::runtime_error("The skill-point manager has no loaded point database.");
-  }else if(feature=="lc_refill_softserve")stocks();
+  }
  }
- void* customer(){if(!shop)return nullptr;auto list=api.get<void*>(shop,"currentCustomers");if(!list)return nullptr;auto type=api.objectClass(list);if(api.scalar<int>(api.method(type,"get_Count"),list)<=0)return nullptr;int zero=0;return api.call(api.method(type,"get_Item",{"System.Int32"}),list,{&zero});}
+ void* customer(void* shop){auto list=api.get<void*>(shop,"currentCustomers");if(!list)return nullptr;auto type=api.objectClass(list);if(api.scalar<int>(api.method(type,"get_Count"),list)<=0)return nullptr;int zero=0;return api.call(api.method(type,"get_Item",{"System.Int32"}),list,{&zero});}
  void hidePatience(void* front,void* ui){
   if(!ui)return;
   int spot=api.scalar<int>(api.method(api.objectClass(front),"get_OrderSpot"),front);
   api.call(api.method(api.objectClass(ui),"HidePatience",{"System.Int32"}),ui,{&spot});
  }
  void patience(bool disabled)override{
-  shop=currentShop();if(!shop)return;
+  auto shop=currentShop();if(!shop)return;
   if(!disabled){auto style=api.scalar<int>(currentStyle);api.call(refresh,shop,{&style});return;}
-  auto front=customer();if(!front)return;
+  auto front=customer(shop);if(!front)return;
   auto type=api.objectClass(front);
   if(!api.scalar<bool>(api.method(type,"get_HasActiveOrder"),front))return;
   api.call(api.method(type,"StopPatience"),front);
@@ -117,7 +110,19 @@ struct NativeGame final:Game {
  void addXp(float value)override{api.call(addXP,levels,{&value});}
  std::pair<int,int> skillCounts()override{return {api.get<int>(skillData,"SkillPoint"),api.get<int>(skillData,"TotalEarned")};}
  void addSkills(int value)override{api.call(earnSkills,skills,{&value});}
- int refill()override{int count=0;for(auto stock:ownedStocks)if(api.scalar<float>(stockAmount,stock)>0){float maximum=api.scalar<float>(stockMax,stock);if(!std::isfinite(maximum) || maximum<=0 || maximum>1000000)throw std::runtime_error("Invalid reservoir capacity.");api.call(stockRestore,stock,{&maximum});count++;}return count;}
+ int refill()override{
+  // Unlimited stock intercepts consumption directly. Only an explicit refill needs
+  // to enumerate reservoirs, and their identities are valid for this call only.
+  auto found=objects(stockType);
+  std::set<void*> stocks(found.begin(),found.end());
+  int count=0;
+  for(auto stock:stocks)if(api.scalar<float>(stockAmount,stock)>0){
+   float maximum=api.scalar<float>(stockMax,stock);
+   if(!std::isfinite(maximum) || maximum<=0 || maximum>1000000)throw std::runtime_error("Invalid reservoir capacity.");
+   api.call(stockRestore,stock,{&maximum});count++;
+  }
+  return count;
+ }
  Json values(){Json result=Json::object();try{result["lc_money"]=std::to_string(api.scalar<float>(getMoney));}catch(const std::exception&){}return result;}
 };
 }

@@ -54,7 +54,8 @@ internal static class Program
             Layout(main);
             ArtworkChecks.CheckBundled(main, root, Check);
             Check(app.Windows.Count == 1, "App startup unexpectedly created another window.");
-            if (args.Contains("--toggle-continuity")) Results.Add(ToggleContinuityChecks.Run(main, root));
+            if (args.Contains("--polling")) Results.Add(PollingChecks.Run(main));
+            else if (args.Contains("--toggle-continuity")) Results.Add(ToggleContinuityChecks.Run(main, root));
             else if (args.Contains("--clickable")) Results.Add(ClickableControlsChecks.Run(main, root));
             else if (args.Contains("--library")) Results.Add(LibrarySortChecks.Run(main, root, artifacts, Check));
             else if (args.Contains("--dearbnb")) ValidateDearbnbArtwork(main, artifacts);
@@ -74,6 +75,7 @@ internal static class Program
             else if (args.Contains("--background-updates")) Results.Add(BackgroundUpdateUiChecks.Run(root));
             else
             {
+            Results.Add(PollingChecks.Run(main));
             Results.Add(ToggleContinuityChecks.Run(main, root));
             Results.Add(ClickableControlsChecks.Run(main, root));
             Results.Add(CheatUpdateUiChecks.Run(main, artifacts));

@@ -1,5 +1,7 @@
 # Single-EXE distribution
 
+Release **0.3.83** reduces repeated installation checks and UI updates for all 23 trainers. Both downloads include seven updated trainers and Black Myth: Wukong 1.0.1. See the [release notes](releases/0.3.83.en.txt).
+
 Release **0.3.82** refreshes **Library → Installed** when you install or move games in Steam, even before trainer setup. Both complete downloads bundle 23 trainers, including [Elden Ring 1.0.6](cheats/elden-ring/1.0.6.en.txt). See the [release notes](releases/0.3.82.en.txt).
 
 Release **0.3.81** bundles 23 trainers, including [RAILGRADE 1.0.0](railgrade.md). A red number on **Library → Update** shows how many trainers you can add or update. See the [release notes](releases/0.3.81.en.txt).

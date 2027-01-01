@@ -158,6 +158,12 @@ internal sealed class GameOverlay : Window
         return false;
     }
 
+    internal void ShowMessage(string message)
+    {
+        status.Text = message;
+        status.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     internal void Refresh(GameItem game, IEnumerable<FeatureItem> features, bool busy, bool canDisableAll, string message, string shortcutHint = "")
     {
         var items = features.Where(feature => feature.Definition.Id != "disable_all").ToArray();
@@ -179,8 +185,7 @@ internal sealed class GameOverlay : Window
         shortcuts.Visibility = string.IsNullOrWhiteSpace(shortcutHint) ? Visibility.Collapsed : Visibility.Visible;
         values.Text = MainWindow.FormatValues(game.Status.Values, game.Id);
         values.Visibility = string.IsNullOrWhiteSpace(values.Text) ? Visibility.Collapsed : Visibility.Visible;
-        status.Text = message;
-        status.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
+        ShowMessage(message);
 
         if (changed)
         {

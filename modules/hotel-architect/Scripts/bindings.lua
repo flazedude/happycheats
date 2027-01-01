@@ -53,40 +53,71 @@ local function close(a,b)
     if a%1==0 and b%1==0 then return a==b end
     return math.abs(a-b)<=math.max(0.00001,math.abs(b)*0.000001)
 end
-local function valid(o) local ok,v=pcall(function() return o:IsValid() end); return ok and v==true end
+local function invoke(o,name,...) return o[name](o,...) end
+local function valid(o)
+    if not o then return false end
+    local ok,v=pcall(invoke,o,"IsValid")
+    return ok and v==true
+end
 local function call(o,name,...)
     if not valid(o) then return false,nil end
-    local args=table.pack(...)
-    return pcall(function() return o[name](o,table.unpack(args,1,args.n)) end)
+    return pcall(invoke,o,name,...)
+end
+-- Almost all paths are single fields. Avoid an iterator and a temporary
+-- array per access while keeping nested property resolution inside pcall.
+local function field(o,path)
+    local dot=path:find(".",1,true)
+    while dot do
+        o,path=o[path:sub(1,dot-1)],path:sub(dot+1)
+        dot=path:find(".",1,true)
+    end
+    return o,path
+end
+local function read(o,path)
+    local owner,key=field(o,path)
+    return owner[key]
+end
+local function write(o,path,value)
+    local owner,key=field(o,path)
+    owner[key]=value
 end
 local function get(o,path)
     if not valid(o) then return nil end
-    local ok,value=pcall(function()
-        local current=o
-        for name in path:gmatch("[^.]+") do current=current[name] end
-        return current
-    end)
+    local ok,value=pcall(read,o,path)
     if ok then return value end
     return nil
 end
 local function put(o,path,value)
     if not valid(o) then return false end
-    local ok=pcall(function()
-        local names={}; for name in path:gmatch("[^.]+") do names[#names+1]=name end
-        local owner=o; for i=1,#names-1 do owner=owner[names[i]] end
-        owner[names[#names]]=value
-    end)
+    local ok=pcall(write,o,path,value)
     return ok and close(get(o,path),value)
 end
-local function id(o) local ok,v=call(o,"GetAddress"); return ok and tostring(v) or "" end
-local function same(a,b) return valid(a) and valid(b) and id(a)~="" and id(a)==id(b) end
-local function isa(o,class) local ok,v=call(o,"IsA",PREFIX..class); return ok and v==true end
+local function id(o) local ok,v=call(o,"GetAddress"); return ok and v~=nil and v~=0 and tostring(v) or "" end
+local function same(a,b) local key=id(a); return key~="" and key==id(b) end
+local function isa(o,class,descriptor)
+    if valid(descriptor) then
+        local ok,v=call(o,"IsA",descriptor)
+        if ok then return v==true end
+    end
+    local ok,v=call(o,"IsA",PREFIX..class)
+    return ok and v==true
+end
 local function world(o) local ok,v=call(o,"GetWorld"); return ok and valid(v) and v or nil end
-local function belongs(o,w) return valid(o) and same(world(o),w) end
+local function belongs(o,w) return same(world(o),w) end
 local function find(path) local ok,v=pcall(StaticFindObject,path); return ok and valid(v) and v or nil end
-local function all(class,w)
+local function descriptor(class)
+    local obj=find(PREFIX..class)
+    local ok,is_class=call(obj,"IsA","/Script/CoreUObject.Class")
+    if ok and is_class then return obj end
+end
+local function objects(class)
     local ok,list=pcall(FindAllOf,class)
     if not ok or type(list)~="table" or #list>20000 then return nil end
+    return list
+end
+local function all(class,w)
+    local list=objects(class)
+    if not list then return nil end
     local result={}
     for _,o in ipairs(list) do if isa(o,class) and belongs(o,w) then result[#result+1]=o end end
     return result
@@ -94,17 +125,24 @@ end
 local function selected(controller,path,class,w)
     local weak=get(controller,path)
     -- SelectedCharacter/SelectedGridItem are native WeakObjectProperty fields.
-    local ok,o=pcall(function() return weak:Get() end)
+    local ok,o=pcall(invoke,weak,"Get")
     return ok and isa(o,class) and belongs(o,w) and o or nil
+end
+local function local_controller(controller,w)
+    local ok,is_local=call(controller,"IsLocalController")
+    if not ok or not is_local or not isa(controller,"HaPlayerController") or not belongs(controller,w) then return false end
+    -- A departing controller can still report local control after travel.
+    local player=get(controller,"Player")
+    local active=get(player,"PlayerController")
+    return active==nil or same(active,controller),active~=nil
 end
 local function discover()
     local ok,list=pcall(FindAllOf,"HaPlayerController")
     if not ok or type(list)~="table" or #list>16 then return {} end
     local controller,w
     for _,candidate in ipairs(list) do
-        local local_ok,is_local=call(candidate,"IsLocalController")
         local candidate_world=world(candidate)
-        if isa(candidate,"HaPlayerController") and local_ok and is_local and valid(candidate_world) then
+        if valid(candidate_world) and local_controller(candidate,candidate_world) then
             if controller then return {} end
             controller,w=candidate,candidate_world
         end
@@ -115,9 +153,40 @@ local function discover()
     local mode=modes[1]
     local state=get(mode,"HaGameState")
     if not isa(state,"HaGameState") or not belongs(state,w) then return {} end
-    return {controller=controller,world=w,mode=mode,state=state,
-        person=selected(controller,"SelectedCharacter","HaBaseCharacter",w),
-        item=selected(controller,"SelectedGridItem","HaGridItem",w)}
+    return {controller=controller,world=w,mode=mode,state=state}
+end
+
+-- Constructors only invalidate Lua caches. UObject checks and writes still
+-- happen in the scheduled game-thread turn after construction.
+function T:_watch()
+    local function changed() self.context_dirty=true end
+    local function watch(class,callback)
+        local ok,result=pcall(NotifyOnNewObject,PREFIX..class,callback)
+        return ok and result~=false
+    end
+    self.watching=watch("HaPlayerController",changed) and watch("HaStandardGameMode",changed)
+    for _,class in ipairs({"HaBaseCharacter","HaGridItem"}) do
+        watch(class,function() self.rosters[class]=nil end)
+    end
+end
+function T:_context(allow_cached)
+    local c,now=self.context,os.time()
+    if allow_cached and not self.context_dirty then
+        if not self.ready and self.scanned_at==now then return {} end
+        if self.ready and (self.watching or self.scanned_at==now) then
+            local owned,linked=local_controller(c.controller,c.world)
+            -- Notifications track new objects, but an existing controller can
+            -- change owners. Recheck discovery if that link is unavailable.
+            local age=now-self.scanned_at
+            if owned and (linked or age>=0 and age<15)
+                and isa(c.mode,"HaStandardGameMode") and belongs(c.mode,c.world)
+                and isa(c.state,"HaGameState") and belongs(c.state,c.world) and same(get(c.mode,"HaGameState"),c.state) then
+                return c
+            end
+        end
+    end
+    self.context_dirty,self.scanned_at=false,now
+    return discover()
 end
 local specs={
     ha_days_passed={"state","FinancialData.DaysPassed"},ha_money={"state","Money"},ha_stars={"state","Stars"},
@@ -148,6 +217,7 @@ function T:_restore(action)
 end
 function T:disable_all()
     for action in pairs(self.flags) do self.flags[action]=false end
+    self.rosters={}
     local ok=self:_restore()
     return ok,ok and "All Hotel Architect toggles disabled." or "Hotel Architect restoration is pending."
 end
@@ -243,32 +313,47 @@ function T:_health(person,value)
     local ok=call(self.character_functions,"ChangeCharacterHealth",person,value-current)
     return ok and close(get(person,"Health"),value)
 end
+-- Bound roster discovery even if construction notifications are unavailable.
+-- The cache never grants write access: check class and world on every tick.
+function T:_roster(class)
+    local roster,now=self.rosters[class],os.time()
+    if not roster or roster.at~=now then
+        local actors=objects(class)
+        if not actors then return nil end
+        roster={actors=actors,at=now,descriptor=descriptor(class)}
+        if class=="HaBaseCharacter" then roster.staff=descriptor("HaStaffCharacter") end
+        self.rosters[class]=roster
+    end
+    return roster.actors,roster.descriptor,roster.staff
+end
 function T:_maintain(action)
     if action=="ha_always_noon" then
         return self:_clock(get(self.context.state,"DayNumber"),12,action)
     elseif action=="ha_no_needs" then
-        local people=all("HaBaseCharacter",self.context.world)
+        local people,person_class,staff_class=self:_roster("HaBaseCharacter")
         if not people then return false end
         local success=true
         for _,person in ipairs(people) do
-            local health=get(person,"Health")
+            local health=isa(person,"HaBaseCharacter",person_class) and belongs(person,self.context.world) and get(person,"Health")
             -- Do not revive or alter dead characters.
             if finite(health) and health>0 and health<=1 then
                 local mood=get(person,"Mood")
-                if not finite(mood) or mood<0 or mood>1 or not self:_restroom(person,0) or not put(person,"Mood",1) or not self:_health(person,1) then success=false end
-                if isa(person,"HaStaffCharacter") then
+                if not finite(mood) or mood<0 or mood>1 or not self:_restroom(person,0)
+                    or (not close(mood,1) and not put(person,"Mood",1)) or not self:_health(person,1) then success=false end
+                if isa(person,"HaStaffCharacter",staff_class) then
                     local energy=get(person,"Energy")
-                    if not finite(energy) or energy<0 or energy>1 or not put(person,"Energy",1) then success=false end
+                    if not finite(energy) or energy<0 or energy>1 or (not close(energy,1) and not put(person,"Energy",1)) then success=false end
                 end
             end
         end
         return success
     elseif action=="ha_furniture_condition" then
-        local items=all("HaGridItem",self.context.world)
+        local items,item_class=self:_roster("HaGridItem")
         if not items then return false end
         local success=true
         for _,item in ipairs(items) do
-            if not self:_condition(item,1) or not self:_cleanliness(item,1) then success=false end
+            if isa(item,"HaGridItem",item_class) and belongs(item,self.context.world)
+                and (not self:_condition(item,1) or not self:_cleanliness(item,1)) then success=false end
         end
         return success
     end
@@ -335,7 +420,7 @@ function T:_edit(action,amount)
     if not spec then return false end
     return put(c[spec[1]],spec[2],amount/(spec[3] or 1))
 end
-function T:refresh()
+function T:refresh(allow_cached)
     if not self.profile then
         self:disable_all(); self.identity=""; self.available={}; self.ready=false
         return false,"Unsupported Hotel Architect executable. Reinstall the supported trainer after an update.",{},{ }
@@ -349,9 +434,14 @@ function T:refresh()
         end)
         if not ok then self.ready=false; return false,"Hotel Architect native property registration failed.",{},{ } end
         self.custom_registered=true
+        self:_watch()
     end
-    local context=discover()
-    local identity=valid(context.state) and table.concat({id(context.world),id(context.controller),id(context.state),id(context.person),id(context.item)},":") or ""
+    local context=self:_context(allow_cached)
+    if valid(context.state) then
+        context.person=selected(context.controller,"SelectedCharacter","HaBaseCharacter",context.world)
+        context.item=selected(context.controller,"SelectedGridItem","HaGridItem",context.world)
+    end
+    local identity=valid(context.state) and table.concat({id(context.world),id(context.controller),id(context.mode),id(context.state),id(context.person),id(context.item)},":") or ""
     if identity~=self.identity then self:disable_all(); self.identity=identity end
     context.staff=isa(context.person,"HaStaffCharacter") and context.person or nil
     self.context=context
@@ -375,7 +465,7 @@ function T:refresh()
     values.diagnostic_ha_world_id=id(context.world)..":"..id(context.state)
     return true,"Hotel Architect connected. Select a person or furniture for its editors.",values,available
 end
-function T:apply(action,enabled,amount)
+function T:apply(action,enabled,amount,reuse_refresh)
     if action=="disable_all" then return self:disable_all() end
     if self.flags[action]~=nil and enabled==false then
         self.flags[action]=false
@@ -383,11 +473,13 @@ function T:apply(action,enabled,amount)
         return ok,ok and "Hotel Architect control disabled." or "Hotel Architect restoration is pending."
     end
     local identity=self.identity
-    self:refresh()
+    if not reuse_refresh then self:refresh() end
     if self.identity~=identity then return false,"Hotel or selection changed. Reconnect before editing." end
     if not self.ready or self.available[action]~=true then return false,"This control needs its supported game binding and an appropriate selected target." end
     if P.toggles[action] then
         if enabled~=true then return false,"An explicit toggle state is required." end
+        if action=="ha_no_needs" then self.rosters.HaBaseCharacter=nil end
+        if action=="ha_furniture_condition" then self.rosters.HaGridItem=nil end
         if not self:_maintain(action) then self.flags[action]=false; self:_restore(action); return false,"Hotel Architect write could not be verified." end
         self.flags[action]=true
         return true,"Hotel Architect control enabled."
@@ -402,16 +494,18 @@ function T:apply(action,enabled,amount)
     return ok,ok and "Hotel Architect value updated once." or "Hotel Architect write could not be verified; it was not retried."
 end
 function T:tick(reuse_refresh)
-    if not reuse_refresh then self:refresh() end
+    if not reuse_refresh then self:refresh(true) end
     for action,enabled in pairs(self.flags) do
         if enabled and (not self.ready or not self.available[action] or not self:_maintain(action)) then self.flags[action]=false end
         if not self.flags[action] then self:_restore(action) end
     end
+    if not self.flags.ha_no_needs then self.rosters.HaBaseCharacter=nil end
+    if not self.flags.ha_furniture_condition then self.rosters.HaGridItem=nil end
 end
 -- Native-specific setters and initialization follow; no alternate names or
 -- memory scans are used when a verified binding is absent.
 function M.new()
-    local self=setmetatable({flags={},receipts={},identity="",context={},available={},profile=verify_build()},T)
+    local self=setmetatable({flags={},receipts={},rosters={},identity="",context={},available={},profile=verify_build()},T)
     for action in pairs(P.toggles) do if action~="ha_disable_aging" then self.flags[action]=false end end
     return self
 end

@@ -4,9 +4,9 @@ A Windows trainer library with 23 bundled games, English / 中文, and one share
 
 **[Download HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [Latest release](https://github.com/flazedude/happycheats/releases/latest) · [Changelog](CHANGELOG.md) · [中文说明](README.zh-CN.md)
 
-## Latest version · 0.3.82
+## Latest version · 0.3.83
 
-**Library → Installed** now picks up games you install or move in Steam while HappyCheats is open. Once Steam finishes installing **Black Myth: Wukong**, you can find it there before setting up its trainer. The game page shows trainer status separately. [Full release notes](docs/releases/0.3.82.en.txt)
+HappyCheats checks installations less often during play across all 23 trainers. Seven trainers also reduce repeated searches, reads or temporary allocations. The complete download includes Black Myth: Wukong 1.0.1. [Full release notes](docs/releases/0.3.83.en.txt)
 
 **JACK-NAS is the first download source** for client and trainer updates. HappyCheats checks all official sources in parallel and chooses the newest verified version. If the NAS is offline or lacks that package, it tries JACK-PC, GPD-PC, then GitHub. [How update sources work](docs/lan-updates.md)
 

@@ -1,0 +1,5 @@
+ASTRONEER 1.0.2
+
+The trainer reuses a living local astronaut and rechecks control, authority and the active world before maintaining effects. It limits repeated searches while you load a world and combines duplicate status writes. Commands and hotkeys still check the current astronaut immediately.
+
+With the game closed, choose Update beside Library Sort. Offline tests used simulated game state. Gameplay and frame rates remain unverified.

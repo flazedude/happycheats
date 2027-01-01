@@ -1,0 +1,5 @@
+Crimson Desert 1.0.6
+
+The trainer reads groups of adjacent player list entries together and skips unrelated character types earlier. It still checks for a unique player every 250 ms and verifies the chosen entry again before accepting it. Incomplete reads or conflicting players invalidate the result.
+
+With the game closed, choose Update beside Library Sort. Offline tests used simulated game state. Gameplay and frame rates remain unverified.

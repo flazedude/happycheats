@@ -50,10 +50,13 @@ template<class PointerReader> bool ResolveMovementComponent(std::uintptr_t clien
     std::uintptr_t object{};
     return clientActor && pointer(clientActor+0x40,object) && pointer(object+0x140,component) && pointer(component+0x2D0,proxy);
 }
-inline bool IsControlled(std::uintptr_t owner, std::uintptr_t pawn, std::uint8_t tag) {
+inline bool IsPlayerTag(std::uint8_t tag) {
     // Only tag 1 has current-build player-class evidence. Historical tag 9 is
     // deliberately rejected until independently established for this profile.
-    return owner != 0 && owner == pawn && tag == 1;
+    return tag == 1;
+}
+inline bool IsControlled(std::uintptr_t owner, std::uintptr_t pawn, std::uint8_t tag) {
+    return owner != 0 && owner == pawn && IsPlayerTag(tag);
 }
 inline bool SameIdentity(const Identity& first, const Identity& second) {
     return first.owner && first.actor && first.marker && first.root && first.stats &&

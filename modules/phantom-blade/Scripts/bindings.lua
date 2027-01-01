@@ -23,18 +23,22 @@ local resources,overrides=C.resources,C.overrides
 local Pack,Mobility,Progression=C.pack,C.mobility,C.progression
 local function finite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
 local function close(a,b) return finite(a) and finite(b) and math.abs(a-b)<=math.max(0.01,math.abs(b)*0.00001) end
+-- Keep reflected lookup inside pcall. Reuse only the Lua functions across
+-- polls, never a player, attribute wrapper or result from a previous read.
+local function invoke(o,method,...) return o[method](o,...) end
+local function field_value(o,field) return o[field] end
 local function valid(o)
-    local ok,v=pcall(function() return o:IsValid() end)
+    if not o then return false end
+    local ok,v=pcall(invoke,o,"IsValid")
     return ok and v==true
 end
 local function call(o,method,...)
     if not valid(o) then return false,nil end
-    local args=table.pack(...)
-    return pcall(function() return o[method](o,table.unpack(args,1,args.n)) end)
+    return pcall(invoke,o,method,...)
 end
 local function read(o,property)
     if not valid(o) then return false,nil end
-    return pcall(function() return o[property] end)
+    return pcall(field_value,o,property)
 end
 local function find(path)
     local ok,o=pcall(StaticFindObject,path)
@@ -139,7 +143,7 @@ function T:_attribute_set(pawn)
     if not valid(pawn) then return nil end
     if not valid(self.basic_class) then self.basic_class=find(BASIC) end
     if not valid(self.basic_class) then return nil end
-    local ok,set=pcall(function() return pawn.AttributeSetBase end)
+    local ok,set=pcall(field_value,pawn,"AttributeSetBase")
     if not ok or not valid(set) then return nil end
     local a,class=call(set,"IsA",self.basic_class)
     local b,owner=call(set,"GetOuter")
@@ -148,7 +152,7 @@ end
 function T:_data(name,pawn,expected_set)
     local set=self:_attribute_set(pawn or self.pawn)
     if not set or expected_set and not same(set,expected_set) then return nil end
-    local ok,data=pcall(function() return set[name] end)
+    local ok,data=pcall(field_value,set,name)
     if not ok or not valid(data) then return nil end
     local a,mapped=call(data,"IsMappedToObject")
     local b,property=call(data,"IsMappedToProperty")
@@ -157,7 +161,7 @@ end
 function T:_value(name,field,pawn,set)
     local data=self:_data(name,pawn,set)
     if not data then return nil end
-    local ok,value=pcall(function() return data[field] end)
+    local ok,value=pcall(field_value,data,field)
     return ok and finite(value) and value>=0 and value<=100000000 and value or nil
 end
 function T:_read(name,pawn,set) return self:_value(name,"CurrentValue",pawn,set) end

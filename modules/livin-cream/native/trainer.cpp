@@ -21,7 +21,7 @@ cream::Inbox inbox;
 std::optional<Json> pending;
 std::string processSession,lastRequest,lastMessage="Controls dispatch directly. Return to the game to execute queued actions.",initError;
 std::atomic<bool> initialized{};bool lastSuccess=true;
-uint64_t processStart{},nextProbe{},nextPatienceRefresh{};
+uint64_t processStart{};
 Json values=Json::object();
 using Tick=void(*)(const void*);
 using Consume=void(*)(void*,float,const void*);
@@ -40,7 +40,7 @@ void consume(void* stock,float amount,const void* method){
  originalConsume(stock,amount,method);
 }
 void restorePending(const void* method){
- {std::lock_guard lock(state);runtime.context={};runtime.epoch++;game.ownedStocks.clear();values=Json::object();nextProbe=0;}
+ {std::lock_guard lock(state);runtime.restoring();values=Json::object();}
  originalRestore(method);
 }
 void tick(const void* method){
@@ -49,21 +49,19 @@ void tick(const void* method){
  if(!initialized)return;
  auto now=GetTickCount64();
  try {
-  if(now>=nextProbe || pending || runtime.dirtyPatience){
-   nextProbe=now+250;
-   try{runtime.observe(game.probe(),now);}catch(const std::exception& error){lastMessage=error.what();runtime.frame=now;}
-  }else runtime.frame=now;
-  if(now>=runtime.lease)runtime.clear();
-  try{runtime.flush(game);if(runtime.active(0,now) && now>=nextPatienceRefresh){game.patience(true);nextPatienceRefresh=now+250;}}
+  try{runtime.maintain(game,now);}
   catch(const std::exception& error){lastMessage=error.what();}
+  const bool commandPending=pending.has_value();
   if(pending){
    auto command=std::move(*pending);pending.reset();
    try{cream::validate(command,session(),unixMs());acknowledge(command,true,runtime.apply(command,game,now));}
    catch(const std::exception& error){acknowledge(command,false,error.what());}
   }
-  try{values=game.values();}catch(const std::exception& error){values=Json::object();lastMessage=error.what();}
+  if(runtime.sampleValues(now,commandPending)){
+   try{values=game.values();}catch(const std::exception& error){values=Json::object();lastMessage=error.what();}
+  }
  }catch(const std::exception& error){
-  runtime.clear();runtime.context={};game.ownedStocks.clear();values=Json::object();
+  runtime.clear();values=Json::object();
   lastMessage=std::string("Trainer paused: ")+error.what();
   if(pending){acknowledge(*pending,false,lastMessage);pending.reset();}
  }
@@ -89,16 +87,22 @@ std::string readFile(const std::filesystem::path& path,size_t limit) {
     return data;
 }
 
-void status(){
+Json snapshot(){
+ std::lock_guard lock(state);
  bool ready=initialized && runtime.ready(GetTickCount64());Json enabled=Json::object(),available=Json::object();
  for(int i=0;i<2;i++){enabled[cream::Toggles[i]]=ready && (runtime.flags&(1u<<i))!=0;available[cream::Toggles[i]]=ready;}
  for(auto action:cream::Actions)available[action]=ready;
  Json reported=values;if(!initError.empty())reported["initialization_error"]=initError;
- Json result={{"schema_version",1},{"version",cream::Version},{"process_id",GetCurrentProcessId()},{"process_start_unix_ms",processStart},
+ return {{"schema_version",1},{"version",cream::Version},{"process_id",GetCurrentProcessId()},{"process_start_unix_ms",processStart},
   {"heartbeat_unix_ms",unixMs()},{"process_session",processSession},{"session_id",session()},{"ready",ready},
   {"message",!initError.empty()?initError:ready?"Native trainer connected. Gameplay effects remain unverified.":lastMessage},
   {"enabled",enabled},{"available",available},{"values",reported},{"last_command",lastRequest},
   {"command_result",{{"request_id",lastRequest},{"success",lastSuccess},{"message",lastMessage}}}};
+}
+void status(){
+ // Keep filesystem operations, especially write-through replacement, outside
+ // the lock taken by the game input, patience and consumption hooks.
+ auto result=snapshot();
  auto temp=bridge/L"status.tmp";{std::ofstream output(temp,std::ios::binary|std::ios::trunc);output<<result.dump();if(!output)return;}
  MoveFileExW(temp.c_str(),(bridge/L"status.json").c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
 }
@@ -109,12 +113,18 @@ void mailbox(){
  if(!MoveFileExW(path.c_str(),held.c_str(),0))return;
  Json command;
  try {
-  command=Json::parse(readFile(held,16384));auto now=unixMs();cream::validate(command,session(),now);
-  if(!inbox.claim(command.value("request_id",""),now)){DeleteFileW(held.c_str());return;}
-  if(pending)acknowledge(command,false,"Trainer is busy. Wait for the previous command.");
-  else if(!initialized)acknowledge(command,false,initError.empty()?"Trainer initialization is not ready.":initError);
-  else pending=command;
- }catch(const std::exception& error){if(command.is_object())acknowledge(command,false,error.what());else lastMessage=error.what();}
+  command=Json::parse(readFile(held,16384));
+  std::lock_guard lock(state);
+  auto now=unixMs();cream::validate(command,session(),now);
+  if(inbox.claim(command.value("request_id",""),now)){
+   if(pending)acknowledge(command,false,"Trainer is busy. Wait for the previous command.");
+   else if(!initialized)acknowledge(command,false,initError.empty()?"Trainer initialization is not ready.":initError);
+   else pending=command;
+  }
+ }catch(const std::exception& error){
+  std::lock_guard lock(state);
+  if(command.is_object())acknowledge(command,false,error.what());else lastMessage=error.what();
+ }
  DeleteFileW(held.c_str());
 }
 void initialize(const std::filesystem::path& root){
@@ -158,12 +168,16 @@ DWORD WINAPI run(void*){
  try{initialize(bridge.parent_path());}catch(const std::exception& error){initError=error.what();runtime.clear();}
  for(;;){
   try{
-   std::lock_guard lock(state);
+   uint64_t lease{};
    if(readFile(bridge/L"lease.txt",256)==processSession){WIN32_FILE_ATTRIBUTE_DATA a{};if(GetFileAttributesExW((bridge/L"lease.txt").c_str(),GetFileExInfoStandard,&a)){
-    ULARGE_INTEGER t;t.LowPart=a.ftLastWriteTime.dwLowDateTime;t.HighPart=a.ftLastWriteTime.dwHighDateTime;auto age=unixMs()-static_cast<int64_t>((t.QuadPart-116444736000000000ULL)/10000);if(age>=0 && age<5000)runtime.lease=GetTickCount64()+5000-age;
+    ULARGE_INTEGER t;t.LowPart=a.ftLastWriteTime.dwLowDateTime;t.HighPart=a.ftLastWriteTime.dwHighDateTime;auto age=unixMs()-static_cast<int64_t>((t.QuadPart-116444736000000000ULL)/10000);if(age>=0 && age<5000)lease=GetTickCount64()+5000-age;
    }}
-   if(GetTickCount64()>=runtime.lease)runtime.clear();
-   if(pending && pending->value("expires_unix_ms",int64_t{})<=unixMs()){acknowledge(*pending,false,"No game input tick before command expiry. Return to the game and retry; actions are never replayed.");pending.reset();}
+   {
+    std::lock_guard lock(state);
+    if(lease)runtime.lease=lease;
+    if(GetTickCount64()>=runtime.lease)runtime.clear();
+    if(pending && pending->value("expires_unix_ms",int64_t{})<=unixMs()){acknowledge(*pending,false,"No game input tick before command expiry. Return to the game and retry; actions are never replayed.");pending.reset();}
+   }
    mailbox();status();
   }catch(const std::exception&){/* Sharing gaps are retried without replaying mutations. */}
   Sleep(100);

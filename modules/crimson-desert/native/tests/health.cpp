@@ -124,6 +124,41 @@ int main() {
     playerBody.descriptor.Put(1,std::uint8_t{1});
     assert(ValidatePlayer(server.owner,classified));
 
+    // Exercise the production scanner with a partial final batch and candidates
+    // on both sides of a batch boundary. A prior match never decides a new scan.
+    assert(VirtualAlloc(image+(kManagerRva&~uintptr_t{0xFFF}),4096,MEM_COMMIT,PAGE_READWRITE));
+    Block holder,manager;
+    std::array<uintptr_t,8192> slots{};
+    assert(Write(g_game+kManagerRva,holder.Address()));
+    holder.Put(0,manager.Address());
+    manager.Put(0xB8,reinterpret_cast<uintptr_t>(slots.data()));
+    manager.Put(0xC0,std::uint32_t{129});
+    slots[0]=1; slots[63]=server.owner; slots[64]=server.owner;
+    assert(ResolvePlayer(classified) && crimson_logic::SameIdentity(classified,server));
+    slots[128]=replacement.owner;
+    assert(!ResolvePlayer(classified)); // Two different valid owners.
+    slots[63]=slots[64]=0;
+    assert(ResolvePlayer(classified) && crimson_logic::SameIdentity(classified,replacement));
+    slots[128]=0; slots.back()=server.owner;
+    assert(!ResolvePlayer(classified)); // Outside the live list.
+    manager.Put(0xC0,std::uint32_t{8192});
+    assert(ResolvePlayer(classified) && crimson_logic::SameIdentity(classified,server));
+    manager.Put(0xC0,std::uint32_t{8193});
+    assert(!ResolvePlayer(classified));
+    manager.Put(0xC0,std::uint32_t{0});
+    assert(!ResolvePlayer(classified));
+    // A valid candidate followed by unreadable slots cannot establish uniqueness.
+    auto split=static_cast<unsigned char*>(VirtualAlloc(nullptr,8192,MEM_RESERVE,PAGE_NOACCESS));
+    assert(split && VirtualAlloc(split,4096,MEM_COMMIT,PAGE_READWRITE));
+    const auto start=reinterpret_cast<uintptr_t>(split+4096)-64*sizeof(uintptr_t);
+    assert(Write(start,server.owner));
+    manager.Put(0xB8,start); manager.Put(0xC0,std::uint32_t{64});
+    assert(ResolvePlayer(classified) && crimson_logic::SameIdentity(classified,server));
+    manager.Put(0xC0,std::uint32_t{65});
+    assert(!ResolvePlayer(classified));
+    assert(VirtualFree(split,0,MEM_RELEASE));
+    Pass("batched manager scan rechecks all live slots, handles owner changes and rejects ambiguity or unreadable batches");
+
     Begin();
     // Reproduce the old worker's clear -> fields -> owner publication gap.
     // The live body remains valid, but the real CommitHook skips its refill.

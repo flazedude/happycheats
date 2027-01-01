@@ -38,6 +38,10 @@ rawset(character, "IsLocallyControlled", function() return is_local end)
 rawset(character, "HasAuthority", function() return authority end)
 rawset(character, "GetWorld", function() return world end)
 local current_character = character
+local player = object("Player", {})
+local controller = object("Controller", {Player=player, Pawn=character})
+player.PlayerController = controller
+rawset(character, "GetPlayController", function() return controller end)
 local mode = object("GameMode", {})
 rawset(mode, "GetCurrentLifecycleState", function() return lifecycle end)
 local gameplay = object("GameplayStatics", {})
@@ -58,7 +62,13 @@ function StaticFindObject(path)
     if path == "/Script/Engine.Default__GameplayStatics" then return gameplay end
     if path:find(":", 1, true) then return native_function end
 end
-function FindAllOf() return current_character and { current_character } or {} end
+local scans, now = 0, 1000
+function os.time() return now end
+function FindAllOf(class)
+    assert(class == "AstroCharacter")
+    scans = scans + 1
+    return current_character and { current_character } or {}
+end
 function RegisterHook() return 1, 2 end
 local trainer = dofile("modules/astroneer/Scripts/bindings.lua").new()
 local ready, _, values, available = trainer:refresh()
@@ -70,10 +80,74 @@ equal(values.selected_run_speed_multiplier, 3)
 equal(values.run_speed_multiplier, 1)
 equal(values.invulnerability_active, false)
 
+local function minute(connected)
+    local before = scans
+    for i = 1, 240 do
+        if i % 4 == 0 then now = now + 1 end
+        equal(trainer:refresh(true), connected)
+    end
+    return scans - before
+end
+equal(minute(true), 0, "Stable play reuses a living local astronaut")
+local before = scans
+equal(trainer:apply("invulnerability", true), true)
+equal(scans, before + 1, "Explicit action rechecks player discovery")
+equal(minute(true), 0, "Maintaining an enabled effect requires no global scans")
+is_local = false
+equal(trainer:refresh(true), false)
+equal(character.bInvincible, false, "Possession loss restores immediately")
+current_character = nil
+equal(minute(false), 60, "Missing player retries once per second")
+current_character, is_local = character, true
+now = now + 1
+equal(trainer:refresh(true), true, "Player discovered after a load")
+equal(trainer:enabled().invulnerability, false)
+equal(trainer:apply("invulnerability", true), true)
+character_data.Dying = true
+equal(trainer:refresh(true), false)
+equal(character.bInvincible, false, "Death stops cached maintenance")
+character_data.Dying = false
+equal(trainer:refresh(), true, "Direct refresh bypasses failed discovery backoff")
+equal(trainer:apply("invulnerability", true), true)
+player.PlayerController = object("Replacement", {})
+equal(trainer:refresh(true), false, "A stale local controller cannot own the player")
+equal(character.bInvincible, false)
+player.PlayerController = controller
+equal(trainer:refresh(), true)
+player.PlayerController = nil
+equal(minute(true), 4, "Incomplete ownership links expire every 15 seconds")
+equal(trainer:apply("invulnerability", true), true)
+current_character = nil -- The old wrapper still claims local control.
+now = now + 15
+equal(trainer:refresh(true), false, "Stale wrapper must not outlive fallback discovery")
+equal(character.bInvincible, false)
+current_character, player.PlayerController = character, controller
+equal(trainer:refresh(), true)
+equal(trainer:apply("invulnerability", true), true)
+controller.Pawn = object("ReplacementPawn", {})
+equal(trainer:refresh(true), false, "A different possessed pawn invalidates the old on-foot astronaut")
+equal(character.bInvincible, false)
+equal(trainer:apply("invulnerability", true), false, "Explicit rediscovery also rejects a stale pawn")
+for _, riding in ipairs({"Driving", "bOnHoverboard"}) do
+    character_data[riding] = true
+    equal(trainer:refresh(), true, "Temporary vehicle possession retains the astronaut")
+    equal(trainer:apply("player_run_speed", true), true)
+    equal(movement.MaxSpeed, baseline, "No walking boost while riding")
+    local previous = scans
+    now = now + 15
+    equal(trainer:refresh(true), true)
+    equal(scans, previous + 1, "Recheck possession while riding")
+    equal(trainer:disable_all(), true)
+    character_data[riding] = false
+end
+controller.Pawn = character
+equal(trainer:refresh(), true)
+
 -- Selection changes no engine field while off; switching an enabled control
 -- always multiplies the saved baseline and preserves the game's sprint factor.
+local writes_before_selection = #movement_writes
 equal(trainer:apply("set_run_speed_multiplier", false, 5), true)
-equal(#movement_writes, 0)
+equal(#movement_writes, writes_before_selection)
 equal(trainer:enabled().player_run_speed, false)
 equal(trainer:apply("player_run_speed", true), true)
 equal(movement.MaxSpeed, baseline * 5)

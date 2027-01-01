@@ -1,6 +1,6 @@
 # Phantom Blade Zero
 
-Independent package **1.0.6** ships trainer **0.1.9** for Steam build **26936481** (1.0304629). Its 56 controls use the existing shared menu in HappyCheats **0.3.69+**. The client EXE is unchanged. [English release notes](cheats/phantom-blade-zero/1.0.6.en.txt) · [中文更新说明](cheats/phantom-blade-zero/1.0.6.zh.txt) · [Loader checks](phantom-blade-26936481.md)
+Independent package **1.0.7** ships trainer **0.1.9** for Steam build **26936481** (1.0304629). Its 56 controls use the existing shared menu in HappyCheats **0.3.69+**. Frequent attribute checks reuse Lua functions to reduce temporary allocations. [English release notes](cheats/phantom-blade-zero/1.0.7.en.txt) · [中文更新说明](cheats/phantom-blade-zero/1.0.7.zh.txt) · [Loader checks](phantom-blade-26936481.md)
 
 AppID **4115450** uses Unreal Engine **5.7.4**. The module pins the actual `platform/steam/PBZ.exe` SHA-256; the small `steam/PBZ.exe` is a launcher and is not a menu or trainer target. Different executable hashes require a compatibility review.
 

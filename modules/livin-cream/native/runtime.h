@@ -1,5 +1,4 @@
 #pragma once
-#include <array>
 #include <cstdint>
 #include <cmath>
 #include <climits>
@@ -9,10 +8,9 @@
 #include <nlohmann/json.hpp>
 namespace cream {
 using Json=nlohmann::json;
-inline constexpr const char* Version="1.0.5";
+inline constexpr const char* Version="1.0.6";
 inline constexpr const char* Toggles[]={"lc_no_patience","lc_unlimited_softserve"};
 inline constexpr const char* Actions[]={"lc_money","lc_add_xp","lc_add_skills","lc_refill_softserve"};
-struct Context {std::array<uintptr_t,12> key{}; bool valid{}; bool operator==(const Context&)const=default;};
 struct Game {
  virtual ~Game()=default;
  virtual void prepare(const std::string&){}
@@ -53,26 +51,47 @@ struct Inbox {
  }
 };
 struct Runtime {
- Context context; uint64_t epoch{},frame{},lease{}; unsigned flags{}; bool dirtyPatience{};
+ uint64_t epoch{},lease{},nextPatience{},nextValues{};
+ unsigned flags{}; bool dirtyPatience{};
  bool ready(uint64_t now)const{return now<lease;}
  bool active(int bit,uint64_t now)const{return now<lease && (flags&(1u<<bit));}
- void clear(){dirtyPatience|=(flags&1)!=0;flags=0;}
- bool observe(Context next,uint64_t now) {
-  bool changed=!(next==context);
-  if(changed){dirtyPatience|=(flags&1)!=0;epoch++;context=next;}
-  frame=now;
-  if(now>=lease)clear();
-  return changed;
+ void clear(){
+  if(flags&1){dirtyPatience=true;nextPatience=0;}
+  flags=0;
  }
- void flush(Game& game){if(dirtyPatience){game.patience((flags&1)!=0);dirtyPatience=false;}}
- std::string apply(const Json& command,Game& game,uint64_t) {
+ void restoring(){
+  // The existing shop restore hook marks the boundary. Keep toggle intent,
+  // refresh the display and reapply patience on the next game tick.
+  epoch++;nextValues=0;nextPatience=0;
+  if(flags&1)dirtyPatience=true;
+ }
+ void flush(Game& game,uint64_t now){
+  if(!dirtyPatience)return;
+  nextPatience=now+250;
+  game.patience((flags&1)!=0);
+  dirtyPatience=false;
+ }
+ void maintain(Game& game,uint64_t now){
+  if(!ready(now))clear();
+  if(now<nextPatience)return;
+  if(active(0,now))dirtyPatience=true;
+  flush(game,now);
+ }
+ bool sampleValues(uint64_t now,bool command){
+  // The worker publishes every 100 ms. Sample on that cadence, or immediately
+  // after a command, without making dispatch conditional on the lease.
+  if(!command && (!ready(now) || now<nextValues))return false;
+  nextValues=now+100;
+  return true;
+ }
+ std::string apply(const Json& command,Game& game,uint64_t now) {
   auto action=command.value("feature","");
-  if(action=="disable_all"){clear();flush(game);return "All continuous cheats are off.";}
+  if(action=="disable_all"){clear();flush(game,now);return "All continuous cheats are off.";}
   for(int i=0;i<2;i++)if(action==Toggles[i]) {
    bool on=command.at("enabled").get<bool>();
    auto old=flags;
    if(on)flags|=1u<<i;else flags&=~(1u<<i);
-   if(i==0 && old!=flags){dirtyPatience=true;try{flush(game);}catch(...){if(on)flags=old;throw;}}
+   if(i==0 && old!=flags){dirtyPatience=true;try{flush(game,now);}catch(...){if(on)flags=old;throw;}}
    return on?"Control turned on.":"Control turned off.";
   }
   game.prepare(action);

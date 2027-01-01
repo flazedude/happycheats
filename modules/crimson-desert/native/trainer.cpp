@@ -319,8 +319,11 @@ template<class T> bool Write(uintptr_t address, const T& value) {
     return address >= kPointerFloor && WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(address),
         &value, sizeof value, &written) && written == sizeof value;
 }
+bool ValidPointer(uintptr_t value) {
+    return value >= kPointerFloor && value <= 0x00007FFFFFFFFFFFULL;
+}
 bool Pointer(uintptr_t address, uintptr_t& value) {
-    return Read(address, value) && value >= kPointerFloor && value <= 0x00007FFFFFFFFFFFULL;
+    return Read(address, value) && ValidPointer(value);
 }
 bool StatusKey(std::uint16_t reference,std::uint32_t& key) {
     return crimson_logic::ResolveStatusKey(g_game+crimson_logic::StatusRegistryRva,reference,Pointer,Read<std::uint32_t>,key);
@@ -340,7 +343,7 @@ bool ValidatePlayer(uintptr_t owner, Player& player) {
     std::uint8_t tag{};
     std::uint16_t type{};
     std::uint32_t key{},statCount{};
-    if (!owner || !Pointer(owner + 0x88, descriptor) || !Read(descriptor + 1, tag) ||
+    if (!owner || !Pointer(owner + 0x88, descriptor) || !Read(descriptor + 1, tag) || !crimson_logic::IsPlayerTag(tag) ||
         !Pointer(owner + 0xA0, possessor) ||
         !Pointer(possessor + 0xD0, pawn) || !crimson_logic::IsControlled(owner,pawn,tag) ||
         !Pointer(owner + 0x68, actor) || !Pointer(actor + 0x20, marker) ||
@@ -350,19 +353,40 @@ bool ValidatePlayer(uintptr_t owner, Player& player) {
     player = {owner, actor, marker, root, stats};
     return true;
 }
-bool ResolvePlayer(Player& player) {
-    uintptr_t holder{}, manager{}, data{}, candidate{}, found{};
+struct PlayerList {
+    uintptr_t holder{},manager{},data{};
     std::uint32_t count{};
-    if (!Pointer(g_game + kManagerRva, holder) || !Pointer(holder, manager) ||
-        !Pointer(manager + 0xB8, data) || !Read(manager + 0xC0, count) || count == 0 || count > 8192) return false;
-    for (std::uint32_t i = 0; i < count; ++i) {
-        Player current{};
-        if (!Pointer(data + sizeof(uintptr_t) * i, candidate) || !ValidatePlayer(candidate, current)) continue;
-        if (found && found != candidate) return false; // Ambiguity is never permission to choose the first NPC.
-        found = candidate;
-        player = current;
+    bool ReadCurrent() {
+        return Pointer(g_game+kManagerRva,holder) && Pointer(holder,manager) &&
+            Pointer(manager+0xB8,data) && Read(manager+0xC0,count) && count && count<=8192;
     }
-    return found != 0;
+    bool operator==(const PlayerList&) const = default;
+};
+bool ResolvePlayer(Player& player) {
+    PlayerList list{};
+    if (!list.ReadCurrent()) return false;
+    // Copy only adjacent list slots in small batches. Never carry a candidate
+    // over to the next refresh, or treat a partially readable list as unique.
+    std::array<uintptr_t,64> slots;
+    uintptr_t selectedSlot{};
+    Player selected{};
+    for (std::size_t start=0;start<list.count;start+=slots.size()) {
+        const auto entries=(std::min)(slots.size(),list.count-start);
+        const auto address=list.data+sizeof(uintptr_t)*start;
+        if (!ReadBytes(address,slots.data(),sizeof(uintptr_t)*entries)) return false;
+        for (std::size_t i=0;i<entries;++i) {
+            Player current{};
+            if (!ValidPointer(slots[i]) || !ValidatePlayer(slots[i],current)) continue;
+            if (selectedSlot && !crimson_logic::SameIdentity(selected,current)) return false;
+            selectedSlot=address+sizeof(uintptr_t)*i;
+            selected=current;
+        }
+    }
+    // The manager can change while the worker is checking the remaining slots.
+    PlayerList fresh{};
+    uintptr_t owner{};
+    return selectedSlot && fresh.ReadCurrent() && fresh==list && Pointer(selectedSlot,owner) &&
+        owner==selected.owner && ValidatePlayer(owner,player) && crimson_logic::SameIdentity(selected,player);
 }
 bool CurrentPlayer(Player& player) {
     if (!g_leaseValid.load(std::memory_order_acquire) || GetTickCount64() >= g_leaseDeadline.load()) return false;

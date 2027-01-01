@@ -39,7 +39,8 @@ local function mission()
     function pc:SetPlayerGameSpeed(v) if not self.busy then self.m_state.m_userSelectedGameSpeed = v end end
 end
 function StaticFindObject(path) assert(path == "/Script/Engine.Default__GameplayStatics"); return statics end
-function FindAllOf(class) assert(class == "MainPlayerController"); return {pc} end
+local scans = 0
+function FindAllOf(class) assert(class == "MainPlayerController"); scans = scans + 1; return {pc} end
 function statics:GetPlayerController(m, index) if m == mode and index == 0 then return pc end end
 function statics:GetGameMode(player) if player == pc then return mode end end
 function statics:GetGlobalTimeDilation(m) if m == mode then return rate end end
@@ -49,8 +50,20 @@ local function apply(action, enabled, value)
 end
 assert(not game:connect() and not game:status())
 assert(apply("disable_all"))
+local function minute(loaded)
+    local before = scans
+    for i = 0, 599 do
+        assert((game:connect(1000 + i // 10) ~= nil) == loaded)
+    end
+    return scans - before
+end
+assert(minute(false) == 60, "Menu should scan once per second")
 mission()
+mode.loaded = false
+assert(minute(false) == 60, "Incomplete missions should also back off")
+mode.loaded = true
 local key = assert(game:connect())
+assert(minute(true) == 0, "Stable mission should use direct ownership checks")
 local ready, _, values, available = game:status()
 assert(ready and values.rg_multiplier == "2" and values.rg_balance == 500 and available.rg_research)
 assert(apply("rg_freeze",true))

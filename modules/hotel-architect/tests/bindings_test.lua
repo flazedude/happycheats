@@ -6,7 +6,8 @@ local P=dofile("modules/hotel-architect/Scripts/protocol.lua")
 local PREFIX="/Script/HotelArchitect."
 local function fixture(options)
     options=options or {}
-    local f={writes={},calls={},registered={},missing={},scans=0,objects={},next_id=100}
+    local f={writes={},calls={},registered={},missing={},scans=0,objects={},next_id=100,now=1000,watchers={}}
+    f.classes,f.class_checks={},0
     local function object(class,fields,w)
         f.next_id=f.next_id+1
         local o={_class=class,_fields=fields or {},_world=w,_id=f.next_id,_valid=true}
@@ -14,6 +15,11 @@ local function fixture(options)
         function o:GetAddress() return self._id end
         function o:GetWorld() return self._world end
         function o:IsA(path)
+            if type(path)=="table" then
+                assert(path:IsValid())
+                f.class_checks=f.class_checks+1
+                path=path.path
+            end
             return path==PREFIX..self._class or self._class=="HaStaffCharacter" and path==PREFIX.."HaBaseCharacter"
         end
         setmetatable(o,{
@@ -33,6 +39,7 @@ local function fixture(options)
             end,
         })
         f.objects[#f.objects+1]=o
+        for path,notify in pairs(f.watchers) do if o:IsA(path) then notify(o) end end
         return o
     end
     f.world=object("World"); f.world._world=f.world
@@ -55,6 +62,7 @@ local function fixture(options)
     local function weak(o) return {Get=function() return o end} end
     f.controller=object("HaPlayerController",{SelectedCharacter=weak(f.person),SelectedGridItem=weak(f.item)},f.world)
     rawset(f.controller,"IsLocalController",function() return not f.foreign_controller end)
+    if not options.no_link then f.controller._fields.Player=object("LocalPlayer",{PlayerController=f.controller}) end
     f.cf=object("HaCharacterFunctions")
     rawset(f.cf,"ChangeRestroomNeed",function(_,person,delta) f.calls[#f.calls+1]={"restroom",delta}; person.RestroomNeed=math.max(0,math.min(1,person.RestroomNeed+delta)) end)
     rawset(f.cf,"ChangeCharacterHealth",function(_,person,delta) f.calls[#f.calls+1]={"health",delta}; if person.Health>0 then person.Health=math.max(0,math.min(1,person.Health+delta)) end end)
@@ -93,10 +101,15 @@ local function fixture(options)
         function file:close() return true end
         return file
     end}
-    local env=setmetatable({io=fake_io,PropertyTypes={IntProperty="Int",FloatProperty="Float"},
+    local env=setmetatable({io=fake_io,os={time=function() return f.now end},PropertyTypes={IntProperty="Int",FloatProperty="Float"},
+        NotifyOnNewObject=function(path,notify)
+            if options.no_notifications then error("Unavailable") end
+            f.watchers[path]=notify
+        end,
         RegisterCustomProperty=function(info) f.registered[#f.registered+1]=info; if options.registration_error then error("Registration refused") end end,
         StaticFindObject=function(path)
             if f.missing[path] then return nil end
+            if f.classes[path] then return f.classes[path] end
             if path==PREFIX.."Default__HaCharacterFunctions" then return f.cf end
             if path==PREFIX.."Default__HaSandboxFunctionLibrary" then return f.sf end
             if functions[path:gsub("^/Script/HotelArchitect%.","")] then return meta() end
@@ -115,6 +128,113 @@ local function fixture(options)
 end
 local function ready(f) local ok,_,values,available=f.trainer:refresh(); eq(ok,true,"Hotel ready"); return values,available end
 local function test(name,body) body(); print("PASS Hotel Architect: "..name) end
+
+local function minute(f)
+    local start=f.scans
+    for i=1,600 do
+        if i%10==0 then f.now=f.now+1 end
+        f.trainer:tick()
+    end
+    return f.scans-start
+end
+
+test("stable hotel avoids global discovery and refreshes only active rosters",function()
+    local f=fixture(); ready(f)
+    eq(minute(f),0,"Idle hotel should not scan")
+    eq(f.trainer:apply("ha_no_needs",true),true)
+    eq(f.trainer:apply("ha_furniture_condition",true),true)
+    local before=#f.writes
+    eq(minute(f),120,"One search per enabled roster per second")
+    eq(#f.writes,before,"Already full characters and furniture should not be rewritten")
+    local guest=f.object("HaBaseCharacter",{RestroomNeed=.5,Mood=.2,Health=.6},f.world)
+    local item=f.make_item()
+    f.trainer:tick()
+    eq(guest.Health,1,"New guests appear on the next tick"); eq(item.Condition,1)
+    local scans=f.scans
+    for _=1,4 do
+        guest.RestroomNeed=.5; item.Condition=.4; f.trainer:tick()
+        eq(guest.RestroomNeed,0); eq(item.Condition,1)
+    end
+    eq(f.scans,scans,"100 ms maintenance does not need another search")
+    guest._world=f.object("World"); guest.Health=.3
+    item._valid=false; item.Condition=.1
+    f.trainer:tick()
+    eq(guest.Health,.3,"Ignore actors moved to another world")
+    eq(item.Condition,.1,"Ignore destroyed targets")
+    f.controller.SelectedGridItem=f.weak(nil)
+    f.trainer:tick()
+    eq(f.trainer:enabled().ha_furniture_condition,false,"Selection changes invalidate old effects")
+    eq(f.trainer:enabled().ha_no_needs,false)
+    eq(minute(f),0,"Inactive toggles stop roster scans")
+end)
+
+test("missing players back off and replacement hotels invalidate the cached targets",function()
+    local f=fixture()
+    f.foreign_controller=true; eq(f.trainer:refresh(),false)
+    eq(minute(f),60,"Retry discovery once per second without a player")
+    f.foreign_controller=false; f.now=f.now+1
+    eq(f.trainer:refresh(true),true)
+    eq(f.trainer:apply("ha_furniture_condition",true),true)
+    local old=f.trainer:session_key()
+    local world=f.object("World")
+    local state=f.object("HaGameState",{Money=10},world)
+    local next_item=f.make_item(world)
+    f.controller._world=world
+    f.mode._world=world; f.mode.HaGameState=state
+    f.item.Condition=.5
+    f.trainer:tick()
+    eq(f.trainer:session_key()~=old,true); eq(f.trainer:enabled().ha_furniture_condition,false)
+    eq(f.item.Condition,.5); eq(next_item.Condition,.4)
+    eq(f.trainer:apply("ha_furniture_condition",true),true)
+    eq(next_item.Condition,1); eq(f.item.Condition,.5)
+    local other=f.object("HaPlayerController",{},world)
+    rawset(other,"IsLocalController",function() return true end)
+    next_item.Condition=.2; f.trainer:tick()
+    eq(f.trainer.ready,false,"Controller ambiguity must invalidate the cache")
+    eq(next_item.Condition,.2)
+end)
+
+test("notification fallback bounds scans and detects added furniture",function()
+    local f=fixture({no_notifications=true}); ready(f)
+    eq(minute(f),120,"Recheck both roots once per second without notifications")
+    eq(f.trainer:apply("ha_furniture_condition",true),true)
+    local item=f.make_item()
+    f.now=f.now+1; f.trainer:tick(); eq(item.Condition,1)
+    f.foreign_controller=true; item.Condition=.4; f.trainer:tick()
+    eq(item.Condition,.4,"Lost ownership is checked between discoveries")
+    eq(f.trainer.ready,false)
+end)
+
+test("missing controller links bound cache lifetime even with notifications",function()
+    local f=fixture({no_link=true}); ready(f)
+    eq(minute(f),8,"Rescan both hotel roots every 15 seconds")
+    eq(f.trainer:apply("ha_always_noon",true),true)
+    f.objects={} -- Departing objects still report valid local ownership.
+    f.now=f.now+15; f.trainer:tick()
+    eq(f.trainer.ready,false)
+    eq(f.trainer:enabled().ha_always_noon,false)
+    eq(f.state.Hour,6)
+end)
+
+test("rosters use verified class descriptors and fall back after invalidation",function()
+    local f=fixture(); ready(f)
+    for _,name in ipairs({"HaBaseCharacter","HaStaffCharacter","HaGridItem"}) do
+        local path=PREFIX..name
+        f.classes[path]={path=path,IsValid=function(self) return not self.invalid end,
+            IsA=function(_,class) return class=="/Script/CoreUObject.Class" end}
+    end
+    eq(f.trainer:apply("ha_no_needs",true),true)
+    eq(f.trainer:apply("ha_furniture_condition",true),true)
+    eq(f.class_checks,3,"People, staff and furniture checks passed class handles")
+    f.person.Energy=.2; f.item.Condition=.3
+    for _,class in pairs(f.classes) do class.invalid=true end
+    f.trainer:tick()
+    eq(f.person.Energy,1); eq(f.item.Condition,1)
+    eq(f.class_checks,3,"Invalidated descriptors are not used")
+    f.classes[PREFIX.."HaGridItem"]={IsValid=function() return true end,IsA=function() return false end}
+    f.now=f.now+1; f.item.Condition=.1; f.trainer:tick()
+    eq(f.item.Condition,1); eq(f.class_checks,3,"Non-class descriptors use reflected names")
+end)
 
 test("exact executable fingerprint gates custom registration and all discovery",function()
     for _,options in ipairs({{absent=true},{bad_size=true},{bad_sentinel=true},

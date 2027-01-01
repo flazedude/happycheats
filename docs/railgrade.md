@@ -1,6 +1,8 @@
-# RAILGRADE trainer 1.0.0
+# RAILGRADE trainer
 
-Supports [RAILGRADE on Steam](https://store.steampowered.com/app/1355090/) for Windows, build **27142092**. HappyCheats **0.3.81** bundles RAILGRADE 1.0.0. Trainer artwork appears from 0.3.80 onward.
+[Package 1.0.1](cheats/railgrade/1.0.1.en.txt) limits background controller searches to once per second when no mission is ready. The trainer still checks commands and maintains active effects every 100 ms.
+
+Supports [RAILGRADE on Steam](https://store.steampowered.com/app/1355090/) for Windows, build **27142092**. HappyCheats **0.3.83** bundles RAILGRADE 1.0.1. Trainer artwork appears from 0.3.80 onward.
 
 ## Setup
 

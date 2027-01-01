@@ -8,11 +8,24 @@
 #include <stdexcept>
 
 namespace happygta::source {
-bool MemoryAccessible(std::uintptr_t address, std::size_t size, bool writable) {
+namespace {
+struct ReadableRange {
+    std::uintptr_t begin{}, end{};
+    bool Covers(std::uintptr_t address,std::size_t size) const {
+        return address && address>=begin && address<end && size<=end-address;
+    }
+};
+#ifdef HC_SOURCE_TESTING
+unsigned scriptQueries{};
+#endif
+bool CheckAccess(std::uintptr_t address, std::size_t size, bool writable, ReadableRange* scriptRange) {
     if (!address || !size || address > UINTPTR_MAX - size) return false;
     auto end = address + size;
     while (address < end) {
         MEMORY_BASIC_INFORMATION region{};
+#ifdef HC_SOURCE_TESTING
+        if(scriptRange) ++scriptQueries;
+#endif
         if (!VirtualQuery(reinterpret_cast<void*>(address), &region, sizeof(region)) ||
             region.State != MEM_COMMIT || (region.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
         auto protection = region.Protect & 0xFF;
@@ -22,9 +35,14 @@ bool MemoryAccessible(std::uintptr_t address, std::size_t size, bool writable) {
         if (!readable || (writable && !canWrite)) return false;
         auto next = reinterpret_cast<std::uintptr_t>(region.BaseAddress) + region.RegionSize;
         if (next <= address) return false;
+        if (scriptRange) *scriptRange={reinterpret_cast<std::uintptr_t>(region.BaseAddress),next};
         address = next;
     }
     return true;
+}
+}
+bool MemoryAccessible(std::uintptr_t address, std::size_t size, bool writable) {
+    return CheckAccess(address,size,writable,nullptr);
 }
 bool Image::Contains(std::uintptr_t address, std::size_t length) const {
     return address >= base_ && length <= size_ && address - base_ <= size_ - length;
@@ -126,6 +144,7 @@ namespace { void (*frameCallback)(){};void (*inactiveCallback)(const std::string
 #ifdef HC_SOURCE_TESTING
 namespace { std::uintptr_t fixtureTls{}; }
 void SetFixtureTls(void* tls){fixtureTls=reinterpret_cast<std::uintptr_t>(tls);}
+unsigned FixtureScriptQueries(){return scriptQueries;}
 #endif
 bool Initialize(HMODULE game,void (*tick)(),void (*inactive)(const std::string&,bool)){
     frameCallback=tick;inactiveCallback=inactive;
@@ -209,9 +228,15 @@ void Runtime::Frame(){
     struct Threads{std::uintptr_t* data;std::uint16_t count,capacity;};
     Threads threads{};std::memcpy(&threads,reinterpret_cast<void*>(resolved_.threads),sizeof(threads));
     if(!threads.count||threads.count>1024||threads.capacity<threads.count||!MemoryAccessible(reinterpret_cast<std::uintptr_t>(threads.data),threads.count*sizeof(std::uintptr_t))){Inactive("Waiting for a valid Story Mode script array");return;}
+    // Neighboring records often share a readable region. Use its exact bounds
+    // only for this walk. Every slot, ID, state and hash is still read in order,
+    // and no address or permission survives into the next scheduler callback.
+    ReadableRange readable{};
+    constexpr std::size_t recordSize=0x198;
     std::uintptr_t story{};
     for(std::uint16_t i=0;i<threads.count;++i){
-        auto thread=threads.data[i];if(!MemoryAccessible(thread,0x198))continue;
+        const auto thread=threads.data[i];
+        if(!readable.Covers(thread,recordSize)&&!CheckAccess(thread,recordSize,false,&readable))continue;
         auto id=*reinterpret_cast<const std::uint32_t*>(thread+8),hash=*reinterpret_cast<const std::uint32_t*>(thread+0x150),state=*reinterpret_cast<const std::uint32_t*>(thread+0x18);
         if(id&&state<=1&&(hash==Joaat("main_persistent")||(!story&&hash==Joaat("startup")))){story=thread;if(hash==Joaat("main_persistent"))break;}
     }

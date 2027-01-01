@@ -44,13 +44,70 @@ namespace patienceFixture {
   };
  }
 }
+namespace pollingFixture {
+ int scans{},reads{},stockType{},find{},getMoney{},amount{},maximum{},restore{};
+ float money=12,capacity=6;
+ struct Stock{float value;int refills{};};
+ Stock original{1},empty{0},replacement{3};
+ // Simulate IL2CPP's four-word array header followed by references. The
+ // duplicate entry must never cause a second grant to the same machine.
+ void* objects[]={nullptr,nullptr,nullptr,nullptr,&original,&empty,&original};
+ void run(){
+  NativeGame game;
+  game.stockType=&stockType;game.find=&find;game.getMoney=&getMoney;
+  game.stockAmount=&amount;game.stockMax=&maximum;game.stockRestore=&restore;
+  game.api.classType=game.api.typeObject=game.api.unbox=[](void* value){return value;};
+  game.api.arrayLength=[](void*){return size_t{3};};
+  game.api.invoke=[](void* method,void* self,void** args,void**)->void*{
+   if(method==&getMoney){reads++;return &money;}
+   if(method==&find){scans++;check(args[0]==&stockType);return objects;}
+   auto stock=static_cast<Stock*>(self);
+   if(method==&amount)return &stock->value;
+   if(method==&maximum)return &capacity;
+   check(method==&restore && *static_cast<float*>(args[0])==capacity);
+   stock->refills++;return nullptr;
+  };
+  Runtime runtime;
+  auto tick=[&](uint64_t now,bool dispatched=false){
+   runtime.maintain(game,now);
+   if(runtime.sampleValues(now,dispatched))game.values();
+  };
+  tick(0);check(!reads && !scans);
+  runtime.lease=70000;
+  for(int ms=1000;ms<61000;ms+=10)tick(ms);
+  check(reads==600 && scans==0);
+  auto unlimited=command("lc_unlimited_softserve");unlimited.erase("value");unlimited["enabled"]=true;
+  runtime.apply(unlimited,game,61000);tick(61000,true);
+  for(int ms=61010;ms<62000;ms+=10)tick(ms);
+  check(runtime.active(1,62000) && reads==610 && !scans);
+  auto refill=command("lc_refill_softserve");refill.erase("value");
+  runtime.apply(refill,game,61999);tick(61999,true);
+  check(scans==1 && reads==611 && original.refills==1 && !empty.refills);
+  runtime.restoring();tick(62000);
+  check(runtime.active(1,62000) && scans==1 && reads==612);
+  objects[4]=objects[6]=&replacement;
+  runtime.apply(refill,game,62001);
+  check(scans==2 && original.refills==1 && replacement.refills==1 && !empty.refills);
+  tick(70000);check(!runtime.flags && scans==2 && reads==612);
+  tick(70001,true);check(reads==613);
+
+  Fake timers;
+  auto patience=command("lc_no_patience");patience.erase("value");patience["enabled"]=true;
+  runtime.lease=131000;runtime.apply(patience,timers,71000);
+  for(int ms=71000;ms<131000;ms+=10)runtime.maintain(timers,ms);
+  check(timers.timers==240 && timers.noTimer);
+  runtime.maintain(timers,131000);runtime.maintain(timers,131010);
+  check(timers.timers==241 && !timers.noTimer);
+ }
+}
 int main(){try{
+ pollingFixture::run();
  // Exercise the real IL2CPP adapter: the new UI signature must receive the customer's slot, including slot 1.
  NativeGame native;patienceFixture::configure(native.api);
  for(int spot:{0,1}){patienceFixture::spot=spot;native.hidePatience(patienceFixture::customer,patienceFixture::ui);check(patienceFixture::observed==spot);}
  native.hidePatience(patienceFixture::customer,nullptr);check(patienceFixture::calls==2);
  patienceFixture::fail=true;reject([&]{native.hidePatience(patienceFixture::customer,patienceFixture::ui);});check(patienceFixture::calls==3);
- Runtime runtime;Fake game;Context first;first.valid=true;first.key[0]=1;runtime.lease=20000;runtime.observe(first,10000);
+ Runtime runtime;Fake game;runtime.lease=20000;runtime.maintain(game,10000);
  auto apply=[&](Json c){validate(c,"0123456789abcdef0123456789abcdef_1",10001);return runtime.apply(c,game,10001);};
  check(runtime.ready(10001));apply(command("lc_money",12345));check(game.moneyWrites==1 && game.moneyValue==12345);
  apply(command("lc_add_xp",250));check(game.xpWrites==1 && game.levelValue==3 && game.amount==50 && game.points==4);
@@ -62,21 +119,21 @@ int main(){try{
  check(game.timers==2 && !game.noTimer);
  auto refill=command("lc_refill_softserve");refill.erase("value");apply(refill);check(game.refills==1);game.stocked=0;reject([&]{apply(refill);});
  auto toggle=command("lc_no_patience");toggle.erase("value");toggle["enabled"]=true;apply(toggle);
- auto previous=runtime.epoch;Context second=first;second.key[7]=2;runtime.observe(second,10002);
+ auto previous=runtime.epoch;runtime.restoring();
  check(runtime.epoch!=previous && runtime.flags==1 && runtime.dirtyPatience && game.moneyWrites==1);
- runtime.flush(game);check(game.noTimer && !runtime.dirtyPatience);
+ runtime.maintain(game,10002);check(game.noTimer && !runtime.dirtyPatience);
  // A context change does not veto an already submitted command or reset toggles.
  auto nextSession=std::string("0123456789abcdef0123456789abcdef_")+std::to_string(runtime.epoch);
  validate(toggle,nextSession,10002);checks++;
  toggle["session_id"]=nextSession;toggle["request_id"]="2123456789abcdef0123456789abcdef";
  validate(toggle,nextSession,10002);
  runtime.apply(toggle,game,10002);check(runtime.active(0,10002));
- runtime.observe({},10003);check(runtime.ready(10003) && runtime.flags==1);
- runtime.flush(game);check(!runtime.dirtyPatience && game.noTimer);
+ runtime.restoring();check(runtime.ready(10003) && runtime.flags==1);
+ runtime.maintain(game,10003);check(!runtime.dirtyPatience && game.noTimer);
  toggle["enabled"]=false;runtime.apply(toggle,game,10003);check(runtime.flags==0);
  auto disable=command("disable_all");disable.erase("value");runtime.apply(disable,game,10003);check(runtime.flags==0);
- runtime.observe(first,10004);runtime.lease=20000;toggle["enabled"]=true;runtime.apply(toggle,game,10004);
- runtime.lease=10005;runtime.observe(first,10006);runtime.flush(game);check(!runtime.active(0,10006) && !game.noTimer);
+ runtime.restoring();runtime.lease=20000;toggle["enabled"]=true;runtime.apply(toggle,game,10004);
+ runtime.lease=10005;runtime.maintain(game,10006);check(!runtime.active(0,10006) && !game.noTimer);
  check(!runtime.ready(11007));
  auto c=command("lc_money");c["expires_unix_ms"]=9999;reject([&]{apply(c);});c["expires_unix_ms"]=20000;reject([&]{apply(c);});
  c=command("lc_money");c["session_id"]="changed";reject([&]{apply(c);});
@@ -85,7 +142,7 @@ int main(){try{
  c=command("lc_no_patience");c.erase("value");reject([&]{apply(c);});
  Inbox inbox;check(inbox.claim("same",10000));check(!inbox.claim("same",10001));check(inbox.claim("next",10001));
  check(game.moneyWrites==1 && game.xpWrites==1 && game.skillWrites==1);
- runtime.context={};runtime.frame=0;runtime.lease=0;
+ runtime.restoring();runtime.lease=0;
  apply(command("lc_money",678));check(game.moneyWrites==2 && game.moneyValue==678);
  apply(command("lc_add_xp",1));check(game.xpWrites==2);
  game.missingXP=true;reject([&]{apply(command("lc_add_xp",1));});check(game.xpWrites==2);
@@ -108,6 +165,6 @@ int main(){try{
   }
  }
  check(MH_Uninitialize()==MH_OK);
- std::cout<<"PASS Livin Cream native runtime: "<<checks<<" assertions; six controls, context/lease changes, explicit restoration, no grant replay, expiry, overflow and four prologue relocations per supported build. No game launched.\n";
+ std::cout<<"PASS Livin Cream native runtime: "<<checks<<" assertions; zero idle reservoir searches, on-demand refill, timed value and patience checks, six controls, context/lease changes, explicit restoration, no grant replay, expiry, overflow and four prologue relocations per supported build. No game launched.\n";
  return 0;
 }catch(const std::exception& error){std::cerr<<error.what()<<"\n";return 1;}}

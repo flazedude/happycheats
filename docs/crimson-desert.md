@@ -1,6 +1,8 @@
 # Crimson Desert (Steam)
 
-Native trainer **0.2.13**, independent package **1.0.5**, supports Steam app **3321460**. It checks the executable SHA-256 and selects a dedicated DLL for [build 27471360 / 1.0.0.4090](crimson-desert-4090.md) or [build 26636972 / 1.0.0.3663](crimson-desert-3663.md). The builds use different status registry layouts with 48-byte and 24-byte entries respectively. Unknown executables and mismatched trainers are refused. Validation was offline. No game was launched or attached and no save changed.
+[Package 1.0.6](cheats/crimson-desert/1.0.6.en.txt) groups adjacent player list reads and verifies player identity again at the end of each lookup.
+
+Native trainer **0.2.13**, independent package **1.0.6**, supports Steam app **3321460**. It checks the executable SHA-256 and selects a dedicated DLL for [build 27471360 / 1.0.0.4090](crimson-desert-4090.md) or [build 26636972 / 1.0.0.3663](crimson-desert-3663.md). The builds use different status registry layouts with 48-byte and 24-byte entries respectively. Unknown executables and mismatched trainers are refused. Validation was offline. No game was launched or attached and no save changed.
 
 Close Crimson Desert and use **Update** beside Library Sort. The current client downloads, verifies, loads and installs this trainer in one operation. The client version and standalone EXE stay unchanged.
 

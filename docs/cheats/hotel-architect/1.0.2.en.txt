@@ -1,0 +1,5 @@
+Hotel Architect 1.0.2
+
+The trainer reuses the current hotel and lists of people and furniture between checks. It verifies the hotel, selection and individual targets before applying effects. No Needs and Furniture Condition still run every 100 ms. New objects trigger a refresh where supported, with a periodic check for missed changes.
+
+With the game closed, choose Update beside Library Sort. Offline tests used simulated game state. Gameplay and frame rates remain unverified.

@@ -460,6 +460,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void ResetGameWindow()
     {
+        _pollNumber = 0;
         _overlayRequested = false;
         _gameWindow = IntPtr.Zero;
         _gameOverlay?.Hide();
@@ -528,13 +529,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var epoch = _controlEpoch;
         try
         {
-            if (++_pollNumber % 10 == 0)
+            var installationChanged = false;
+            if (++_pollNumber % 10 == 0 && ShouldRediscover(_pollNumber, installation,
+                    game.Status, _controllerProcessIds.Count, game.GameIsInstalled))
             {
+                _pollNumber = 0;
                 var discovered = await game.Module.DiscoverAsync(installation.Directory);
                 if (_busy || epoch != _controlEpoch) return;
-                game.Installation = discovered; installation = discovered; game.Changed();
+                installationChanged = discovered != installation;
+                game.Installation = discovered; installation = discovered;
                 if (!game.GameIsInstalled)
                 {
+                    game.Changed();
                     RefreshCheatUpdateBadge();
                     if (InstalledOnly) { RefreshLibrary(); return; }
                 }
@@ -556,7 +562,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
             game.Status = current;
             game.Toggles.Observe(game.Module.Definition.Features, current);
-            game.Changed();
+            var refresh = installationChanged || !SameStatus(previous, current);
+            if (refresh) game.Changed();
             if (game == _selected)
             {
                 if (previous.Connected != game.Status.Connected || previous.Ready != game.Status.Ready
@@ -568,7 +575,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     && game.Status.Values.TryGetValue("crimson_teleport_status", out var teleportStatus)
                     && (!previous.Values.TryGetValue("crimson_teleport_status", out var previousTeleport) || teleportStatus != previousTeleport))
                     ShowCrimsonTeleportStatus(game.Status);
-                RefreshBindings();
+                if (refresh) UpdateBindings(onlyChangedRows: true);
                 var restore = game.Toggles.Next(game.Module.Definition.Features, game.Status);
                 if (restore != null)
                     await RunOperationAsync(async target =>
@@ -597,11 +604,30 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         finally { _polling = false; }
     }
 
+    // Discovery can hash a complete trainer and inspect the Steam installation.
+    // During play keep reading live status and resolving the exact process every
+    // second. Only the periodic installation check can wait for a quieter tick.
+    internal static bool ShouldRediscover(int polls, GameInstallation installation,
+        TrainerStatus status, int processCount, bool filesPresent) =>
+        polls >= 120 || !filesPresent || !installation.Compatible || !installation.IsRunning
+        || !status.Connected || processCount != 1;
+
+    // The module usually creates new dictionaries every second. Compare their
+    // contents before notifying every WPF binding and rebuilding overlay text.
+    // Actions, toggle reconciliation, and session changes still run on every poll.
+    internal static bool SameStatus(TrainerStatus previous, TrainerStatus current) =>
+        previous.Connected == current.Connected && previous.Ready == current.Ready
+        && previous.SessionId == current.SessionId && previous.Message == current.Message
+        && previous.LastCommand == current.LastCommand
+        && previous.Enabled.Count == current.Enabled.Count && previous.Values.Count == current.Values.Count
+        && previous.Enabled.SequenceEqual(current.Enabled) && previous.Values.SequenceEqual(current.Values);
+
     private async Task RunOperationAsync(Func<GameItem, Task> action, string working)
     {
         if (_busy) { ReportBusy(); return; }
         if (_selected == null) { SetMessage(Localization.Choose("Select a game first.", "请先选择游戏。"), true); return; }
         var game = _selected;
+        var before = game.Status;
         _controlEpoch++;
         _busy = true;
         SetMessage(working);
@@ -615,6 +641,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         finally
         {
             _busy = false;
+            // A number or choice action can also observe a session change or a
+            // native toggle. An identical next heartbeat won't repaint it.
+            if (!ReferenceEquals(before, game.Status))
+            {
+                game.Toggles.Observe(game.Module.Definition.Features, game.Status);
+                game.Changed();
+            }
             if (game != _selected && _selected != null) SetMessage(_selected.Status.Message);
             RefreshBindings();
         }
@@ -1022,6 +1055,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _messageIsError = error;
         if (error && !_captureMode) ClientErrorLog.Write(_selected?.Id ?? "client", message, Path.GetDirectoryName(_settingsPath));
         Notify(nameof(Message)); Notify(nameof(MessageBrush));
+        if (_overlayRequested) _gameOverlay?.ShowMessage(Message);
     }
 
     private void ReportBusy() => SetMessage(Localization.Choose(
@@ -1033,12 +1067,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _localizedMessage = message;
         _messageIsError = false;
         Notify(nameof(Message)); Notify(nameof(MessageBrush));
+        if (_overlayRequested) _gameOverlay?.ShowMessage(Message);
     }
 
-    private void RefreshBindings()
+    private void RefreshBindings() => UpdateBindings(onlyChangedRows: false);
+
+    private void UpdateBindings(bool onlyChangedRows)
     {
         foreach (var feature in Features) feature.Update(_selected?.Status, !_busy, _witcherControlPending,
-            _selected?.Toggles.Requested(feature.Definition.Id) == true);
+            _selected?.Toggles.Requested(feature.Definition.Id) == true, onlyChangedRows);
         RefreshOverlay();
         Notify("");
     }
@@ -1204,8 +1241,18 @@ public sealed class FeatureItem : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NumberErrorVisibility)));
         return _numberErrorKey == null;
     }
-    public void Update(TrainerStatus? status, bool available, bool witcherControlPending = false, bool requestedOn = false)
+    private string? _confirmedChoice;
+
+    // A changing resource counter shouldn't rebind every unrelated control.
+    // Explicit refreshes (language, theme, edit and action) still notify all rows.
+    private (bool, bool, bool, bool, bool, bool, bool, bool, string?, string?) RowState =>
+        (_confirmedActive, _restorePending, _connected, _working, _witcherControlPending,
+            _initializationFailed, _unavailable, CanUse, _unavailableReason, _confirmedChoice);
+
+    public void Update(TrainerStatus? status, bool available, bool witcherControlPending = false, bool requestedOn = false,
+        bool onlyIfChanged = false)
     {
+        var previous = RowState;
         _confirmedActive = status?.Enabled.TryGetValue(Definition.Id, out var active) == true && active;
         _restorePending = Definition.IsToggle && requestedOn && !_confirmedActive;
         _active = _confirmedActive || _restorePending;
@@ -1233,10 +1280,11 @@ public sealed class FeatureItem : INotifyPropertyChanged
             && !string.IsNullOrWhiteSpace(healthReason) && healthReason.Length <= 160)
             _unavailableReason = healthReason;
         CanUse = available && _connected && gtaStory && (cleanup || status?.Ready == true && !_unavailable);
-        var confirmedChoice = status?.Connected == true && Definition.ChoiceValueKey is { } key
+        _confirmedChoice = status?.Connected == true && Definition.ChoiceValueKey is { } key
             && status.Values.TryGetValue(key, out var selected) ? selected : null;
-        _confirmedNumber = Definition.Number != null ? confirmedChoice : null;
-        foreach (var choice in Choices) choice.Update(confirmedChoice);
+        if (onlyIfChanged && previous == RowState) return;
+        _confirmedNumber = Definition.Number != null ? _confirmedChoice : null;
+        foreach (var choice in Choices) choice.Update(_confirmedChoice);
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
     }
     public event PropertyChangedEventHandler? PropertyChanged;

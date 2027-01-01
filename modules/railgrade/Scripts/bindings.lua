@@ -1,19 +1,22 @@
 -- Steam 27142092, UE 5.8.3. Only reflected properties and game functions are used.
 local M, Trainer = {}, {}
 Trainer.__index = Trainer
+local function invoke(obj, name, ...) return obj[name](obj, ...) end
+local function fieldValue(obj, name) return obj[name] end
+local function assign(obj, name, value) obj[name] = value end
 local function valid(obj)
-    local ok, alive = pcall(function() return obj:IsValid() end)
+    if not obj then return false end
+    local ok, alive = pcall(invoke, obj, "IsValid")
     return ok and alive == true
 end
 local function call(obj, name, ...)
     if not valid(obj) then return nil end
-    local args = table.pack(...)
-    local ok, result = pcall(function() return obj[name](obj, table.unpack(args, 1, args.n)) end)
+    local ok, result = pcall(invoke, obj, name, ...)
     if ok then return result end
 end
 local function read(obj, name)
     if not valid(obj) then return nil end
-    local ok, value = pcall(function() return obj[name] end)
+    local ok, value = pcall(fieldValue, obj, name)
     if ok then return value end
 end
 local function typed(obj, class)
@@ -29,7 +32,7 @@ local function near(x, y)
     return finite(x) and finite(y) and math.abs(x - y) < 0.0001
 end
 local function set(obj, field, value)
-    return valid(obj) and pcall(function() obj[field] = value end) and read(obj, field) == value
+    return valid(obj) and pcall(assign, obj, field, value) and read(obj, field) == value
 end
 
 local function controller()
@@ -45,12 +48,18 @@ local function controller()
     return localPlayer
 end
 
-local function mission(self)
+local function mission(self, pollTime)
     if not valid(self.statics) then
         self.statics = StaticFindObject("/Script/Engine.Default__GameplayStatics")
     end
     local pc = self.pc
-    if not valid(pc) or not call(pc, "IsLocalController") then pc = controller() end
+    if not valid(pc) or not call(pc, "IsLocalController") then
+        -- A menu or partially loaded mission has no usable context. Avoid
+        -- walking the entire object array on all ten polls in that second.
+        if pollTime and self.lastScan == pollTime then return end
+        self.lastScan = pollTime
+        pc = controller()
+    end
     if not pc then return end
     local mode = typed(call(self.statics, "GetGameMode", pc), "LogisticsIsland.LogisticsIslandGameMode")
     if not mode or not call(mode, "CheckIsLoaded") then return end
@@ -63,8 +72,9 @@ local function mission(self)
     return {pc=pc, mode=mode, bank=bank, clock=clock, research=research, relay=relay}
 end
 
+local function selectedSpeed(context) return context.pc.m_state.m_userSelectedGameSpeed end
 local function nativeSpeed(context)
-    local ok, speed = pcall(function() return context.pc.m_state.m_userSelectedGameSpeed end)
+    local ok, speed = pcall(selectedSpeed, context)
     if ok and finite(speed) and speed >= 0 and speed <= 3 then return speed end
 end
 
@@ -179,8 +189,8 @@ function Trainer:disable()
     self.failure = err1 or err2 or err3
     return ok1 and ok2 and ok3, self.failure
 end
-function Trainer:connect()
-    local next = mission(self)
+function Trainer:connect(pollTime)
+    local next = mission(self, pollTime)
     local key = next and table.concat({address(next.mode), address(next.pc), address(next.relay),
         address(next.clock), address(next.bank), address(read(next.clock, "smallHold"))}, "-")
     if key ~= self.key then
@@ -221,7 +231,7 @@ function Trainer:apply(cmd)
     if id == "rg_freeze" then return freeze(self, enabled) end
     if id == "rg_reset" then
         if not valid(read(c.clock, "smallHold")) then return false, "No mission clock found." end
-        if not pcall(function() c.clock:ResetTime() end) or not near(call(c.clock, "GetPlaytime"), 0) then
+        if not pcall(invoke, c.clock, "ResetTime") or not near(call(c.clock, "GetPlaytime"), 0) then
             return false, "RAILGRADE did not confirm the clock reset."
         end
         return true

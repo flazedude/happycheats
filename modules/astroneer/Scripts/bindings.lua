@@ -12,30 +12,35 @@ local IDS = { "resource_collection_10x", "unlimited_oxygen", "unlimited_power", 
 local DEFAULT_RUN_SPEED = 3
 local MAX_FLOAT = 3.4028234663852886e38
 local MAX_BASE_SPEED = MAX_FLOAT / 10
+local DISCOVERY_INTERVAL = 15
+
+-- Keep both lookup and invocation protected without allocating one wrapper
+-- and one argument table for every engine call.
+local function method(object, name, ...) return object[name](object, ...) end
+local function field_value(object, field) return object[field] end
+local function assign(object, field, value) object[field] = value end
+local function object_key(object) return tostring(object:GetAddress()) .. ":" .. object:GetFullName() end
 
 local function valid(object)
     if object == nil then return false end
-    local ok, result = pcall(function() return object:IsValid() end)
+    local ok, result = pcall(method, object, "IsValid")
     return ok and result == true
 end
 
 local function read(object, field)
     if not valid(object) then return nil end
-    local ok, result = pcall(function() return object[field] end)
+    local ok, result = pcall(field_value, object, field)
     if ok then return result end
 end
 
 local function invoke(object, name, ...)
     if not valid(object) then return false, "Object is unavailable" end
-    local args = table.pack(...)
-    return pcall(function() return object[name](object, table.unpack(args, 1, args.n)) end)
+    return pcall(method, object, name, ...)
 end
 
 local function identity(object)
     if not valid(object) then return "" end
-    local ok, result = pcall(function()
-        return tostring(object:GetAddress()) .. ":" .. object:GetFullName()
-    end)
+    local ok, result = pcall(object_key, object)
     return ok and result or ""
 end
 
@@ -64,7 +69,7 @@ local function equivalent(actual, expected)
 end
 local function write_field(object, field, value)
     if not valid(object) then return false end
-    local ok = pcall(function() object[field] = value end)
+    local ok = pcall(assign, object, field, value)
     return ok and equivalent(read(object, field), value)
 end
 local function copy(source)
@@ -98,14 +103,45 @@ function Instance:_gameplay(character)
     return state == 9, state
 end
 
-function Instance:_discover_character()
+local function living_local(character)
+    if not valid(character) then return false end
+    local local_ok, is_local = invoke(character, "IsLocallyControlled")
+    local health = read(character, "Health")
+    if not local_ok or is_local ~= true or not finite(health) or health <= 0 or read(character, "Dying") == true then return false end
+    -- During a world handoff an old controller can survive alongside its
+    -- replacement. Reject a stale link when the owning player exposes it.
+    local ok, controller = invoke(character, "GetPlayController")
+    if ok and valid(controller) then
+        local active = read(read(controller, "Player"), "PlayerController")
+        if active ~= nil and not same(active, controller) then return false end
+        local pawn = read(controller, "Pawn")
+        if valid(pawn) then
+            if same(pawn, character) then return true, active ~= nil end
+            -- Vehicles can temporarily possess the controller. Retain the
+            -- normal movement suspension and periodic discovery while riding.
+            if read(character, "Driving") ~= true and read(character, "bOnHoverboard") ~= true then return false end
+        end
+    end
+    return true, false
+end
+
+function Instance:_discover_character(allow_cached)
+    -- Only reuse a living, locally possessed astronaut. World, lifecycle and
+    -- host authority are read again below before maintaining any effect.
+    local now = os.time()
+    if allow_cached then
+        local live, linked = living_local(self.character)
+        -- Some profiles expose no reverse possession link. Bound reuse even
+        -- if a previous astronaut continues to report local control.
+        local age = self.scanned_at and now - self.scanned_at
+        if self.ready and live and (linked or age and age >= 0 and age < DISCOVERY_INTERVAL) then return self.character end
+        if not self.ready and self.scanned_at == now then return live and self.character or nil end
+    end
+    self.scanned_at = now
     local ok, characters = pcall(FindAllOf, "AstroCharacter")
     if not ok or type(characters) ~= "table" then return nil end
     for _, character in ipairs(characters) do
-        local local_ok, is_local = invoke(character, "IsLocallyControlled")
-        local health = read(character, "Health")
-        if local_ok and is_local == true and finite(health) and health > 0
-            and read(character, "Dying") ~= true then return character end
+        if living_local(character) then return character end
     end
 end
 
@@ -216,41 +252,43 @@ function Instance:_maintain_invulnerability()
     end
 end
 
-function Instance:_resource_hook(context, resource_param, amount_param)
-    if self.in_hook or not self.ready or not valid(self.character) then return end
-    self.in_hook = true
-    local ok, err = pcall(function()
-        -- Recheck possession and authority for every write, including between
-        -- polls and when a listen host changes sessions or loses its pawn.
-        if not self:_local_authority(self.character) or not self:_gameplay(self.character) then return end
-        local cache, resource = context:get(), resource_param:get()
-        if not valid(cache) or not valid(resource) then return end
-        local owner_ok, owner = invoke(cache, "GetCharacter")
-        if not owner_ok or not same(owner, self.character) then return end
-        -- Power/oxygen fragments share this handler in legacy builds. Never
-        -- multiply them, and fail closed if the resource CDO cannot be resolved.
-        local cdo_ok, cdo = invoke(resource, "GetCDO")
-        if not cdo_ok or not valid(cdo) then return end
-        local is_power, is_oxygen = read(cdo, "IsPower"), read(cdo, "IsOxygen")
-        if type(is_power) ~= "boolean" or type(is_oxygen) ~= "boolean"
-            or is_power or is_oxygen then return end
-        local original = amount_param:get()
-        if not Collection.is_positive_int32(original) then
+local function collect(self, context, resource_param, amount_param)
+    -- Recheck possession and authority for every write, including between
+    -- polls and when a listen host changes sessions or loses its pawn.
+    if not self:_local_authority(self.character) or not self:_gameplay(self.character) then return end
+    local cache, resource = context:get(), resource_param:get()
+    if not valid(cache) or not valid(resource) then return end
+    local owner_ok, owner = invoke(cache, "GetCharacter")
+    if not owner_ok or not same(owner, self.character) then return end
+    -- Power/oxygen fragments share this handler in legacy builds. Never
+    -- multiply them, and fail closed if the resource CDO cannot be resolved.
+    local cdo_ok, cdo = invoke(resource, "GetCDO")
+    if not cdo_ok or not valid(cdo) then return end
+    local is_power, is_oxygen = read(cdo, "IsPower"), read(cdo, "IsOxygen")
+    if type(is_power) ~= "boolean" or type(is_oxygen) ~= "boolean"
+        or is_power or is_oxygen then return end
+    local original = amount_param:get()
+    if not Collection.is_positive_int32(original) then
+        self.counters.collection_rejected_events = self.counters.collection_rejected_events + 1
+        return
+    end
+    local total = original
+    if self.flags.resource_collection_10x then
+        total = Collection.multiply(original, self.selected_multiplier)
+        if not total then
             self.counters.collection_rejected_events = self.counters.collection_rejected_events + 1
             return
         end
-        local total = original
-        if self.flags.resource_collection_10x then
-            total = Collection.multiply(original, self.selected_multiplier)
-            if not total then
-                self.counters.collection_rejected_events = self.counters.collection_rejected_events + 1
-                return
-            end
-            amount_param:set(total)
-        end
-        local name_ok, resource_name = pcall(function() return resource:GetFullName() end)
-        Collection.record(self.counters, original, total, name_ok and resource_name or "")
-    end)
+        amount_param:set(total)
+    end
+    local name_ok, resource_name = pcall(method, resource, "GetFullName")
+    Collection.record(self.counters, original, total, name_ok and resource_name or "")
+end
+
+function Instance:_resource_hook(context, resource_param, amount_param)
+    if self.in_hook or not self.ready or not valid(self.character) then return end
+    self.in_hook = true
+    local ok, err = pcall(collect, self, context, resource_param, amount_param)
     self.in_hook = false
     if not ok then
         self.flags.resource_collection_10x = false
@@ -272,6 +310,11 @@ function Instance:_install_hook()
     end
 end
 
+local function maintain_oxygen(character)
+    character.OxygenUseMultiplier = 0
+    character.bFreeOxygenDebug = true
+end
+
 function Instance:_maintain()
     if not self.ready or not self:_local_authority(self.character) or not self:_gameplay(self.character) then
         self:disable_all()
@@ -280,10 +323,7 @@ function Instance:_maintain()
     self:_maintain_invulnerability()
     self:_maintain_run_speed()
     if self.flags.unlimited_oxygen then
-        local ok, err = pcall(function()
-            self.character.OxygenUseMultiplier = 0
-            self.character.bFreeOxygenDebug = true
-        end)
+        local ok, err = pcall(maintain_oxygen, self.character)
         if not ok then
             self.flags.unlimited_oxygen = false
             self:_restore("unlimited_oxygen")
@@ -309,12 +349,12 @@ function Instance:_maintain()
     end
 end
 
-function Instance:refresh()
-    self.gameplay_library = find("/Script/Engine.Default__GameplayStatics")
-    self.power_library = find("/Script/Astro.Default__PowerComponent")
-    self.research_library = find("/Script/Astro.Default__ResearchSystem")
+function Instance:refresh(allow_cached)
+    if not allow_cached or not valid(self.gameplay_library) then self.gameplay_library = find("/Script/Engine.Default__GameplayStatics") end
+    if not allow_cached or not valid(self.power_library) then self.power_library = find("/Script/Astro.Default__PowerComponent") end
+    if not allow_cached or not valid(self.research_library) then self.research_library = find("/Script/Astro.Default__ResearchSystem") end
     self:_install_hook()
-    local character = self:_discover_character()
+    local character = self:_discover_character(allow_cached)
     local world_ok, world = invoke(character, "GetWorld")
     local game_started, lifecycle = self:_gameplay(character)
     local local_authority, authority, local_control = self:_local_authority(character)
@@ -327,8 +367,8 @@ function Instance:refresh()
         self.counters = Collection.new_counters()
         self.selected_multiplier = Collection.DEFAULT_MULTIPLIER
         self.selected_run_speed = DEFAULT_RUN_SPEED
-        self.character = character
     end
+    self.character = character
     self.ready = new_key ~= "" and game_started and local_authority
     self.available = { resource_collection_10x = false, set_collection_multiplier = false, unlimited_oxygen = false,
         unlimited_power = false, unlimited_soil = false, invulnerability = false, player_run_speed = false, set_run_speed_multiplier = false,
@@ -343,7 +383,6 @@ function Instance:refresh()
             self.message = "Load a save and enter the world"
         end
     else
-        self.character = character
         -- Off remains off after a transient failure, but captured values must
         -- still be restored. Retry without requiring another enable/off cycle.
         for _, action in ipairs(IDS) do
@@ -413,7 +452,7 @@ function Instance:refresh()
     return self.ready, self.message, values, copy(self.available)
 end
 
-function Instance:apply(action, enabled, multiplier)
+function Instance:apply(action, enabled, multiplier, reuse_refresh)
     if action == "set_collection_multiplier" then
         if enabled ~= false or not Collection.is_multiplier(multiplier) then
             return false, "Select a collection multiplier of 10, 20 or 100 without enabling the toggle."
@@ -434,7 +473,7 @@ function Instance:apply(action, enabled, multiplier)
         self:_changed(action, "Disabled")
         return restored, restored and "Disabled" or "Disabled; restore failed"
     end
-    self:refresh()
+    if not reuse_refresh then self:refresh() end
     if not self.ready then return false, self.message end
     if not self.available[action] then
         return false, action == "unlimited_soil" and "Soil canister binding has not been verified"
