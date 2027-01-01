@@ -13,7 +13,7 @@ public sealed class WukongModule(string baseDirectory) : IGameModule, IFeatureVa
     public const string SupportedExecutableHash = "CBA6127DF85FE6AEDF5A71B398F268C8A963C7B19582C3CAC087462518358E9A";
     public const string SupportedSteamBuild = "21393610";
     public const string BridgeRoot = "b1/Binaries/Win64/ue4ss/Mods/HappyCheatsWukong/bridge/";
-    public const string TrainerVersion = "0.1.1";
+    public const string TrainerVersion = "0.1.2";
     private readonly string package = Path.Combine(baseDirectory, "payload", "black-myth-wukong");
     private readonly SemaphoreSlim commandLock = new(1, 1);
     private readonly object inspectionLock = new();

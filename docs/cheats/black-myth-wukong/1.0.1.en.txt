@@ -1,0 +1,7 @@
+Black Myth: Wukong 1.0.1 • Reduced background scanning
+
+The trainer no longer searches the entire game object list every 100 ms. It checks the current player directly and samples status once a second. Health, mana, stamina and gourd refills keep their 100 ms timer. All nine controls and hotkeys stay the same.
+
+Close Wukong, select Update beside Library Sort and update Black Myth: Wukong. Relaunch the game to load the new trainer. The HappyCheats EXE stays unchanged.
+
+Offline tests verified fewer searches, player changes, refills, one-shot commands and an upgrade from 1.0.0. The frame-rate impact of this update has not been measured in gameplay.

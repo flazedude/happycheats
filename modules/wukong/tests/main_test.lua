@@ -36,6 +36,12 @@ function trainer:tick(reuse_refresh)
     if state.tick_error then error("fixture tick failure") end
     if state.tick_disables then state.flags.wukong_health=false end
 end
+function trainer:maintain()
+    game_thread()
+    if state.tick_error then error("fixture tick failure") end
+    if state.tick_disables then state.flags.wukong_health=false end
+    return true,state.tick_disables
+end
 function trainer:apply(action,enabled,amount)
     game_thread()
     equal(files["command.txt"],nil,"Mailbox is consumed before mutation")
@@ -124,11 +130,11 @@ equal(#state.calls,0,"Startup cannot grant progression")
 equal(latest.ready,false,"Startup publishes a disconnected heartbeat")
 equal(timers,1); equal(#jobs,0)
 for key=1,10 do equal(type(keys[key]),"function","All game-focus hotkeys registered") end
-tick(); equal(latest.ready,true); equal(latest.version,"0.1.1"); equal(state.disables,1)
+tick(); equal(latest.ready,true); equal(latest.version,"0.1.2"); equal(state.disables,1)
 equal(refreshes,1,"One idle tick resolves native context only once")
 local published=publications
 tick(); tick(); tick(); equal(publications,published,"Stable polls coalesce status writes")
-equal(refreshes,4,"Idle polling does not multiply native discovery work")
+equal(refreshes,1,"Idle ticks skip native status work between heartbeats")
 now=now+1; tick(); equal(publications,published+1,"Unchanged controls receive a fresh heartbeat each second")
 queue("wukong_xp",1,false,4321); tick()
 equal(read_limit,2049,"Read is bounded before parsing")
@@ -172,7 +178,7 @@ press(2); press(3); press(4); press(5)
 press(6); equal(state.focus,1); equal(state.calls[#state.calls].enabled,false,"One-shot hotkey does not enable a toggle")
 press(7); press(8); press(9); equal(state.grants,7,"Each progression hotkey dispatches one request")
 press(10); for _,flag in pairs(state.flags) do equal(flag,false,"Emergency off clears all toggles") end
-previous=latest.session_id; state.ready=false; state.key="world2/menu"; tick()
+previous=latest.session_id; state.ready=false; state.key="world2/menu"; now=now+1; tick()
 equal(latest.session_id~=previous,true)
 before=#state.calls; queue("wukong_xp",13,false); tick()
 equal(#state.calls,before,"Mailbox refuses progression outside gameplay"); equal(latest.last_success,false)
@@ -181,7 +187,7 @@ equal(state.flags.wukong_health,false,"Cleanup still works outside gameplay")
 queue("disable_all",15,false); tick(); equal(latest.last_success,true)
 local grants=state.grants; press(7); equal(state.grants,grants,"Binding readiness guards hotkey progression")
 state.ready=true; state.key="world3/player3"; tick(); press(1)
-state.refresh_error=true; tick(); equal(latest.ready,false); equal(state.flags.wukong_health,false)
+state.refresh_error=true; now=now+1; tick(); equal(latest.ready,false); equal(state.flags.wukong_health,false)
 state.refresh_error=false; tick(); equal(latest.ready,true,"Recovery retains the same timer")
 state.reject=true; queue("wukong_xp",16,false); tick(); equal(latest.last_success,false); equal(state.grants,grants)
 state.reject=false; state.apply_error=true; queue("wukong_xp",17,false); tick(); equal(latest.last_success,false)
@@ -193,16 +199,16 @@ press(1); state.tick_error=true; tick(); equal(latest.ready,false); equal(state.
 state.tick_error=false; tick(); equal(latest.ready,true)
 for _,failure in ipairs({"write","close"}) do
     local committed,count=files["status.json"],publications
-    state.ready=false; write_failure=failure=="write"; close_failure=failure=="close"; tick()
+    state.ready=false; write_failure=failure=="write"; close_failure=failure=="close"; now=now+1; tick()
     equal(files["status.json"],committed,"Partial publication preserves committed heartbeat")
     equal(publications,count)
     write_failure=false; close_failure=false; tick(); equal(latest.ready,false,"Failed publication is retried")
-    state.ready=true; tick()
+    state.ready=true; now=now+1; tick()
 end
 local count=publications
-state.ready=false; rename_failure=true; tick(); equal(publications,count)
+state.ready=false; rename_failure=true; now=now+1; tick(); equal(publications,count)
 equal(files["status.json"],nil,"Rename failure creates a recoverable heartbeat gap")
-state.ready=true; rename_failure=false; tick()
+state.ready=true; rename_failure=false; now=now+1; tick()
 equal(publications,count+1,"Returning to old state still republishes after a gap")
 equal(latest.ready,true); equal(files["status.tmp"],nil)
 equal(timers,1,"Polling and toggles never allocate additional timers")

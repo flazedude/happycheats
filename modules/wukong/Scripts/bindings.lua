@@ -14,13 +14,14 @@ local progression = {wukong_xp={"AddExp",1000,1000000},
 local toggles = {"wukong_health","wukong_mana","wukong_stamina","wukong_damage","wukong_gourd"}
 local function finite(n) return type(n)=="number" and n==n and math.abs(n)<math.huge end
 local function valid(o)
+    if not o then return false end
     local ok,v=pcall(function() return o:IsValid() end)
     return ok and v==true
 end
+local function invoke(o,method,...) return o[method](o,...) end
 local function call(o,method,...)
     if not valid(o) then return false,nil end
-    local args=table.pack(...)
-    return pcall(function() return o[method](o,table.unpack(args,1,args.n)) end)
+    return pcall(invoke,o,method,...)
 end
 local function find(path)
     local ok,o=pcall(StaticFindObject,path)
@@ -37,9 +38,9 @@ local function diagnostic(value,limit)
 end
 local function id(o)
     local ok,v=call(o,"GetAddress")
-    return ok and tostring(v) or ""
+    return ok and v~=nil and v~=0 and tostring(v) or ""
 end
-local function same(a,b) return id(a)~="" and id(a)==id(b) end
+local function same(a,b) local address=id(a); return address~="" and address==id(b) end
 local function attr(lib,pawn,key)
     local ok,v=call(lib,"GetAttrValue",pawn,key)
     return ok and finite(v) and v or nil
@@ -51,6 +52,28 @@ local function set(lib,pawn,key,value)
     local observed=attr(lib,pawn,key)
     return observed~=nil and math.abs(observed-value)<=math.max(0.01,math.abs(value)*0.00001)
 end
+-- A controller from a departing world can still possess its old pawn. When
+-- reflected, check the local player's link back to the active controller too.
+local function attached(controller)
+    local player=controller.Player
+    if not valid(player) then return nil end
+    local owner=player.PlayerController
+    if owner==nil then return nil end
+    return same(owner,controller)
+end
+local function single_local_player(controller)
+    local player=controller.Player
+    if not valid(player) or not valid(player.ViewportClient) then return nil end
+    local instance=player.ViewportClient.GameInstance
+    if not valid(instance) then return nil end
+    local players=instance.LocalPlayers
+    if players:GetArrayNum()~=1 then return false end
+    local current=players[1]
+    if not valid(current) then return nil end
+    return same(current,player)
+end
+-- Some engine profiles omit the roster. Bound cache lifetime in that case.
+local discovery_interval=15
 local function player()
     local ok,list=pcall(FindAllOf,"PlayerController")
     if not ok then return nil,nil,"Wukong discovery failed: FindAllOf(PlayerController): "..diagnostic(list) end
@@ -63,7 +86,7 @@ local function player()
         return string.format("controllers=%d local=%d pawns=%d controlled=%d owners=%d classes=%d matches=%d",
             counts.controllers,counts.locals,counts.pawns,counts.controlled,counts.owners,counts.classes,counts.matches)
     end
-    local selected,owner
+    local selected,owner,player_class
     for _,controller in ipairs(list) do
         local local_ok,is_local=call(controller,"IsLocalController")
         if not local_ok then failed("IsLocalController call failed",is_local) end
@@ -94,15 +117,43 @@ local function player()
                 elseif not class_ok then failed("Player IsA call failed",is_player)
                 elseif not is_player then failed("Player class rejected","pawn is not BGUPlayerCharacterCS")
                 else counts.classes=counts.classes+1 end
-                if owned_ok and owned and reciprocal and class_ok and is_player then
+                local linked,active=pcall(attached,controller)
+                local listed,single=pcall(single_local_player,controller)
+                if linked and active==false then failed("Local player ownership rejected","PlayerController changed")
+                elseif listed and single==false then failed("Local player list changed","expected one current local player")
+                elseif owned_ok and owned and reciprocal and class and class_ok and is_player then
                     counts.matches=counts.matches+1
                     if selected then return nil,nil,"Wukong discovery refused: multiple matching local players; "..summary() end
-                    selected,owner=pawn,controller
+                    selected,owner,player_class=pawn,controller,class
                 end
             end
         end
     end
-    return selected,owner,selected and summary() or "Wukong discovery: "..problem.."; "..summary()
+    return selected,owner,selected and summary() or "Wukong discovery: "..problem.."; "..summary(),player_class
+end
+-- FindAllOf may walk the entire UObject array. Between discovery and the next
+-- explicit action, verify both sides of possession directly on the game thread.
+function T:_owns_player()
+    if not valid(self.player_class) or not valid(self.pawn) or not valid(self.controller) then return false end
+    local local_ok,is_local=call(self.controller,"IsLocalController")
+    if not local_ok or not is_local then return false end
+    local linked,active=pcall(attached,self.controller)
+    if linked and active==false then return false end
+    local pawn_ok,current=call(self.controller,"K2_GetPawn")
+    if not pawn_ok or not same(current,self.pawn) then return false end
+    local controlled_ok,controlled=call(current,"IsPlayerControlled")
+    if not controlled_ok or not controlled then return false end
+    local owner_ok,owner=call(current,"GetController")
+    if not owner_ok or not same(owner,self.controller) then return false end
+    local class_ok,is_player=call(current,"IsA",self.player_class)
+    return class_ok and is_player and id(owner)..":"..id(current)==self.identity
+end
+function T:_can_reuse_player()
+    if not self.ready or not self:_owns_player() then return false end
+    local ok,single=pcall(single_local_player,self.controller)
+    if ok and single~=nil then return single end
+    local elapsed=os.time()-self.discovered_at
+    return elapsed>=0 and elapsed<discovery_interval
 end
 function T:enabled()
     local copy={}; for key,value in pairs(self.flags) do copy[key]=value end; return copy
@@ -124,17 +175,23 @@ function T:disable_all()
     local restored=self:_restore_damage()
     return restored,restored and "All Wukong toggles disabled." or "Wukong damage restoration is pending."
 end
-function T:refresh()
-    local pawn,controller,discovery=player()
-    local identity=valid(pawn) and (id(controller)..":"..id(pawn)) or ""
-    if identity~=self.identity then
-        self:disable_all()
-        self.identity=identity
-        self.pawn,self.controller=pawn,controller
+function T:refresh(allow_cached)
+    if not (allow_cached and self:_can_reuse_player()) then
+        local pawn,controller,discovery,class=player()
+        self.discovered_at=os.time()
+        local identity=""
+        if pawn then
+            local owner,address=id(controller),id(pawn)
+            if owner=="" or address=="" then
+                pawn,controller,class=nil,nil,nil
+                discovery="Wukong discovery: player identity unavailable."
+            else identity=owner..":"..address end
+        end
+        if identity~=self.identity then self:disable_all() end
+        self.identity,self.pawn,self.controller=identity,pawn,controller
+        self.discovery,self.player_class=discovery,class
     end
-    local library_error,gm_error
-    self.lib,library_error=find(CS)
-    self.gm,gm_error=find(GM)
+    local pawn,discovery=self.pawn,self.discovery
     local available,values={},{wukong_discovery=diagnostic(discovery,700)}
     self.available=available
     self.ready=false
@@ -142,6 +199,8 @@ function T:refresh()
         self:disable_all()
         return false,diagnostic(discovery,700),values,available
     end
+    local library_error,gm_error,gm_function_error
+    if not allow_cached or not valid(self.lib) then self.lib,library_error=find(CS) end
     if not valid(self.lib) then
         self:disable_all()
         return false,"Wukong attribute library unavailable (Default__BGUFunctionLibraryCS): "..diagnostic(library_error),values,available
@@ -160,7 +219,8 @@ function T:refresh()
     end
     self.ready=true
     for action,spec in pairs(resources) do
-        local current,maximum=attr(self.lib,pawn,spec[1]),attr(self.lib,pawn,spec[2])
+        local current=action=="wukong_health" and hp or attr(self.lib,pawn,spec[1])
+        local maximum=attr(self.lib,pawn,spec[2])
         available[action]=current~=nil and current>=0 and maximum~=nil and maximum>0 and maximum<=10000000
         if available[action] then values["wukong_"..spec[3]]=current; values["wukong_"..spec[3].."_max"]=maximum end
     end
@@ -168,8 +228,11 @@ function T:refresh()
     local multiplier=attr(self.lib,pawn,53)
     available.wukong_damage=attack~=nil and attack>0 and attack<=1000000 and multiplier~=nil and multiplier > -10000 and multiplier<=1000000
     if attack then values.wukong_attack=attack end
-    local gm_function,gm_function_error=find("/Script/b1-Managed.BGUFunctionLibraryManaged:RunScriptGM")
-    local gm_ready=valid(self.gm) and valid(gm_function)
+    if not allow_cached or not valid(self.gm) then self.gm,gm_error=find(GM) end
+    if not allow_cached or not valid(self.gm_function) then
+        self.gm_function,gm_function_error=find("/Script/b1-Managed.BGUFunctionLibraryManaged:RunScriptGM")
+    end
+    local gm_ready=valid(self.gm) and valid(self.gm_function)
     for action in pairs(progression) do available[action]=gm_ready end
     values.wukong_validation="Experimental; gameplay validation is pending."
     if not gm_ready then
@@ -180,14 +243,15 @@ function T:refresh()
     end
     return true,"Black Myth: Wukong trainer ready.",values,available
 end
-function T:_refill(action)
+function T:_refill(action,hp)
     local spec=resources[action]
-    local current,maximum=attr(self.lib,self.pawn,spec[1]),attr(self.lib,self.pawn,spec[2])
-    if current==nil or not finite(maximum) or maximum<=0 or maximum>10000000 then return false end
+    local current=action=="wukong_health" and hp or attr(self.lib,self.pawn,spec[1])
+    local maximum=attr(self.lib,self.pawn,spec[2])
+    if current==nil or current<0 or not finite(maximum) or maximum<=0 or maximum>10000000 then return false end
     if action=="wukong_health" and current<=0 then return false end
     return current>=maximum or set(self.lib,self.pawn,spec[1],maximum)
 end
-function T:apply(action,enabled,amount)
+function T:apply(action,enabled,amount,reuse_refresh)
     if action=="disable_all" then return self:disable_all() end
     if self.flags[action]~=nil and enabled==false then
         self.flags[action]=false
@@ -195,7 +259,7 @@ function T:apply(action,enabled,amount)
         return true,"Wukong control disabled."
     end
     local requested_identity=self.identity
-    self:refresh()
+    if not reuse_refresh then self:refresh() end
     if self.identity~=requested_identity then return false,"Black Myth: Wukong session changed. Reconnect before trying again." end
     if not self.ready or not self.available[action] then return false,"This Wukong control is unavailable in the current game session." end
     if self.flags[action]~=nil then
@@ -225,13 +289,17 @@ function T:apply(action,enabled,amount)
     end
     return false,"Unknown Wukong trainer control."
 end
-function T:tick(reuse_refresh)
+function T:tick(reuse_refresh,hp)
     if not reuse_refresh then self:refresh() end
     if self.damage and not self.flags.wukong_damage then self:_restore_damage() end
-    if not self.ready then return end
+    if not self.ready then return false end
+    local changed=false
     for _,action in ipairs(toggles) do
         if self.flags[action] and action~="wukong_damage" then
-            if not self.available[action] or not self:_refill(action) then self.flags[action]=false end
+            if not self.available[action] or not self:_refill(action,hp) then
+                self.flags[action]=false
+                changed=true
+            end
         end
     end
     -- A game-driven attack recalculation replaces our override; don't multiply
@@ -239,11 +307,33 @@ function T:tick(reuse_refresh)
     if self.flags.wukong_damage and self.damage then
         local current=attr(self.lib,self.pawn,53)
         if current==nil then
-            self.flags.wukong_damage=false
+            self.flags.wukong_damage=false; changed=true
         elseif math.abs(current-self.damage.applied)>math.max(0.01,self.damage.applied*0.00001) then
-            self.flags.wukong_damage=false; self.damage=nil
+            self.flags.wukong_damage=false; self.damage=nil; changed=true
         end
     end
+    return changed
+end
+-- Between status samples, touch only active effects. Return false when the
+-- adapter needs to rediscover the session and publish its state immediately.
+function T:maintain()
+    for _,action in ipairs(toggles) do
+        if self.flags[action] then
+            if not self.ready or not self:_owns_player() then
+                self:disable_all()
+                return false
+            end
+            local ok,dead=call(self.lib,"BGUIsUnitDead",self.pawn)
+            local hp=attr(self.lib,self.pawn,151)
+            if not ok or dead or not hp or hp<=0 then
+                self:disable_all()
+                return false
+            end
+            return true,self:tick(true,hp)
+        end
+    end
+    if self.damage then self:_restore_damage() end
+    return true,false
 end
 function M.new()
     local self=setmetatable({flags={},identity="",available={}},T)

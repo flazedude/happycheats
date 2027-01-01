@@ -129,6 +129,64 @@ test("same-thread tick reuses validation while standalone ticks still revalidate
     equal(f.attrs[152],1,"Direct tick cannot apply an old live-player snapshot")
 end)
 
+test("active maintenance rejects stale ownership and nonliving players before refill",function()
+    for _,change in ipairs({
+        function(f) f.controller.valid=false end,
+        function(f) f.controller.local_player=false end,
+        function(f) f.controller.pawn=object() end,
+        function(f) f.pawn.controller=object() end,
+        function(f) f.pawn.player=false end,
+        function(f) f.pawn.correct_class=false end,
+        function(f) f.pawn.address=f.pawn.address+1 end,
+        function(f) f.pawn.dead=true end,
+        function(f) f.attrs[151]=0 end,
+        function(f) f.read_errors[151]=true end,
+        function(f) f.lib.valid=false end,
+        function(f) f.controller.Player=object(); f.controller.Player.PlayerController=object() end,
+    }) do
+        local f=fixture(); ready(f)
+        equal(f.trainer:apply("wukong_mana",true),true)
+        local count,scans=#f.writes,f.scans
+        f.attrs[152]=1; change(f)
+        equal(f.trainer:maintain(),false,"Immediate status refresh requested")
+        equal(f.scans,scans); equal(#f.writes,count)
+        equal(f.trainer:enabled().wukong_mana,false)
+    end
+end)
+
+test("a dead cached pawn cannot hide a replacement with a valid controller",function()
+    local f=fixture(); ready(f)
+    f.pawn.dead=true
+    equal(f.trainer:refresh(true),false)
+    local pawn,controller=make_player(f.class)
+    f.controllers={controller}
+    equal(f.trainer:refresh(true),true)
+    equal(f.trainer.pawn,pawn)
+end)
+
+test("fast refill rejects a missing resource and reports the toggle change",function()
+    local f=fixture(); ready(f)
+    equal(f.trainer:apply("wukong_mana",true),true)
+    local count=#f.writes
+    f.attrs[152]=-1
+    local current,changed=f.trainer:maintain()
+    equal(current,true); equal(changed,true)
+    equal(f.trainer:enabled().wukong_mana,false)
+    equal(#f.writes,count)
+end)
+
+test("fast maintenance retries pending damage cleanup with no active toggles",function()
+    local f=fixture(); ready(f)
+    equal(f.trainer:apply("wukong_damage",true),true)
+    f.read_errors[53]=true
+    local _,changed=f.trainer:maintain()
+    equal(changed,true); equal(f.trainer:enabled().wukong_damage,false)
+    f.read_errors[53]=nil
+    local scans=f.scans
+    f.trainer:maintain()
+    equal(f.attrs[53],0); equal(f.scans,scans)
+end)
+
 test("foreign, unpossessed, wrong-class and ambiguous players cannot receive writes",function()
     for _,change in ipairs({
         function(f) f.controller.local_player=false end,

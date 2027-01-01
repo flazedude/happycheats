@@ -10,7 +10,7 @@ if (!$Python) {
 if ($LASTEXITCODE -ne 0) { throw 'Wukong Lua test suite failed.' }
 $hcPackage=Join-Path $hcRoot 'payload\black-myth-wukong'
 $hcManifest=Get-Content -LiteralPath (Join-Path $hcPackage 'package.json') -Raw | ConvertFrom-Json
-if ($hcManifest.version -ne '0.1.1' -or $hcManifest.app_id -ne '2358720' -or $hcManifest.files.Count -ne 9) { throw 'Unexpected Wukong payload manifest.' }
+if ($hcManifest.version -ne '0.1.2' -or $hcManifest.app_id -ne '2358720' -or $hcManifest.files.Count -ne 9) { throw 'Unexpected Wukong payload manifest.' }
 foreach($hcFile in $hcManifest.files) {
     $hcPath=[IO.Path]::GetFullPath((Join-Path $hcPackage $hcFile.path))
     if (!$hcPath.StartsWith($hcPackage+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Wukong payload path escapes its root.' }

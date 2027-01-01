@@ -314,6 +314,7 @@ internal static class WukongTests
         });
         Run("Wukong rejects invalid schema version and injectable session", () => {
             Assert(!Parse(Status(version: "0.1.0")).Status.Connected);
+            Assert(!Parse(Status(version: "0.1.1")).Status.Connected);
             Assert(!Parse(Status(schema: 2)).Status.Connected);
             Assert(!Parse(Status(session: "session-123456\naction=wukong_focus")).Status.Connected);
             Assert(!Parse(Status(session: "")).Status.Connected);
