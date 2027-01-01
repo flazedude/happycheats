@@ -204,12 +204,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         SetLibrarySort(_paths.GetValueOrDefault("__library_sort", "az"), persist: false);
         // WPF may defer binding ItemsSource until the window is shown.
         if (AllGames) Library.SelectedIndex = 0;
-        Activated += (_, _) =>
-        {
-            if (!_initialized || _busy) return;
-            RefreshCheatUpdateBadge();
-            if (InstalledOnly) RefreshLibrary();
-        };
         _pollTimer.Tick += async (_, _) => await PollAsync();
         _controllerTimer.Tick += async (_, _) => await PollControllerAsync();
         Closing += (_, e) => { if (_installingUpdate && !_updateHandoff) { e.Cancel = true; _updateWindow?.Activate(); } };
@@ -236,10 +230,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             try
             {
-                _paths.TryGetValue(game.Id, out var path);
-                try { game.Installation = await game.Module.DiscoverAsync(path); }
-                catch when (path != null) { game.Installation = await game.Module.DiscoverAsync(); }
-                if (!game.Installation.IsInstalled && path != null) game.Installation = await game.Module.DiscoverAsync();
+                game.Installation = await LocateGameAsync(game);
                 game.Status = game.Installation.IsInstalled ? await game.Module.ReadStatusAsync(game.Installation) : TrainerStatus.Offline(game.Installation.Message);
                 game.Changed();
             }
@@ -247,6 +238,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }));
         _discoveringGames = false;
         _busy = false;
+        if (_updateLifetime.IsCancellationRequested) return;
+        WatchLibrary();
         RefreshLibrary();
         SetMessage(_selected?.Status.Message ?? "Choose a game to get started.");
         RefreshBindings();
@@ -465,6 +458,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (Library.SelectedItem is GameItem game) SelectLibraryItem(game);
     }
 
+    private void ResetGameWindow()
+    {
+        _overlayRequested = false;
+        _gameWindow = IntPtr.Zero;
+        _gameOverlay?.Hide();
+        _controllerProcessIds.Clear();
+        _controller.Poll(false);
+    }
+
     private void SelectLibraryItem(GameItem? game)
     {
         if (_selected == game) return;
@@ -475,12 +477,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _selected.Status = TrainerStatus.Offline("Elden Ring trainer disconnected. Connect again to enable controls.");
         }
         _selected = game;
-        _overlayRequested = false;
-        _gameWindow = IntPtr.Zero;
-        _gameOverlay?.Hide();
         _controller.Profile = game?.Id is "onimusha" or "dawnwalker" ? game.Id : "shared";
-        _controllerProcessIds.Clear();
-        _controller.Poll(false);
+        ResetGameWindow();
         DetailScroll.ScrollToTop();
         Features.Clear();
         if (game == null)
@@ -1078,7 +1076,8 @@ public sealed class GameItem : INotifyPropertyChanged
     internal ToggleContinuity Toggles { get; set; } = new();
     public IGameModule Module { get; }
     public GameInstallation? Installation { get; set; }
-    public bool GameIsInstalled => Installation is { IsInstalled: true } installation
+    public bool GameIsInstalled => HasGameFiles(Installation);
+    internal bool HasGameFiles(GameInstallation? installation) => installation is { IsInstalled: true }
         && Directory.Exists(installation.Directory)
         && (Module.GameExecutables.Count == 0 || Module.GameExecutables.Any(executable => File.Exists(Path.Combine(installation.Directory, executable))));
     public TrainerStatus Status { get; set; } = TrainerStatus.Offline();
@@ -1110,7 +1109,7 @@ public sealed class GameItem : INotifyPropertyChanged
     public BitmapSource Logo => _logo ??= GameArtwork.Logo(Module, _dataRoot);
     public string HeroLine => Localization.GameDescription(Module.Definition);
     public string LibraryDetail => GameIsInstalled
-        ? Localization.Choose($"{Module.Definition.Features.Count(f => f.Id != "disable_all")} controls · Installed", $"{Module.Definition.Features.Count(f => f.Id != "disable_all")} 项功能 · 游戏已安装")
+        ? Localization.Choose($"{Module.Definition.Features.Count(f => f.Id != "disable_all")} controls · Game installed", $"{Module.Definition.Features.Count(f => f.Id != "disable_all")} 项功能 · 游戏已安装")
         : Localization.Choose($"{Module.Definition.Features.Count(f => f.Id != "disable_all")} trainer controls", $"{Module.Definition.Features.Count(f => f.Id != "disable_all")} 项修改器功能");
     public Brush TileBrush => ThemeManager.Brush("RaisedBrush");
     public GameItem(IGameModule module, string? dataRoot = null)

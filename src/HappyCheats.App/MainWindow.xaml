@@ -131,6 +131,7 @@
             <RadioButton x:Name="InstalledGamesButton" Content="{Binding Labels[installedGames]}" GroupName="LibraryFilter"
                          Style="{StaticResource LibrarySortButton}" Margin="0,0,3,0"
                          IsChecked="{Binding InstalledOnly, Mode=OneWay}" Checked="LibraryFilterChanged"
+                         ToolTip="{Binding Labels[installedGamesHint]}" AutomationProperties.HelpText="{Binding Labels[installedGamesHint]}"
                          AutomationProperties.Name="{Binding Labels[installedGames]}"/>
             <RadioButton x:Name="AllGamesButton" Grid.Column="1" Content="{Binding Labels[allGames]}" GroupName="LibraryFilter"
                          Style="{StaticResource LibrarySortButton}" Margin="3,0,0,0"

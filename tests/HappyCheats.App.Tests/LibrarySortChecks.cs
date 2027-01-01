@@ -8,6 +8,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HappyCheats.App;
+using HappyCheats.Core;
+using HappyCheats.Core.Cheats;
 
 namespace HappyCheats.App.Tests;
 
@@ -136,10 +138,116 @@ internal static class LibrarySortChecks
 
         ValidateFilter(main, artifacts, Click, check);
         ValidatePersistence(root, check);
+        ValidateNewInstallation(root, check);
         return new { Screen = "library-sorting", DefaultAscending = true, ActualRadioClickPath = true,
-            DefaultInstalledOnly = true, InstalledSearchAndRecovery = true,
+            DefaultInstalledOnly = true, InstalledSearchAndRecovery = true, SteamInstallWithoutTrainer = true,
             SearchPreserved = true, SelectedTrainerPreserved = true, EnglishAndChinese = true,
             NarrowLayoutAndBusyState = true, IsolatedSettingsRoundTrip = true, NoGameOrNetworkActions = true };
+    }
+
+    private static void ValidateNewInstallation(string root, Action<bool, string> check)
+    {
+        var folder = Directory.CreateTempSubdirectory("HappyCheats-library-discovery-");
+        var settings = Path.Combine(folder.FullName, "settings.json");
+        var gameRoot = Path.Combine(folder.FullName, "common", "BlackMythWukong");
+        var executable = Path.Combine(gameRoot, WukongModule.Executable);
+        var module = new SteamFixture(new WukongModule(root), gameRoot);
+        var game = new GameItem(module, root) { LoadedCheatVersion = "1.0.0" };
+        File.WriteAllText(settings, JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["__language"] = "en", [game.Id] = Path.Combine(folder.FullName, "old-location")
+        }));
+        var context = SynchronizationContext.Current;
+        var window = new MainWindow(captureMode: true, dataRoot: root, settingsPath: settings);
+        var list = (ListBox)window.FindName("Library");
+        var installed = (RadioButton)window.FindName("InstalledGamesButton");
+        void WaitFor(Func<bool> done)
+        {
+            var timeout = System.Diagnostics.Stopwatch.StartNew();
+            while (!done())
+            {
+                if (timeout.Elapsed > TimeSpan.FromSeconds(5)) throw new TimeoutException("Library discovery did not finish.");
+                Layout(window);
+                Thread.Sleep(5);
+            }
+            Layout(window);
+        }
+        void Complete(Task task)
+        {
+            WaitFor(() => task.IsCompleted);
+            task.GetAwaiter().GetResult();
+        }
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(window.Dispatcher));
+            var farm = window.Games.Single(item => item.Id == "stardew");
+            window.Games.Clear();
+            window.Games.Add(game);
+            Layout(window);
+            Complete(window.InitializeAsync());
+            window.ApplyCheatCatalog(new CheatCatalog { Games = [new() { Id = game.Id, Version = "1.0.1" }] });
+            check(window.InstalledOnly && !list.HasItems && window.Selected == null && window.CheatUpdateCount == 0,
+                "An empty Steam library should have no selection or updates for missing games.");
+
+            Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+            File.WriteAllText(executable, "inert");
+            // The radio is already checked. A click must rescan even without a selected game to poll.
+            typeof(RadioButton).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(installed, null);
+            WaitFor(() => list.Items.Contains(game));
+            check(window.Selected == game && game.Installation is { TrainerInstalled: false, Compatible: false }
+                && window.InstallationLabel == "Trainer not installed" && game.LibraryDetail.Contains("Game installed")
+                && window.CheatUpdateCount == 1, "Wukong should appear before trainer setup, even on an unrecognized build.");
+            check(module.SteamChecks == 2 && Directory.GetFiles(gameRoot, "*", SearchOption.AllDirectories).Length == 1,
+                "Startup and re-click should each fall back from the old path once without installing trainer files.");
+
+            File.Delete(executable);
+            window.RefreshLibrary();
+            File.WriteAllText(executable, "inert");
+            Complete(window.RefreshInstallationsAsync());
+            check(list.Items.Contains(game) && module.SteamChecks == 2, "A restored executable stayed hidden or was needlessly rescanned.");
+            File.Delete(executable);
+            Complete(window.RefreshInstallationsAsync());
+            check(!list.HasItems && window.Selected == null && window.CheatUpdateCount == 0,
+                "Uninstalling the game left a stale selection or update count.");
+
+            File.WriteAllText(Path.Combine(folder.FullName, "Stardew Valley.exe"), "inert");
+            farm.Installation = new(folder.FullName, "fixture", true, false, false, true, "");
+            window.Games.Add(farm);
+            window.SetLibrarySort("za", persist: false);
+            ((TextBox)window.FindName("SearchBox")).Text = " a ";
+            window.SelectGame(farm.Id);
+            var controls = window.Features.ToArray();
+            File.WriteAllText(executable, "inert");
+            typeof(Window).GetMethod("OnActivated", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, [EventArgs.Empty]);
+            WaitFor(() => list.Items.Contains(game));
+            check(list.Items.Cast<GameItem>().SequenceEqual([farm, game]) && window.Selected == farm
+                && window.Features.SequenceEqual(controls) && ((TextBox)window.FindName("SearchBox")).Text == " a ",
+                "Returning to the app should find new games without resetting search, sort or another trainer's controls.");
+        }
+        finally
+        {
+            window.Close();
+            SynchronizationContext.SetSynchronizationContext(context);
+            folder.Delete(recursive: true);
+        }
+    }
+
+    // Use real Wukong discovery, but route automatic Steam lookups only to the temporary library.
+    private sealed class SteamFixture(WukongModule module, string gameRoot) : IGameModule
+    {
+        public GameDefinition Definition => module.Definition;
+        public IReadOnlyList<string> GameExecutables => module.GameExecutables;
+        public int SteamChecks { get; private set; }
+        public Task<GameInstallation> DiscoverAsync(string? directory = null)
+        {
+            if (directory == null) SteamChecks++;
+            return module.DiscoverAsync(directory ?? gameRoot);
+        }
+        public Task<TrainerStatus> ReadStatusAsync(GameInstallation installation) => module.ReadStatusAsync(installation);
+        public Task InstallAsync(GameInstallation installation, IProgress<string>? progress = null) => throw new NotSupportedException();
+        public Task RemoveAsync(GameInstallation installation, IProgress<string>? progress = null) => throw new NotSupportedException();
+        public Task LaunchAsync(GameInstallation installation) => throw new NotSupportedException();
+        public Task SendAsync(GameInstallation installation, TrainerStatus status, string featureId, bool? enabled = null) => throw new NotSupportedException();
     }
 
     private static void ValidateFilter(MainWindow main, string? artifacts, Action<RadioButton> click, Action<bool, string> check)

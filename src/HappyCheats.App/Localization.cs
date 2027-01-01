@@ -16,6 +16,7 @@ public static class Localization
         ["tagline"] = ("A LITTLE MORE POSSIBILITY", "让游戏，多一点可能"),
         ["search"] = ("Find a game", "搜索游戏"), ["yourLibrary"] = ("YOUR LIBRARY", "我的游戏库"),
         ["installedGames"] = ("Installed", "已安装"), ["allGames"] = ("All games", "全部游戏"),
+        ["installedGamesHint"] = ("Check for games installed on this PC, even without a trainer.", "重新查找本机已安装的游戏，无需先安装修改器。"),
         ["findingGames"] = ("Looking for games…", "正在查找游戏…"),
         ["noInstalledGames"] = ("No installed games found", "未找到已安装的游戏"),
         ["findMissingGames"] = ("Open All games and select a game. Use Find in Steam or Browse folder to locate it on this PC.",

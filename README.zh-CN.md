@@ -4,9 +4,9 @@ Windows 游戏修改器合集，内置 23 款游戏的修改器，支持中英�
 
 **[下载 HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [最新发行版](https://github.com/flazedude/happycheats/releases/latest) · [更新日志](CHANGELOG.md) · [English](README.md)
 
-## 最新版本 · 0.3.81
+## 最新版本 · 0.3.82
 
-游戏库中 **Z–A** 右侧的**更新**按钮会显示红色数字，统计可添加的新修改器和已安装游戏可用的修改器更新。点击即可查看[修改器列表](docs/individual-cheat-updates.md)。升级客户端请使用左下角的“客户端更新”。[完整更新说明](docs/releases/0.3.81.zh.txt)
+HappyCheats 运行期间，**游戏库 → 已安装** 现在也能识别在 Steam 中新安装或移动的游戏。例如，Steam 安装好《黑神话：悟空》后，即使还没安装修改器，也能在这里找到游戏。游戏详情页会单独显示修改器的安装状态。[完整更新说明](docs/releases/0.3.82.zh.txt)
 
 **客户端和修改器更新均优先从 JACK-NAS 下载。** HappyCheats 会同时检查各个官方更新源，选择通过验证的最新版本。如果 NAS 离线或尚未同步所需的更新包，客户端会依次尝试 JACK-PC、GPD-PC 和 GitHub。[更新源说明](docs/lan-updates.md)
 
@@ -20,7 +20,9 @@ Windows 游戏修改器合集，内置 23 款游戏的修改器，支持中英�
 
 ## 查找游戏
 
-游戏库默认选择“已安装”，只显示本机已检测到的游戏，即使尚未安装对应的修改器也会显示。点击排序上方的“全部游戏”可查看完整列表。如果有游戏未被识别，请在完整列表中选择它，再点击“扫描 Steam”或“选择文件夹”。每台电脑会单独记住你的选择。
+游戏库默认选择“已安装”。切回 HappyCheats 时，客户端会重新查找游戏。即使没有选中任何游戏，也会约每 15 秒自动检查一次。再次点击“已安装”可立即检查。
+
+点击排序上方的“全部游戏”可查看完整列表。如果仍有游戏未被识别，请在完整列表中选择它，再点击“扫描 Steam”或“选择文件夹”。每台电脑会单独记住你选择的视图。
 
 ![HappyCheats 英文深色界面的游戏库与星露谷物语修改器](docs/images/happycheats-library.png)
 
@@ -60,13 +62,15 @@ Windows 游戏修改器合集，内置 23 款游戏的修改器，支持中英�
 | [医院计划 Project Hospital](docs/project-hospital.md) | [荒野大镖客 2 · 故事模式](docs/rdr2.md) | [星露谷物语](docs/stardew.md) |
 | [黎明行者之血](docs/dawnwalker.md) | [巫师 3：狂猎 — 重制版](docs/witcher-3.md) | [甜蜜冰淇淋：冰淇淋店模拟器](docs/livin-cream.md) |
 | [Nomad Drive](docs/nomad-drive.md) | [生存日志](docs/survival-log.md) | [Builder Simulator](docs/builder-simulator.md) |
-| [Dearbnb](docs/dearbnb.md) | | |
+| [Dearbnb](docs/dearbnb.md) | [RAILGRADE](docs/railgrade.md#中文说明) | |
 
 完整客户端还内置了[甜蜜冰淇淋 1.0.5](docs/cheats/livin-cream/1.0.5.zh.txt)（支持 Steam 版本 27453098 和 26664226）及[生存日志 1.0.3](docs/cheats/survival-log/1.0.3.zh.txt)（支持 27500070 和 26615062）。
 
 请使用各游戏说明中支持的单人 / 离线模式。资源和进度改动可能被游戏保存；关闭功能不会撤销之前的改动。
 
 ## 更新与帮助
+
+游戏库中“更新”按钮上的红色数字显示[可添加的新修改器和已安装游戏可用的修改器更新](docs/individual-cheat-updates.md)总数。
 
 HappyCheats 会在后台下载已签名的客户端更新。打开“客户端更新”查看进度和更新说明，准备好后选择“重启并安装”。如需单独更新修改器，请先关闭对应游戏，再点击游戏库中排序旁的“更新”。使用 0.3.70 至 0.3.76 版客户端时，也可以在这里选择“添加修改器”单独添加 Dearbnb。
 

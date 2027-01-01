@@ -2,7 +2,15 @@
 
 **[Download the latest release / 下载最新版本](https://github.com/flazedude/happycheats/releases/latest)** · [Home](README.md) · [中文首页](README.zh-CN.md)
 
-## Latest · 0.3.81
+## Latest · 0.3.82
+
+**Library → Installed** now detects games installed or moved in Steam while HappyCheats is open. Games appear before trainer setup. Click **Installed** again to check immediately.
+
+HappyCheats 运行期间，“游戏库 → 已安装”现在也能识别在 Steam 中新安装或移动的游戏。无需先安装修改器。再次点击“已安装”可立即检查。
+
+[English](docs/releases/0.3.82.en.txt) · [中文](docs/releases/0.3.82.zh.txt)
+
+## 0.3.81
 
 The red number on **Library → Update** counts new trainers and available trainer updates for installed games. Both complete downloads now bundle 23 trainers, including [RAILGRADE 1.0.0](docs/railgrade.md).
 

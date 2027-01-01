@@ -1,0 +1,9 @@
+HappyCheats 0.3.82 — Newly installed Steam games in the Library
+
+Library → Installed now finds games you install or move in Steam while HappyCheats is open. For example, Black Myth: Wukong appears there once HappyCheats detects the game, even before you install its trainer. The game page shows trainer status separately.
+
+HappyCheats checks when you return to the app and about every 15 seconds, even with no game selected. Click Installed again to check right away. If a game is still missing, select it in All games and choose Find in Steam or Browse folder.
+
+Both complete downloads bundle all 23 trainers, including Elden Ring 1.0.6.
+
+Offline checks used simulated game installations. No games were launched or saves changed.

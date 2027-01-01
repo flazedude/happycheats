@@ -4,9 +4,9 @@ A Windows trainer library with 23 bundled games, English / 中文, and one share
 
 **[Download HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [Latest release](https://github.com/flazedude/happycheats/releases/latest) · [Changelog](CHANGELOG.md) · [中文说明](README.zh-CN.md)
 
-## Latest version · 0.3.81
+## Latest version · 0.3.82
 
-The red number on **Update** beside **Z–A** counts new trainers you can add and newer trainer versions for installed games. Open it to see [available trainers](docs/individual-cheat-updates.md). The bottom-left **Updates** button handles client upgrades. [Full release notes](docs/releases/0.3.81.en.txt)
+**Library → Installed** now picks up games you install or move in Steam while HappyCheats is open. Once Steam finishes installing **Black Myth: Wukong**, you can find it there before setting up its trainer. The game page shows trainer status separately. [Full release notes](docs/releases/0.3.82.en.txt)
 
 **JACK-NAS is the first download source** for client and trainer updates. HappyCheats checks all official sources in parallel and chooses the newest verified version. If the NAS is offline or lacks that package, it tries JACK-PC, GPD-PC, then GitHub. [How update sources work](docs/lan-updates.md)
 
@@ -20,7 +20,9 @@ RAILGRADE 1.0.0 is included. Close the game and choose **All games → RAILGRADE
 
 ## Finding your game
 
-The Library opens on **Installed** by default. It shows trainers for games HappyCheats finds on this PC, even before you install a trainer. Choose **All games** above Sort to browse the full Library. If a game is missing, select it there and use **Find in Steam** or **Browse folder**. Each PC remembers your choice.
+The Library opens on **Installed** by default. HappyCheats checks for games when you return to the app and about every 15 seconds, even with no game selected. Click **Installed** again to check right away.
+
+Choose **All games** above Sort to browse the full Library. If a game is still missing, select it there and use **Find in Steam** or **Browse folder**. Each PC remembers your choice of view.
 
 ![HappyCheats library and Stardew Valley trainer controls in the English dark theme](docs/images/happycheats-library.png)
 
@@ -60,13 +62,15 @@ Compatibility and available controls depend on the game build. Some trainers are
 | [Project Hospital](docs/project-hospital.md) | [Red Dead Redemption 2 · Story Mode](docs/rdr2.md) | [Stardew Valley](docs/stardew.md) |
 | [The Blood of Dawnwalker](docs/dawnwalker.md) | [The Witcher 3: Wild Hunt — Remastered](docs/witcher-3.md) | [Livin' the Cream: Ice Cream Simulator](docs/livin-cream.md) |
 | [Nomad Drive](docs/nomad-drive.md) | [Survival Log](docs/survival-log.md) | [Builder Simulator](docs/builder-simulator.md) |
-| [Dearbnb](docs/dearbnb.md) | | |
+| [Dearbnb](docs/dearbnb.md) | [RAILGRADE](docs/railgrade.md) | |
 
 The complete client also includes [Livin' the Cream 1.0.5](docs/cheats/livin-cream/1.0.5.en.txt) for Steam builds 27453098 and 26664226, and [Survival Log 1.0.3](docs/cheats/survival-log/1.0.3.en.txt) for 27500070 and 26615062.
 
 Use the supported single-player/offline modes described in each guide. Progression and resource changes may be saved by the game; turning a cheat off does not undo earlier changes.
 
 ## Updates & help
+
+The red number on **Library → Update** counts [trainers you can add and trainer updates for installed games](docs/individual-cheat-updates.md).
 
 HappyCheats downloads signed client updates in the background. Open **Updates** for progress and release notes, then choose **Restart & install** when ready. To update a single trainer, close its game and choose **Library → Update** beside Sort. On clients 0.3.70–0.3.76, use **Add trainer** there to get Dearbnb separately.
 
