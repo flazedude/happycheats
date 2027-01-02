@@ -8,6 +8,7 @@ import (
 	"crypto"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
@@ -185,21 +186,42 @@ func validSource(path string, proof signed) error {
 	return nil
 }
 
-func (m *mirror) metadata(url string) ([]byte, signed, error) {
-	resp, err := m.web.Get(url)
+func fetchMetadata(client *http.Client, url string) ([]byte, error) {
+	resp, err := client.Get(url)
 	if err != nil {
-		return nil, signed{}, err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return nil, signed{}, fmt.Errorf("metadata HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("metadata HTTP %d", resp.StatusCode)
 	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxFeed+1))
-	if err != nil {
-		return nil, signed{}, err
+	return io.ReadAll(io.LimitReader(resp.Body, maxFeed+1))
+}
+
+func (m *mirror) metadata(url string) ([]byte, signed, error) {
+	client := *m.web
+	var peers []string
+	if url == catalog {
+		peers = m.lan
+		// Don't spend the archive download timeout waiting for a small catalog.
+		if client.Timeout == 0 || client.Timeout > time.Minute {
+			client.Timeout = time.Minute
+		}
 	}
-	v, err := verify(raw, m.key)
-	return raw, v, err
+	for {
+		raw, err := fetchMetadata(&client, url)
+		if err == nil {
+			// An invalid signed response is terminal, even if another peer is available.
+			v, err := verify(raw, m.key)
+			return raw, v, err
+		}
+		var certErr *tls.CertificateVerificationError
+		if len(peers) == 0 || errors.As(err, &certErr) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return nil, signed{}, err
+		}
+		url, peers = peers[0]+"cheats.json", peers[1:]
+		log.Printf("trainer catalog unavailable (%v), trying %s", err, url)
+	}
 }
 
 // The archive cache is content addressed. Never substitute bytes on integrity failure.

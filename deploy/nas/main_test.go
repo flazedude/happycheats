@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -127,6 +128,67 @@ func TestSignedCatalog(t *testing.T) {
 			t.Error("accepted invalid trainer identity")
 		}
 	}
+}
+
+func TestTrainerCatalogTransportFallback(t *testing.T) {
+	m, o, sign := fixture(t)
+	m.lan = []string{"http://first.invalid/happycheats/", "http://second.invalid/happycheats/"}
+	first, second := m.lan[0]+"cheats.json", m.lan[1]+"cheats.json"
+	const name = "HappyCheats-cheat-laundry-1.0.1.zip"
+	game := trainer("laundry", "1.0.1", []byte("trainer"))
+	raw := sign(signed{Revision: 2, Games: []entry{game}})
+	// Missing URLs simulate transport failures at GitHub and the first peer.
+	o.files[second], o.files[m.lan[1]+name] = raw, []byte("trainer")
+	if err := m.refresh(true, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(m.active["cheats.json"])
+	if err != nil || !bytes.Equal(got, raw) || m.active[name] == "" || len(o.requests) < 3 ||
+		!slices.Equal(o.requests[:3], []string{catalog, first, second}) {
+		t.Fatalf("failed to mirror the signed peer catalog and package: %v, %v", err, o.requests)
+	}
+
+	o.files[catalog] = raw
+	o.requests = nil
+	if err := m.refresh(true, true); err != nil || !slices.Equal(o.requests, []string{catalog}) {
+		t.Fatalf("reachable GitHub catalog should suffice: %v, %v", err, o.requests)
+	}
+	o.requests = nil
+	if err := m.refresh(false, true); err == nil || !slices.Equal(o.requests, []string{releases + "latest/download/mirror.json"}) {
+		t.Fatalf("client metadata used a trainer fallback: %v", o.requests)
+	}
+}
+
+func TestTrainerCatalogFallbackFailsClosed(t *testing.T) {
+	m, o, sign := fixture(t)
+	_, _, otherSigner := fixture(t)
+	m.lan = []string{"http://first.invalid/", "http://second.invalid/"}
+	first, second := m.lan[0]+"cheats.json", m.lan[1]+"cheats.json"
+	game := trainer("sample", "1.0.1", []byte("trainer"))
+	o.files[catalog] = sign(signed{Revision: 2, Games: []entry{game}})
+	o.files[game.PackageURL] = []byte("trainer")
+	if err := m.refresh(true, true); err != nil {
+		t.Fatal(err)
+	}
+	previous := m.active["cheats.json"]
+	next := signed{Revision: 3, Games: []entry{game}}
+	o.files[first], o.files[second] = sign(next), sign(next)
+	reject := func(want ...string) {
+		t.Helper()
+		o.requests = nil
+		if err := m.refresh(true, true); err == nil || m.active["cheats.json"] != previous || !slices.Equal(o.requests, want) {
+			t.Fatalf("accepted invalid metadata or continued to another source: %v, %v", err, o.requests)
+		}
+	}
+	o.files[catalog] = otherSigner(next)
+	reject(catalog)
+	o.files[catalog] = []byte("{}")
+	reject(catalog)
+	delete(o.files, catalog)
+	o.files[first] = otherSigner(next)
+	reject(catalog, first)
+	o.files[first] = sign(signed{Revision: 3, Games: []entry{trainer("sample", "1.0.0", []byte("trainer"))}})
+	reject(catalog, first)
 }
 
 func TestTrainerRefreshPreservesVerifiedState(t *testing.T) {

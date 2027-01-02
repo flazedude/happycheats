@@ -2,7 +2,9 @@
 
 Container Station runs one read-only service on the NAS at `http://192.168.2.51:17845`. Reserve the NAS address on the router. An address change also requires updating Docker's port binding. Keep this port on the home network and leave the two existing Windows servers and their startup tasks intact.
 
-The mirror checks the public signed GitHub client inventory and trainer catalog independently at startup and five minutes after each refresh. A LAN peer can supply large files first. A transport failure permits GitHub retry. A signature, identity, size or digest failure stops that refresh. It keeps serving the last complete verified set. No GitHub token, publisher configuration, private key, NAS account or game files belong in the image or the cache.
+The mirror checks the public signed GitHub client inventory and trainer catalog independently at startup and five minutes after each refresh. If the GitHub trainer catalog is unreachable, the mirror tries the same signed `cheats.json` from the configured LAN peers in order. Catalog requests have a one-minute timeout per source. The mirror verifies the publisher signature and checks for rollback or substitution before downloading any new packages. The client inventory still comes from GitHub.
+
+For package downloads, the mirror tries LAN peers first and can retry GitHub after a transport failure. A signature, identity, size or digest failure stops that refresh. The mirror keeps serving the last complete verified set. No GitHub token, publisher configuration, private key, NAS account or game files belong in the image or the cache.
 
 ## Build
 
