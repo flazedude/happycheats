@@ -1,6 +1,6 @@
 # Laundry Store Simulator module
 
-Trainer package **1.0.1** includes mod **0.3.1** for Steam app **3150440**. It supports game **7.2.1** (build **27607359**, Unity 6) and **7.1.4** (build **22778860**). The installer and mod both verify the [matching assembly and metadata pair](docs/compatibility.md) for the detected build.
+Trainer package **1.0.2** includes mod **0.3.1** for Steam app **3150440**. It supports game **7.2.1** (build **27607359**, Unity 6) and **7.1.4** (build **22778860**). The installer and mod both verify the [matching assembly and metadata pair](docs/compatibility.md) for the detected build.
 
 Close the game and select **Library → Update → Laundry Store Simulator**. After installation, keep HappyCheats open, start the game yourself and load a shop. Use the client, the [shared menu](../../docs/in-game-menu.md) or the existing in-game hotkeys.
 
@@ -14,7 +14,7 @@ Close the game and select **Library → Update → Laundry Store Simulator**. Af
 
 ## 中文说明
 
-独立修改器包 **1.0.1** 支持 Steam 版《洗衣店模拟器》7.2.1（构建 **27607359**）和 7.1.4（构建 **22778860**）。关闭游戏，在游戏库中点击“更新”，选择《洗衣店模拟器》。安装后保持客户端运行，自行启动游戏并载入店铺。F6 增加金钱，F7 增加玩家经验，F8 和 F9 分别控制洗衣与烘干加速，F10 提升一级店铺等级。仅完成离线验证，尚未验证新版游戏中的实际效果。
+独立修改器包 **1.0.2** 支持 Steam 版《洗衣店模拟器》7.2.1（构建 **27607359**）和 7.1.4（构建 **22778860**）。关闭游戏，在游戏库中点击“更新”，选择《洗衣店模拟器》。安装后保持客户端运行，自行启动游戏并载入店铺。F6 增加金钱，F7 增加玩家经验，F8 和 F9 分别控制洗衣与烘干加速，F10 提升一级店铺等级。仅完成离线验证，尚未验证新版游戏中的实际效果。
 
 ## Packaging
 
@@ -42,6 +42,6 @@ Actions are `cash` (10,000), `xp` (100), `shop` (one promotion), `wash`, `dry`, 
 - The Release build completed without warnings or errors. The builder verified the loader and runtime hashes and the runtime's Authenticode signature.
 - All 17 gameplay binding and Harmony tests passed with 122 assertions, including separate washer and dryer timers and one shop promotion.
 - All 26 installer tests passed, including mixed build rejection and a simulated partial Steam update.
-- All 20 bridge checks passed, including command expiry, duplicate suppression, session changes and build labels.
+- All 22 bridge checks passed, including private setup library loading, the first game scan after a Library reload, command expiry, duplicate suppression, session changes and build labels.
 
 No game installation, game launch, trainer attachment, or live gameplay mutation was performed for this integration. Live launcher controls, dryer timing, shop promotions, and save/reload behavior still need an in-game check. Historical live evidence in `docs/validation.md` applies only to the earlier features explicitly named there.

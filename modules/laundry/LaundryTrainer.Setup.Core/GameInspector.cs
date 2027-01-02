@@ -5,7 +5,9 @@ namespace LaundryTrainer.Setup.Core;
 
 public static class GameInspector
 {
-    public const string GameExecutableName = "Laundry Store Simulator.exe";
+    // LaundryModule reads this during activation. A const would be inlined, deferring the
+    // private setup assembly load until after the collectible package context may have unloaded.
+    public static string GameExecutableName { get; } = "Laundry Store Simulator.exe";
     public const string MetadataRelativePath = "Laundry Store Simulator_Data/il2cpp_data/Metadata/global-metadata.dat";
     public const string SteamAppId = "3150440";
 

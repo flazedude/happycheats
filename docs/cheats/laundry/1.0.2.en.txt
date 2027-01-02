@@ -1,0 +1,7 @@
+Laundry Store Simulator 1.0.2
+
+Fixes a game scan that could fail after reopening HappyCheats or reloading the Library. The trainer now loads its setup library as soon as the package opens. It still supports Steam builds 27607359 and 22778860 with the same seven controls.
+
+Close the game and choose Library → Update beside Sort, including if you already installed 1.0.1. The client EXE stays unchanged.
+
+An offline test reproduced the failure in 1.0.1 and verified the first scan after a reload in 1.0.2. Live gameplay remains untested.

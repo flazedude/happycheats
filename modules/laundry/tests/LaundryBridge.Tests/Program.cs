@@ -1,5 +1,9 @@
+using System.IO.Compression;
+using System.Runtime.Loader;
+using System.Security.Cryptography;
 using System.Text.Json;
 using HappyCheats.Core;
+using HappyCheats.Core.Cheats;
 using LaundryTrainer;
 
 if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Laundry launcher integration tests require Windows.");
@@ -18,6 +22,31 @@ void Check(bool condition, string message)
     if (!condition) throw new Exception(message);
     tests++;
     Console.WriteLine("PASS " + message);
+}
+
+IGameModule LoadPackagedLaundry()
+{
+    var folder = Directory.CreateDirectory(Path.Combine(root, "package")).FullName;
+    var archive = Path.Combine(folder, "package.zip");
+    using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+    {
+        foreach (var file in new[] { "HappyCheats.Core.dll", "LaundryTrainer.Setup.Core.dll" })
+            zip.CreateEntryFromFile(Path.Combine(AppContext.BaseDirectory, file), "lib/" + file);
+    }
+    ZipFile.ExtractToDirectory(archive, Path.Combine(folder, "content"));
+    using var stream = File.OpenRead(archive);
+    return CheatStore.LoadPackage(folder, new CheatRelease
+    {
+        Id = "laundry", ModuleType = typeof(LaundryModule).FullName!,
+        PackageSize = stream.Length, Sha256 = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant()
+    });
+}
+
+static bool HasPrivateSetup(IGameModule module)
+{
+    var context = AssemblyLoadContext.GetLoadContext(module.GetType().Assembly);
+    return context is { IsCollectible: true } &&
+        context.Assemblies.Any(a => a.GetName().Name == "LaundryTrainer.Setup.Core");
 }
 string Session()
 {
@@ -104,6 +133,18 @@ try
     var unverified = await module.DiscoverAsync(gameRoot);
     Check(!unverified.Compatible && string.IsNullOrEmpty(unverified.Build),
         "Incomplete installations never display a verified Steam build");
+    var reloaded = LoadPackagedLaundry();
+    try
+    {
+        var setupLoaded = HasPrivateSetup(reloaded);
+        // A client can collect unused loading contexts between Library reload and the first scan.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        var afterReload = await reloaded.DiscoverAsync(gameRoot);
+        Check(setupLoaded, "A downloaded trainer loads its own setup library during activation");
+        Check(afterReload == unverified, "First discovery after package reload survives garbage collection");
+    }
+    finally { CheatStore.ReleaseModule(reloaded); }
     var installation = new GameInstallation(gameRoot, "test", true, true, false, true, "fixture");
     await module.RemoveAsync(installation);
     Check(!File.Exists(trainerPath), "RemoveAsync removes its trainer with no progress reporter supplied");
