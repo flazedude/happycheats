@@ -1,0 +1,7 @@
+Laundry Store Simulator 1.0.1
+
+Adds Steam build 27607359 and keeps 22778860. The installer and trainer now check that the game assembly and metadata belong to the same supported build. Cash, player XP, shop upgrades and independent washer and dryer speeds retain their existing controls.
+
+Close Laundry Store Simulator and choose Library → Update beside Sort. Select Laundry Store Simulator to install the trainer. The HappyCheats EXE stays unchanged.
+
+Offline checks covered the game methods, washer and dryer countdowns, trainer controls and installer safeguards. Live gameplay remains untested.

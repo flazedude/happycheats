@@ -21,7 +21,7 @@ internal static class RailgradeChecks
             var status = CheckHeartbeat();
             CheckCommands(status);
             CheckDiscovery(module, root.FullName, status);
-            Console.WriteLine("PASS RAILGRADE metadata, heartbeat, commands, acknowledgements and unsupported build (offline fixtures).");
+            Console.WriteLine("PASS RAILGRADE build fingerprints, metadata, heartbeat, commands and acknowledgements (offline fixtures).");
         }
         catch (Exception error) { Console.Error.WriteLine(error); failed++; }
         finally { root.Delete(recursive: true); }
@@ -30,6 +30,11 @@ internal static class RailgradeChecks
 
     private static void CheckMetadata(RailgradeModule module)
     {
+        Check(BuildForExecutable("DAF5082850EF748C46424A2EFC553B0EB05AC85B73D44061249C514BA620A516") == "27809419" &&
+            BuildForExecutable("4F97FEAE0A297D7A53D270810C13C3B878892EC2199EC988A8F3412CDD2DDCBA") == "27142092",
+            "Lost or misidentified a verified RAILGRADE executable.");
+        Check(BuildForExecutable(new string('F', 64)) == null && BuildForExecutable(SupportedExecutableHash[..63]) == null,
+            "Accepted an unknown or truncated RAILGRADE executable hash.");
         var game = module.Definition;
         Check(game.Name == "RAILGRADE" && game.AppId == "1355090" &&
             module.GameExecutables.SequenceEqual(["Railgrade/Binaries/Win64/Railgrade-Win64-Shipping.exe"]),

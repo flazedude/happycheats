@@ -41,14 +41,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Laundry trainer build failed.' }
 Copy-Item -LiteralPath (Join-Path $taskRoot 'modules\laundry\LaundryTrainer\bin\Release\net6.0\LaundryTrainer.dll') -Destination (Join-Path $taskPayload 'LaundryTrainer.dll') -Force
 $taskManifest = [ordered]@{
     schemaVersion = 1
-    trainerVersion = '0.3.0'
+    trainerVersion = '0.3.1'
     trainerSha256 = (Get-FileHash -LiteralPath (Join-Path $taskPayload 'LaundryTrainer.dll') -Algorithm SHA256).Hash
     loaderVersion = '0.7.3'
     loaderSha256 = '5B2B2F3D1CD42B59EC886C5BDC2663EDAE87A0097A4F4A8F58C0965A99DDA416'
     runtimeVersion = '6.0.36'
     runtimeSha256 = '0D20DEBB26FC8B2BC84F25FBD9D4596A6364AF8517EBF012E8B871127B798941'
     steamAppId = '3150440'
-    steamBuild = '22778860'
+    steamBuild = '27607359'
+    supportedSteamBuilds = @('27607359', '22778860')
 }
 [IO.File]::WriteAllText((Join-Path $taskPayload 'manifest.json'), ($taskManifest | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
 Write-Output "Laundry trainer and verified dependencies prepared at $taskPayload"

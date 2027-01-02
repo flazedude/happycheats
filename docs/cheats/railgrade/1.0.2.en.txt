@@ -1,0 +1,7 @@
+RAILGRADE 1.0.2
+
+Adds Steam build 27809419 and keeps 27142092. All seven controls remain available, including mission timing, simulation speed, money and research.
+
+Close RAILGRADE and choose Library → Update beside Sort. Select RAILGRADE to install the trainer. HappyCheats 0.3.70 or later is required.
+
+Offline checks covered the new executable, Unreal Engine 5.8.3, the game functions and properties used by the trainer, simulated missions and installer safeguards. Live gameplay remains untested.

@@ -26,13 +26,15 @@ internal static class RailgradeInstallerChecks
             catch (IOException) { checks++; return; }
             throw new Exception("Unsafe RAILGRADE operation succeeded.");
         }
+        var current = new { steam_build = RailgradeModule.SupportedSteamBuild, executable_sha256 = RailgradeModule.SupportedExecutableHash };
+        var previous = new { steam_build = RailgradeModule.PreviousSteamBuild, executable_sha256 = RailgradeModule.PreviousExecutableHash };
         void Manifest(IEnumerable<string>? paths = null, string app = "1355090", string? version = null,
-            string? build = null, string? exe = null) =>
+            object[]? builds = null, int schema = 2, string gameId = "railgrade") =>
             WriteJson(SafePath(package, "package.json"), new
             {
+                schema_version = schema, game_id = gameId,
                 version = version ?? RailgradeModule.TrainerVersion, app_id = app,
-                steam_build = build ?? RailgradeModule.SupportedSteamBuild,
-                executable_sha256 = exe ?? RailgradeModule.SupportedExecutableHash,
+                supported_builds = builds ?? [current, previous],
                 files = (paths ?? RequiredFiles).Select(path => new
                 {
                     path, sha256 = RequiredFiles.Contains(path) ? Hash(SafePath(package, path)).ToLowerInvariant() : new string('A', 64)
@@ -52,8 +54,15 @@ internal static class RailgradeInstallerChecks
             foreach (var path in RequiredFiles) Put(SafePath(package, path), path);
             Manifest(app: "0"); Reject(Setup);
             Manifest(version: "0"); Reject(Setup);
-            Manifest(build: "0"); Reject(Setup);
-            Manifest(exe: new string('0', 64)); Reject(Setup);
+            Manifest(gameId: "other"); Reject(Setup);
+            Manifest(schema: 1); Reject(Setup);
+            Manifest(builds: [current]); Reject(Setup);
+            Manifest(builds: [previous, previous]); Reject(Setup);
+            Manifest(builds: [current, previous, current]); Reject(Setup);
+            Manifest(builds: [current with { steam_build = "0" }, previous]); Reject(Setup);
+            Manifest(builds: [current, previous with { executable_sha256 = new string('0', 64) }]); Reject(Setup);
+            Manifest(builds: [current with { executable_sha256 = previous.executable_sha256 },
+                previous with { executable_sha256 = current.executable_sha256 }]); Reject(Setup);
             Manifest(RequiredFiles.Skip(1)); Reject(Setup);
             Manifest(RequiredFiles.Append(Loader)); Reject(Setup);
             Manifest(RequiredFiles.Append("../outside.dll")); Reject(Setup);

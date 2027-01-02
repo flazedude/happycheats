@@ -48,6 +48,24 @@ var tests = new (string Name, Action Run)[]
         Check.Equal((100f, false, true), xp.LastXp);
         Check.Equal(1, xp.XpCalls);
     }),
+    ("Shop rank uses the stored managers, missing XP, capped challenges and one promotion", () =>
+    {
+        var (_, _, player) = ReadyGame(assembly);
+        var shop = new Il2Cpp.LaundryTierSystem();
+        var save = new Il2Cpp.OfflineDataManager();
+        Il2Cpp.LaundryTierSystem.SetForTest(shop);
+        Il2Cpp.OfflineDataManager.SetForTest(save);
+        var level = new ShopLevel(assembly);
+        Check.Throws<InvalidOperationException>(() => level.IncreaseLevel());
+        Check.Equal(0, save.SaveRequests);
+        save.hasFinishedLoadSaveFile = true;
+        Check.Equal(2, level.IncreaseLevel());
+        Check.Equal(4, shop.AddedXp);
+        Check.Equal(7, shop.AddedProgress);
+        Check.Equal(0, player.XpCalls);
+        Check.Throws<InvalidOperationException>(() => level.IncreaseLevel());
+        Check.Equal(1, save.SaveRequests);
+    }),
     ("Bindings re-read singleton storage after a scene changes", () =>
     {
         var (bindings, oldGame, oldXp) = ReadyGame(assembly);
@@ -167,6 +185,25 @@ var tests = new (string Name, Action Run)[]
         Check.True(washer.Completed);
         Check.Equal(-1f, washer.Remaining);
         Check.Equal(1, washer.TimerWrites);
+    }),
+    ("Dryer advances independently, skips a power cut and leaves completion to the next game tick", () =>
+    {
+        using var wash = new WashSpeed(assembly, _ => { });
+        using var dry = new DryerSpeed(assembly, _ => { }) { Enabled = true, Multiplier = 4 };
+        var washer = new Washer();
+        var dryer = new Il2Cpp.DryingMachinePickableScript { timer = 3, Paused = true };
+        dryer.DryingUpdate();
+        Check.Equal(3f, dryer.timer);
+        dryer.Paused = false;
+        dryer.DryingUpdate();
+        washer.Tick();
+        Check.Equal(1f, dryer.timer);
+        Check.Equal(99f, washer.Remaining);
+        dryer.DryingUpdate();
+        Check.Equal(0f, dryer.timer);
+        Check.False(dryer.Completed);
+        dryer.DryingUpdate();
+        Check.True(dryer.Completed);
     }),
     ("Harmony timer failures disable the feature once and preserve game updates", () =>
     {

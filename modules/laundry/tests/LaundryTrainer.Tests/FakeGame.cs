@@ -54,6 +54,76 @@ namespace Il2Cpp
         }
     }
 
+    internal sealed class OfflineDataManager : Singleton<OfflineDataManager>
+    {
+        public bool hasFinishedLoadSaveFile { get; set; }
+        public int SaveRequests { get; private set; }
+        public void MarkSaveIsRequired() => SaveRequests++;
+    }
+
+    internal enum LaundryTierObjTypeEnum { Washer, Dryer }
+
+    internal sealed class LaundryTierChallengeContainer
+    {
+        public LaundryTierObjTypeEnum type { get; init; }
+        public int MaxProgress { get; init; }
+        public float currProgress { get; set; }
+    }
+
+    internal sealed class LaundryTierContainer
+    {
+        public LaundryTierChallengeContainer[] challenges { get; } =
+        {
+            new() { type = LaundryTierObjTypeEnum.Washer, MaxProgress = 3, currProgress = 2 },
+            new() { type = LaundryTierObjTypeEnum.Dryer, MaxProgress = 8, currProgress = 1.5f }
+        };
+    }
+
+    internal sealed class LaundryTierSystem : SceneInstance<LaundryTierSystem>
+    {
+        public LaundryTierContainer[] tiers { get; } = { new(), new() };
+        public int CurrRank { get; private set; } = 1;
+        public int CurrXp { get; private set; } = 6;
+        public int XpRequired => 10;
+        public object OnLevelUp { get; } = new();
+        public int AddedXp { get; private set; }
+        public int AddedProgress { get; private set; }
+        public bool IsMaxLevel() => CurrRank >= tiers.Length;
+        public LaundryTierContainer GetNextTierProgression() => tiers[CurrRank];
+        public void AddXP(int amount) { AddedXp += amount; CurrXp = Math.Min(CurrXp + amount, XpRequired); }
+        public void AddAllChallengesProgress(int amount)
+        {
+            if (CurrXp < XpRequired) return;
+            AddedProgress += amount;
+            foreach (var challenge in GetNextTierProgression().challenges)
+                challenge.currProgress = Math.Min(challenge.MaxProgress, challenge.currProgress + amount);
+        }
+        public bool IsTierUpReady() => !IsMaxLevel() && CurrXp >= XpRequired &&
+            GetNextTierProgression().challenges.All(c => c.currProgress >= c.MaxProgress);
+        public bool CheckTierUp()
+        {
+            if (!IsTierUpReady()) return false;
+            CurrRank++;
+            CurrXp = 0;
+            return true;
+        }
+    }
+
+    internal sealed class DryingMachinePickableScript
+    {
+        public float timer { get; set; }
+        public bool Paused { get; set; }
+        public bool Completed { get; private set; }
+
+        [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
+        public void DryingUpdate()
+        {
+            if (Paused) return;
+            timer -= 0.5f;
+            if (timer <= 0) Completed = true;
+        }
+    }
+
     internal sealed class WashingMachinePickableScript
     {
         private float _remaining = 100;

@@ -99,6 +99,11 @@ try
     var trainerPath = Path.Combine(gameRoot, "Mods", "LaundryTrainer.dll");
     File.WriteAllText(trainerPath, "test-only trainer fixture");
     var module = new LaundryModule(root);
+    Check(module.Definition.Subtitle.Contains("27607359") && module.Definition.Subtitle.Contains("22778860"),
+        "The Laundry module lists both verified Steam builds");
+    var unverified = await module.DiscoverAsync(gameRoot);
+    Check(!unverified.Compatible && string.IsNullOrEmpty(unverified.Build),
+        "Incomplete installations never display a verified Steam build");
     var installation = new GameInstallation(gameRoot, "test", true, true, false, true, "fixture");
     await module.RemoveAsync(installation);
     Check(!File.Exists(trainerPath), "RemoveAsync removes its trainer with no progress reporter supplied");

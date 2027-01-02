@@ -37,11 +37,20 @@ internal static class RailgradeInstaller
     private static Dictionary<string, string> ReadPackage(string package)
     {
         var json = ReadJson(SafePath(package, "package.json"));
-        if (Text(json, "version") != RailgradeModule.TrainerVersion || Object(json, "app_id").ValueKind != JsonValueKind.String ||
-            Text(json, "app_id") != "1355090" ||
-            Text(json, "steam_build") != RailgradeModule.SupportedSteamBuild ||
-            !Text(json, "executable_sha256").Equals(RailgradeModule.SupportedExecutableHash, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("The RAILGRADE package does not match the supported Steam build.");
+        var builds = Object(json, "supported_builds");
+        if (Object(json, "schema_version").ValueKind != JsonValueKind.Number || Text(json, "schema_version") != "2" ||
+            Text(json, "game_id") != "railgrade" || Text(json, "version") != RailgradeModule.TrainerVersion ||
+            Object(json, "app_id").ValueKind != JsonValueKind.String || Text(json, "app_id") != "1355090" ||
+            builds.ValueKind != JsonValueKind.Array || builds.GetArrayLength() != 2)
+            throw new IOException("Invalid RAILGRADE package identity or Steam build list.");
+        var seen = new HashSet<string>();
+        foreach (var profile in builds.EnumerateArray())
+        {
+            var build = Text(profile, "steam_build");
+            if (Object(profile, "steam_build").ValueKind != JsonValueKind.String || !seen.Add(build) ||
+                RailgradeModule.BuildForExecutable(Text(profile, "executable_sha256")) != build)
+                throw new IOException("The RAILGRADE package does not match the supported Steam builds.");
+        }
         var files = ReadFiles(json);
         if (files.Count != RequiredFiles.Length) throw new IOException("The RAILGRADE package is incomplete.");
         foreach (var (path, hash) in files)

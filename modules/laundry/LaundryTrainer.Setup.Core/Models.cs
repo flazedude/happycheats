@@ -9,6 +9,7 @@ public sealed record GameInspection(
     string? NativeSha256,
     string? MetadataSha256)
 {
+    public string? VerifiedSteamBuild { get; internal init; }
     public bool CanInstall => Exists && IsCompatible && !IsRunning && Problems.Count == 0;
     public bool TrainerInstalled => File.Exists(Path.Combine(Directory, "Mods", "LaundryTrainer.dll"));
 }
@@ -32,9 +33,3 @@ public sealed record InstallResult(
     string? BackupPath,
     bool LoaderInstalled,
     bool TrainerUpdated);
-
-internal sealed record CompatibilityProfile(string NativeSha256, string MetadataSha256)
-{
-    internal static CompatibilityProfile Current { get; } = new(
-        SupportedBuild.NativeSha256, SupportedBuild.MetadataSha256);
-}

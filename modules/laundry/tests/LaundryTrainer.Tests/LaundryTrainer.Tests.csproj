@@ -11,6 +11,8 @@
   <ItemGroup>
     <Compile Include="../../LaundryTrainer/GameBindings.cs" Link="Core/GameBindings.cs" />
     <Compile Include="../../LaundryTrainer/WashSpeed.cs" Link="Core/WashSpeed.cs" />
+    <Compile Include="../../LaundryTrainer/DryerSpeed.cs" Link="Core/DryerSpeed.cs" />
+    <Compile Include="../../LaundryTrainer/ShopLevel.cs" Link="Core/ShopLevel.cs" />
     <PackageReference Include="HarmonyX" Version="2.10.2" />
     <PackageReference Include="MonoMod.RuntimeDetour" Version="22.7.31.1" />
   </ItemGroup>

@@ -4,9 +4,12 @@ param()
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $module = Get-Content -LiteralPath (Join-Path $root 'src/HappyCheats.Core/RailgradeModule.cs') -Raw
-$hash = [regex]::Match($module, '\bconst\s+string\s+SupportedExecutableHash\s*=\s*"([a-fA-F0-9]{64})"\s*;').Groups[1].Value
-$build = [regex]::Match($module, '\bconst\s+string\s+SupportedSteamBuild\s*=\s*"([1-9][0-9]*)"\s*;').Groups[1].Value
-if (!$build -or !$hash -or $hash -match '^0+$') { throw 'Missing RAILGRADE Steam build or executable SHA-256 in RailgradeModule.cs.' }
+$builds = foreach ($prefix in 'Supported','Previous') {
+    $hash = [regex]::Match($module, '\bconst\s+string\s+' + $prefix + 'ExecutableHash\s*=\s*"([a-fA-F0-9]{64})"\s*;').Groups[1].Value
+    $build = [regex]::Match($module, '\bconst\s+string\s+' + $prefix + 'SteamBuild\s*=\s*"([1-9][0-9]*)"\s*;').Groups[1].Value
+    if (!$build -or !$hash -or $hash -match '^0+$') { throw "Missing $prefix RAILGRADE Steam build or executable SHA-256 in RailgradeModule.cs." }
+    [ordered]@{ steam_build = $build; executable_sha256 = $hash }
+}
 
 $archive = Join-Path $root 'artifacts/astroneer/UE4SS_v3.0.1-1133-gb4cefa18.zip'
 $archiveHash = '89B7EED47C37D6FF6EAA144A41311A75098279A3454777F4EDD2446CEA1EA7A8'
@@ -53,7 +56,7 @@ $files = foreach ($relative in $runtime) {
     [ordered]@{ path = "Railgrade/Binaries/Win64/$relative"; sha256 = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash }
 }
 [ordered]@{
-    schema_version = 1; game_id = 'railgrade'; version = '1.0.0'; app_id = '1355090'
-    executable_sha256 = $hash; steam_build = $build; files = $files
+    schema_version = 2; game_id = 'railgrade'; version = '1.0.0'; app_id = '1355090'
+    supported_builds = $builds; files = $files
 } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $package 'package.json') -Encoding utf8NoBOM
-Write-Host "Built RAILGRADE trainer for Steam build $build ($($files.Count) runtime files)."
+Write-Host "Built RAILGRADE trainer for Steam builds $($builds.steam_build -join ', ') ($($files.Count) runtime files)."

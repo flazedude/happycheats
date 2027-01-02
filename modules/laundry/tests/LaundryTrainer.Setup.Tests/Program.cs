@@ -1,9 +1,46 @@
 using System.Security.Cryptography;
 using System.Text;
+using LaundryTrainer;
 using LaundryTrainer.Setup.Core;
 
 var tests = new (string Name, Action Run)[]
 {
+    ("Only the two inspected Steam assembly and metadata pairs are accepted", () =>
+    {
+        const string currentNative = "D9FC3179C99913B23876476E71C9E5A13370B59919E687A5965C99A303BE2A10";
+        const string currentMetadata = "200F71FD88253ADBBEE63EEACDF29760281CE1323C66BE53B8C1D35910B475B6";
+        const string previousNative = "7CB67E3558EB20B78090BF6A28DE3DCB002EC48970444E40CB6974C83703D7D5";
+        const string previousMetadata = "A3B7237C05C00A3D46713B1C022BD8075B79B84A08C649679EDB5B13F9317761";
+        var profile = CompatibilityProfile.Current;
+        Check.Equal("27607359", profile.Identify(currentNative, currentMetadata));
+        Check.Equal("22778860", profile.Identify(previousNative, previousMetadata));
+        Check.True(profile.Identify(currentNative, previousMetadata) is null);
+        Check.True(profile.Identify(previousNative, currentMetadata) is null);
+        Check.True(profile.Identify(new string('0', 64), currentMetadata) is null);
+        Check.True(profile.Identify(currentNative, new string('0', 64)) is null);
+    }),
+    ("Discovery, installer and mod agree when a Steam update replaces files in stages", () =>
+    {
+        using var fixture = new Fixture();
+        var library = fixture.Subdirectory("Steam");
+        var game = fixture.CreateGame(library);
+        var (payload, trainer) = fixture.CreatePayload();
+        GameInspection Discover() => SteamDiscovery.DiscoverFromRoots([library], fixture.Profile).Installations.Single().Game;
+        Check.Equal("first", Discover().VerifiedSteamBuild);
+        fixture.Profile.Verify(game);
+
+        Fixture.Write(Path.Combine(game, "GameAssembly.dll"), "updated-native");
+        var before = fixture.Snapshot(game);
+        Check.True(Discover() is { VerifiedSteamBuild: null, CanInstall: false, IsCompatible: false });
+        Check.Throws<NotSupportedException>(() => fixture.Profile.Verify(game));
+        Check.Throws<IOException>(() => fixture.Install(payload, trainer, game));
+        Check.Equal(before, fixture.Snapshot(game));
+
+        Fixture.Write(Path.Combine(game, GameInspector.MetadataRelativePath), "updated-metadata");
+        Check.True(Discover() is { VerifiedSteamBuild: "second", CanInstall: true, IsCompatible: true });
+        fixture.Profile.Verify(game);
+        Check.True(fixture.Install(payload, trainer, game).TrainerUpdated);
+    }),
     ("VDF reads nested modern libraries with escaped backslashes, spaces, Unicode and comments", () =>
     {
         const string content = """
@@ -329,7 +366,9 @@ static string Quote(string text) => "\"" + text.Replace("\\", "\\\\").Replace("\
 sealed class Fixture : IDisposable
 {
     internal string Root { get; } = Path.Combine(Path.GetTempPath(), "LaundryTrainer.Setup.Tests", Guid.NewGuid().ToString("N"));
-    internal CompatibilityProfile Profile { get; } = new(Hash("native-game"), Hash("metadata-game"));
+    internal CompatibilityProfile Profile { get; } = new(
+        new SupportedBuild("first", Hash("native-game"), Hash("metadata-game")),
+        new SupportedBuild("second", Hash("updated-native"), Hash("updated-metadata")));
 
     internal Fixture() => Directory.CreateDirectory(Root);
     internal string Subdirectory(string name)

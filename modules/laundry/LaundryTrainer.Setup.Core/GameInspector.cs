@@ -15,7 +15,7 @@ public static class GameInspector
     {
         var problems = new List<string>();
         var exists = false;
-        var compatible = false;
+        string? verifiedSteamBuild = null;
         var running = false;
         string? nativeHash = null;
         string? metadataHash = null;
@@ -41,9 +41,8 @@ public static class GameInspector
                 {
                     nativeHash = SafePaths.Hash(native);
                     metadataHash = SafePaths.Hash(metadata);
-                    compatible = nativeHash.Equals(profile.NativeSha256, StringComparison.OrdinalIgnoreCase) &&
-                        metadataHash.Equals(profile.MetadataSha256, StringComparison.OrdinalIgnoreCase);
-                    if (!compatible)
+                    verifiedSteamBuild = profile.Identify(nativeHash, metadataHash);
+                    if (verifiedSteamBuild is null)
                         problems.Add("此游戏版本尚未验证是否兼容本修改器。游戏文件未作更改，请更新修改器后再试。");
                 }
                 CheckAdjacentManifest(directory, problems);
@@ -56,7 +55,8 @@ public static class GameInspector
         {
             problems.Add(error.Message);
         }
-        return new GameInspection(directory, exists, compatible, running, problems, nativeHash, metadataHash);
+        return new GameInspection(directory, exists, verifiedSteamBuild is not null, running, problems, nativeHash, metadataHash)
+        { VerifiedSteamBuild = verifiedSteamBuild };
     }
 
     public static bool IsGameRunning()

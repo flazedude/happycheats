@@ -2,7 +2,19 @@
 
 **[Download the latest release / 下载最新版本](https://github.com/flazedude/happycheats/releases/latest)** · [Home](README.md) · [中文首页](README.zh-CN.md)
 
-## Latest · 0.3.83
+## Trainer updates · 2027-01-02 · 修改器更新
+
+Close the affected game and choose **Library → Update**. Each trainer keeps its earlier Steam builds. The client stays at 0.3.83.
+
+请先关闭对应游戏，再点击**游戏库 → 更新**。三款修改器均保留对原有 Steam 构建的支持，客户端版本仍为 0.3.83。
+
+| Trainer / 修改器 | New Steam build / 新增构建 | Notes / 说明 |
+| --- | --- | --- |
+| RAILGRADE 1.0.2 | 27809419 | [English](docs/cheats/railgrade/1.0.2.en.txt) · [中文](docs/cheats/railgrade/1.0.2.zh.txt) |
+| Laundry Store Simulator / 洗衣店模拟器 1.0.1 | 27607359 | [English](docs/cheats/laundry/1.0.1.en.txt) · [中文](docs/cheats/laundry/1.0.1.zh.txt) |
+| Survival Log / 生存日志 1.0.4 | 27783103 | [English](docs/cheats/survival-log/1.0.4.en.txt) · [中文](docs/cheats/survival-log/1.0.4.zh.txt) |
+
+## Latest client · 0.3.83
 
 The client reduces background installation checks and skips unchanged controls across all 23 games. Seven trainers reduce work during play. This bundle also includes Black Myth: Wukong 1.0.1.
 

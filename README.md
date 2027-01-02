@@ -10,9 +10,15 @@ HappyCheats checks installations less often during play across all 23 trainers. 
 
 **JACK-NAS is the first download source** for client and trainer updates. HappyCheats checks all official sources in parallel and chooses the newest verified version. If the NAS is offline or lacks that package, it tries JACK-PC, GPD-PC, then GitHub. [How update sources work](docs/lan-updates.md)
 
-## RAILGRADE setup
+## Steam compatibility updates
 
-RAILGRADE 1.0.0 is included. Close the game and choose **All games → RAILGRADE → Install / update**. The [RAILGRADE guide](docs/railgrade.md) covers Steam build 27142092, all seven experimental controls, the first playtest and setup on older clients.
+If setup reports an unsupported build, close the affected game and choose **Library → Update** beside Sort. Select the trainer there to download and install it. These updates keep the HappyCheats EXE unchanged.
+
+| Trainer | New Steam build | Also supported |
+| --- | --- | --- |
+| [RAILGRADE 1.0.2](docs/railgrade.md) | 27809419 | 27142092 |
+| [Laundry Store Simulator 1.0.1](modules/laundry/README.md) | 27607359 | 22778860 |
+| [Survival Log 1.0.4](docs/survival-log.md) | 27783103 | 27500070, 26615062 |
 
 ## Dearbnb setup
 

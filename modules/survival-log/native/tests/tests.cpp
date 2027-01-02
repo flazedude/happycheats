@@ -35,14 +35,12 @@ int main(){try{
     std::array<unsigned char,0x400> w{},agentManager{},a{},component{},timer{},results{},proficiency{};
     uintptr_t W=reinterpret_cast<uintptr_t>(w.data()),M=reinterpret_cast<uintptr_t>(agentManager.data()),A=reinterpret_cast<uintptr_t>(a.data());
     uintptr_t C=reinterpret_cast<uintptr_t>(component.data()),T=reinterpret_cast<uintptr_t>(timer.data()),R=reinterpret_cast<uintptr_t>(results.data()),P=reinterpret_cast<uintptr_t>(proficiency.data());
-    const auto& current=bindings::builds[0];
-    const auto& prior=bindings::builds[1];
     for (const auto& profile:bindings::builds)
-        check(bindings::findBuild(profile.assemblyHash,profile.metadataHash)==&profile,"wrong assembly/metadata profile");
-    check(!bindings::findBuild(current.assemblyHash,prior.metadataHash) && !bindings::findBuild(prior.assemblyHash,current.metadataHash),
-        "mixed builds accepted");
-    build=&current;
-    put(W+0x18,true);put(W+0x40,M);put(W+0x80,T);put(W+0x168,R);put(W+0x160,P);put(A+0x10,int64_t{42});put(C+0x30,int64_t{42});put(T+0x10,int64_t{9});
+        for (const auto& candidate:bindings::builds)
+            check(bindings::findBuild(profile.assemblyHash,candidate.metadataHash)==(&profile==&candidate ? &profile : nullptr),
+                "wrong assembly/metadata pairing");
+    build=&bindings::builds[0]; // 27783103
+    put(W+0x18,true);put(W+0x38,M);put(W+0x78,T);put(W+0x160,R);put(W+0x158,P);put(A+0x10,int64_t{42});put(C+0x30,int64_t{42});put(T+0x10,int64_t{9});
     fakeRole=a.data();getLeading=[](void*,const void*){return fakeRole;};getTotalFloat=[](void*,int attr,const void*){return attr>=101 && attr<=105 ? 120.f:0.f;};getTotalInt=[](void*,int,const void*){return 120000;};
     setGold=[](void*,int,const void*){goldWrites++;};addSurvival=[](void* manager,int,const void*){awardedManager=manager;survivalWrites++;};
     originalUpdate=updateSink;originalEnd=endSink;originalFloat=floatSink;originalInt=intSink;originalBurden=burdenSink;originalExp=xpSink;
@@ -70,15 +68,26 @@ int main(){try{
     mask=127;leaseDeadline=0;update(w.data(),.1f,.1f,nullptr);check(mask==0 && !live(),"lease expiry kept effects");
     auto disable=command("disable_all");execute(disable);check(mask==0 && xp==1,"disable all failed");
     endBattle(w.data(),nullptr);check(player==0 && world==0,"end battle retained pointers");
-    // On the earlier build 0x160 holds the points manager rather than the XP manager.
-    build=&prior;
-    put(W+0x158,P);put(W+0x160,R);put(W+0x168,uintptr_t{});put(R+0x34,0);
-    leaseDeadline=GetTickCount64()+5000;update(w.data(),.1f,.1f,nullptr);
-    xp=4;addExp(proficiency.data(),1,nullptr,5,1,3,0,nullptr,nullptr);
-    check(observedBase==20 && observedDiscovery==12,"earlier build XP manager mismatch");
-    pendingPlayer=44;awardedManager=nullptr;auto earlierPoints=command("sl_survival_points");earlierPoints["value"]=1;
-    execute(earlierPoints);check(survivalWrites==2 && awardedManager==results.data(),"earlier points manager mismatch");
-    endBattle(w.data(),nullptr);
+    // The earlier worlds place the agent and clock eight bytes later. Their XP and points slots differ.
+    struct PriorWorld { const bindings::Build& profile; uintptr_t proficiency, results; };
+    for (const auto& fixture : {PriorWorld{bindings::builds[1],0x160,0x168},  // 27500070
+                                PriorWorld{bindings::builds[2],0x158,0x160}}) { // 26615062
+        build=&fixture.profile;
+        w.fill(0);
+        put(W+0x18,true);put(W+0x40,M);put(W+0x80,T);
+        put(W+fixture.proficiency,P);put(W+fixture.results,R);put(R+0x34,0);
+        leaseDeadline=GetTickCount64()+5000;update(w.data(),.1f,.1f,nullptr);
+        check(live() && player==44,"earlier build player lookup failed");
+        pendingPlayer=44;
+        execute(on);update(w.data(),.1f,.1f,nullptr);check(read<bool>(T+0x44),"earlier clock lookup failed");
+        execute(off);check(!read<bool>(T+0x44),"earlier clock restoration failed");
+        xp=4;addExp(proficiency.data(),1,nullptr,5,1,3,0,nullptr,nullptr);
+        check(observedBase==20 && observedDiscovery==12,"earlier build XP manager mismatch");
+        awardedManager=nullptr;auto earlierPoints=command("sl_survival_points");earlierPoints["value"]=1;
+        const auto before=survivalWrites;
+        execute(earlierPoints);check(survivalWrites==before+1 && awardedManager==results.data(),"earlier points manager mismatch");
+        endBattle(w.data(),nullptr);
+    }
     auto temporary=std::filesystem::temp_directory_path()/("happycheats-survival-mailbox-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));
     check(std::filesystem::create_directory(temporary),"fixture directory already exists");bridge=temporary;session="fixture-native-session";
     leaseDeadline=GetTickCount64()+5000;update(w.data(),.1f,.1f,nullptr);initialized=true;

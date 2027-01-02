@@ -83,14 +83,22 @@ internal static class SurvivalLogTests
             SurvivalLogInstaller.Install(ownership.Package,ownership.Game,()=>{});SurvivalLogInstaller.Remove(ownership.Game,()=>{});Check(File.Exists(dll));
             using var identity = new Fixture();File.WriteAllText(SafePath(identity.Game,"SurvivalLog.exe"),"fixture");File.WriteAllText(SafePath(identity.Game,"GameAssembly.dll"),"fixture");
             var metadata=SafePath(identity.Game,SurvivalLogModule.MetadataPath);Directory.CreateDirectory(Path.GetDirectoryName(metadata)!);File.WriteAllText(metadata,"fixture");
-            var testModule=new SurvivalLogModule(identity.Root) {HashProvider=p=>p.EndsWith("GameAssembly.dll")?SurvivalLogModule.SupportedAssemblyHash:SurvivalLogModule.SupportedMetadataHash};
-            Check(testModule.Compatible(identity.Game, true));
-            testModule.HashProvider = p => p.EndsWith("GameAssembly.dll") ? SurvivalLogModule.PreviousAssemblyHash : SurvivalLogModule.PreviousMetadataHash;
-            Check(testModule.Compatible(identity.Game, true));
-            testModule.HashProvider = p => p.EndsWith("GameAssembly.dll") ? SurvivalLogModule.SupportedAssemblyHash : SurvivalLogModule.PreviousMetadataHash;
-            Check(!testModule.Compatible(identity.Game, true));
-            testModule.HashProvider = p => p.EndsWith("GameAssembly.dll") ? SurvivalLogModule.PreviousAssemblyHash : SurvivalLogModule.SupportedMetadataHash;
-            Check(!testModule.Compatible(identity.Game, true));
+            var testModule = new SurvivalLogModule(identity.Root);
+            Check(SurvivalLogModule.SupportedSteamBuild == "27783103");
+            (string Assembly, string Metadata)[] builds =
+            [
+                (SurvivalLogModule.SupportedAssemblyHash, SurvivalLogModule.SupportedMetadataHash),
+                ("547080E1AFA914E423A6BBAAAFE3F94CECD7FB695E5C185F4B652E34F921384A",
+                    "A1471469995290AD625D819317FAD4A8663754498E7977AF7E645F29E46915F9"),
+                ("CADD20FF7E2ADC2348BABA81683E4ADA2A7ADD33C6CDC502DF8759ED3F158024",
+                    "33C65797086A9457A9707998DD55CD70E976DEE4C03CCDA19A1DA711DC613975")
+            ];
+            foreach (var assembly in builds)
+            foreach (var metadataPair in builds)
+            {
+                testModule.HashProvider = p => p.EndsWith("GameAssembly.dll") ? assembly.Assembly : metadataPair.Metadata.ToLowerInvariant();
+                Check(testModule.Compatible(identity.Game, true) == (assembly == metadataPair));
+            }
             testModule.HashProvider = _ => new string('0', 64);
             Check(!testModule.Compatible(identity.Game, true));
             testModule.ProcessProvider=_=>[(773,Started)];testModule.AttachTrainer=_=>throw new Exception("Should never inject on discovery");

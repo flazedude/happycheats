@@ -12,7 +12,7 @@ public sealed class LaundryModule(string baseDirectory) : IGameModule
     private readonly string _package = Path.Combine(baseDirectory, "payload", "laundry");
     private readonly SemaphoreSlim _sendLock = new(1, 1);
 
-    public GameDefinition Definition { get; } = new("laundry", "Laundry Store Simulator", "Build 22778860 · Steam", "3150440", "LS",
+    public GameDefinition Definition { get; } = new("laundry", "Laundry Store Simulator", "Steam builds 27607359 / 22778860", "3150440", "LS",
         "Build your laundry empire. Add cash and player XP, advance shop rank, and control washers and dryers independently.",
         new FeatureDefinition[]
         {
@@ -31,12 +31,12 @@ public sealed class LaundryModule(string baseDirectory) : IGameModule
         var discovered = SteamDiscovery.Discover();
         var installation = discovered.Installations.OrderByDescending(x => x.Game.IsCompatible).FirstOrDefault();
         return installation is null
-            ? new GameInstallation("", "22778860", false, false, false, false,
+            ? new GameInstallation("", "", false, false, false, false,
                 discovered.Problems.Count > 0 ? string.Join(" ", discovered.Problems) : "Install Laundry Store Simulator through Steam, then scan again.")
             : ConvertInspection(installation.Game);
     });
 
-    private static GameInstallation ConvertInspection(GameInspection game) => new(game.Directory, "22778860", game.Exists,
+    private static GameInstallation ConvertInspection(GameInspection game) => new(game.Directory, game.VerifiedSteamBuild ?? "", game.Exists,
         game.TrainerInstalled, game.IsRunning, game.IsCompatible,
         game.IsCompatible ? game.IsRunning ? "Game running. Load a save to use trainer actions." : "Verified game build. Ready to install and launch."
             : string.Join(" ", game.Problems));

@@ -8,8 +8,17 @@ namespace HappyCheats.Core;
 public sealed class RailgradeModule(string baseDirectory) : IGameModule, IFeatureValueModule, IFeatureChoiceModule
 {
     public const string Executable = "Railgrade/Binaries/Win64/Railgrade-Win64-Shipping.exe";
-    public const string SupportedSteamBuild = "27142092";
-    public const string SupportedExecutableHash = "4F97FEAE0A297D7A53D270810C13C3B878892EC2199EC988A8F3412CDD2DDCBA";
+    public const string SupportedSteamBuild = "27809419";
+    public const string SupportedExecutableHash = "DAF5082850EF748C46424A2EFC553B0EB05AC85B73D44061249C514BA620A516";
+    internal const string PreviousSteamBuild = "27142092";
+    internal const string PreviousExecutableHash = "4F97FEAE0A297D7A53D270810C13C3B878892EC2199EC988A8F3412CDD2DDCBA";
+    internal static string? BuildForExecutable(string hash) => hash.ToUpperInvariant() switch
+    {
+        SupportedExecutableHash => SupportedSteamBuild,
+        PreviousExecutableHash => PreviousSteamBuild,
+        _ => null
+    };
+
     public const string TrainerVersion = "1.0.0";
     private const string Bridge = "Railgrade/Binaries/Win64/ue4ss/Mods/HappyCheatsRailgrade/bridge/";
     private const string TimeGroup = "Time / 时间";
@@ -20,7 +29,7 @@ public sealed class RailgradeModule(string baseDirectory) : IGameModule, IFeatur
     private (string Path, long Size, DateTime Modified, bool Matches)? inspected;
 
     public IReadOnlyList<string> GameExecutables { get; } = [Executable];
-    public GameDefinition Definition { get; } = new("railgrade", "RAILGRADE", $"Steam build {SupportedSteamBuild}", "1355090", "RG",
+    public GameDefinition Definition { get; } = new("railgrade", "RAILGRADE", $"Steam {SupportedSteamBuild} / {PreviousSteamBuild}", "1355090", "RG",
         "Experimental single-player controls. Load a mission first. / 实验性单人修改器，请先进入关卡。",
         [
             new("rg_freeze", "Freeze mission timer / 暂停计时", "Hold the mission clock while trains and factories run. / 仅暂停任务计时，列车和工厂继续运行。", "", true, TimeGroup),
@@ -42,7 +51,7 @@ public sealed class RailgradeModule(string baseDirectory) : IGameModule, IFeatur
         {
             if (!force && inspected is { } last && file.FullName == last.Path && file.Length == last.Size && file.LastWriteTimeUtc == last.Modified)
                 return last.Matches;
-            var matches = Hash(file.FullName) == SupportedExecutableHash;
+            var matches = BuildForExecutable(Hash(file.FullName)) != null;
             inspected = (file.FullName, file.Length, file.LastWriteTimeUtc, matches);
             return matches;
         }

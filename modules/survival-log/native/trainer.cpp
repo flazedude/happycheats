@@ -16,7 +16,7 @@
 // Original HappyCheats IL2CPP bindings. All game calls run on BattleLogicWorld's update thread.
 namespace {
 using Json = nlohmann::json;
-constexpr const char* version = "0.1.3";
+constexpr const char* version = "0.1.4";
 const bindings::Build* build{};
 const char* toggles[] = {"sl_satiety","sl_morale","sl_stamina","sl_health","sl_vitality","sl_freeze_clock","sl_carry"};
 const char* numbers[] = {"sl_money","sl_survival_points","sl_xp"};
@@ -121,7 +121,7 @@ void execute(const Json& command) {
         if(!command.contains("enabled") || !command["enabled"].is_boolean() || command.contains("value")) throw std::runtime_error("Explicit toggle state required.");
         bool enable=command["enabled"];
         if(enable && (!live() || pendingPlayer!=roleId)) throw std::runtime_error("Player changed or is not ready; try again after loading.");
-        if(i==5 && enable && !memory(read<uintptr_t>(world+0x80)+0x44,1,true)) throw std::runtime_error("The game clock is not ready.");
+        if(i==5 && enable && !memory(read<uintptr_t>(world+build->clockOffset)+0x44,1,true)) throw std::runtime_error("The game clock is not ready.");
         if(enable) mask.fetch_or(1<<i);else mask.fetch_and(~(1<<i));
         if(i==5) { if(!enable)restoreClock();else clockConflict=false; }
         return;
@@ -145,7 +145,7 @@ void update(void* instance,float delta,float unscaled,const void* method) {
     {
         std::lock_guard lock(state);
         auto current=reinterpret_cast<uintptr_t>(instance);
-        auto manager=read<uintptr_t>(current+0x40);
+        auto manager=read<uintptr_t>(current+build->agentOffset);
         uintptr_t lead{};
         if(read<bool>(current+0x18) && memory(manager,0x48))
             lead=reinterpret_cast<uintptr_t>(getLeading(reinterpret_cast<void*>(manager),nullptr));
@@ -162,7 +162,7 @@ void update(void* instance,float delta,float unscaled,const void* method) {
             try { execute(command);acknowledge(command,true,"Applied."); }
             catch(const std::exception& error) {acknowledge(command,false,error.what());}
         }
-        clock(read<uintptr_t>(current+0x80),live() && (mask.load()&(1<<5)));
+        clock(read<uintptr_t>(current+build->clockOffset),live() && (mask.load()&(1<<5)));
     }
     originalUpdate(instance,delta,unscaled,method);
 }

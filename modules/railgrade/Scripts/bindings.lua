@@ -1,4 +1,4 @@
--- Steam 27142092, UE 5.8.3. Only reflected properties and game functions are used.
+-- Steam 27809419 and 27142092, UE 5.8.3. Only reflected properties and game functions are used.
 local M, Trainer = {}, {}
 Trainer.__index = Trainer
 local function invoke(obj, name, ...) return obj[name](obj, ...) end

@@ -1,7 +1,7 @@
 using System.Reflection;
 using MelonLoader;
 
-[assembly: MelonInfo(typeof(LaundryTrainer.TrainerMod), "Laundry Trainer", "0.3.0", "Happy Cheats")]
+[assembly: MelonInfo(typeof(LaundryTrainer.TrainerMod), "Laundry Trainer", "0.3.1", "Happy Cheats")]
 // Game identity is also checked by executable name and both build fingerprints.
 [assembly: MelonGame(null, null)]
 
@@ -46,7 +46,7 @@ public sealed class TrainerMod : MelonMod
         catch (Exception error) { LoggerInstance.Warning("Launcher bridge unavailable: " + Describe(error)); }
         try
         {
-            SupportedBuild.Verify(Path.GetDirectoryName(Environment.ProcessPath)!);
+            CompatibilityProfile.Current.Verify(Path.GetDirectoryName(Environment.ProcessPath)!);
             var gameAssembly = Assembly.Load("Assembly-CSharp");
             _game = new GameBindings(gameAssembly);
             try { _wash = new WashSpeed(gameAssembly, Report) { Multiplier = ValidMultiplier(_washMultiplier.Value) }; }

@@ -1,6 +1,6 @@
 #requires -Version 7.0
 [CmdletBinding()]
-param([string]$Python)
+param([string]$Python, [string]$GameDirectory)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (!$Python) {
@@ -13,16 +13,34 @@ if ($LASTEXITCODE -ne 0) { throw 'RAILGRADE Lua test suite failed.' }
 $package = Join-Path $root 'payload/railgrade'
 $manifest = Get-Content -LiteralPath (Join-Path $package 'package.json') -Raw | ConvertFrom-Json
 $module = Get-Content -LiteralPath (Join-Path $root 'src/HappyCheats.Core/RailgradeModule.cs') -Raw
-if ($manifest.schema_version -ne 1 -or $manifest.game_id -cne 'railgrade' -or $manifest.version -cne '1.0.0' -or
+$builds = $manifest.supported_builds
+if ($manifest.schema_version -ne 2 -or $manifest.game_id -cne 'railgrade' -or $manifest.version -cne '1.0.0' -or
     $manifest.app_id -isnot [string] -or $manifest.app_id -cne '1355090' -or
-    $manifest.steam_build -isnot [string] -or $manifest.steam_build -notmatch '^[1-9][0-9]*$' -or
-    $manifest.executable_sha256 -notmatch '^[0-9a-f]{64}$' -or $manifest.executable_sha256 -match '^0+$' -or
-    $module -notmatch ('\bconst\s+string\s+SupportedSteamBuild\s*=\s*"' + $manifest.steam_build + '"\s*;') -or
-    $module -notmatch ('\bconst\s+string\s+SupportedExecutableHash\s*=\s*"' + $manifest.executable_sha256 + '"\s*;')) {
-    throw 'RAILGRADE manifest identity or supported Steam build differs from the module.'
+    $builds -isnot [array] -or $builds.Count -ne 2 -or $builds[0].steam_build -eq $builds[1].steam_build -or
+    $builds[0].executable_sha256 -eq $builds[1].executable_sha256) {
+    throw 'Invalid RAILGRADE manifest identity or Steam build list.'
+}
+foreach ($index in 0,1) {
+    $prefix = @('Supported','Previous')[$index]
+    $entry = $builds[$index]
+    if ($entry.steam_build -isnot [string] -or $entry.steam_build -notmatch '^[1-9][0-9]*$' -or
+        $entry.executable_sha256 -notmatch '^[0-9a-f]{64}$' -or $entry.executable_sha256 -match '^0+$' -or
+        $module -notmatch ('\bconst\s+string\s+' + $prefix + 'SteamBuild\s*=\s*"' + $entry.steam_build + '"\s*;') -or
+        $module -notmatch ('\bconst\s+string\s+' + $prefix + 'ExecutableHash\s*=\s*"' + $entry.executable_sha256 + '"\s*;')) {
+        throw "The $prefix RAILGRADE Steam build differs from the module."
+    }
 }
 
 $bin = 'Railgrade/Binaries/Win64'
+if ($GameDirectory) {
+    $exe = Get-Item -LiteralPath (Join-Path $GameDirectory "$bin/Railgrade-Win64-Shipping.exe")
+    $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash
+    $profile = $builds | Where-Object executable_sha256 -EQ $hash
+    if (!$profile -or $exe.VersionInfo.FileVersionRaw -ne [version]'5.8.3.0') {
+        throw 'RAILGRADE executable or engine version needs inspection.'
+    }
+    Write-Host "Verified installed RAILGRADE executable for Steam build $($profile.steam_build) (UE 5.8.3)."
+}
 $mod = "$bin/ue4ss/Mods/HappyCheatsRailgrade"
 $runtime = @(
     "$bin/dwmapi.dll", "$bin/ue4ss/UE4SS.dll", "$bin/ue4ss/UE4SS-settings.ini", "$bin/ue4ss/Mods/mods.txt",

@@ -1,0 +1,7 @@
+Survival Log 1.0.4
+
+Adds Steam build 27783103. The trainer locates the player, clock, skill XP and survival points using the layout for the detected build. Builds 27500070 and 26615062 keep their previous layouts.
+
+Close Survival Log and choose Library → Update beside Sort. When you next play, load a character and choose Connect trainer (F8). Installation never starts or connects to the game.
+
+Offline checks covered all 11 game methods, the three supported layouts, rejection of mismatched files and installation safeguards. Live gameplay remains untested.
