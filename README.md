@@ -4,9 +4,9 @@ A Windows trainer library with 23 bundled games, English / 中文, and one share
 
 **[Download HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [Latest release](https://github.com/flazedude/happycheats/releases/latest) · [Changelog](CHANGELOG.md) · [中文说明](README.zh-CN.md)
 
-## Latest version · 0.3.83
+## Latest version · 0.3.84
 
-HappyCheats checks installations less often during play across all 23 trainers. Seven trainers also reduce repeated searches, reads or temporary allocations. The complete download includes Black Myth: Wukong 1.0.1. [Full release notes](docs/releases/0.3.83.en.txt)
+Close the affected games and choose **Library → Update → Update All** to update existing trainers in one pass. If an update fails, the others continue. Check the log and retry the remaining updates. New trainers still require **Add trainer**. [Full release notes](docs/releases/0.3.84.en.txt)
 
 **JACK-NAS is the first download source** for client and trainer updates. HappyCheats checks all official sources in parallel and chooses the newest verified version. If the NAS is offline or lacks that package, it tries JACK-PC, GPD-PC, then GitHub. [How update sources work](docs/lan-updates.md)
 
@@ -70,7 +70,7 @@ Compatibility and available controls depend on the game build. Some trainers are
 | [Nomad Drive](docs/nomad-drive.md) | [Survival Log](docs/survival-log.md) | [Builder Simulator](docs/builder-simulator.md) |
 | [Dearbnb](docs/dearbnb.md) | [RAILGRADE](docs/railgrade.md) | |
 
-The complete client also includes [Livin' the Cream 1.0.5](docs/cheats/livin-cream/1.0.5.en.txt) for Steam builds 27453098 and 26664226, and [Survival Log 1.0.3](docs/cheats/survival-log/1.0.3.en.txt) for 27500070 and 26615062.
+The complete client also includes [Livin' the Cream 1.0.6](docs/cheats/livin-cream/1.0.6.en.txt) for Steam builds 27453098 and 26664226, and [Survival Log 1.0.4](docs/cheats/survival-log/1.0.4.en.txt) for 27783103, 27500070 and 26615062.
 
 Use the supported single-player/offline modes described in each guide. Progression and resource changes may be saved by the game; turning a cheat off does not undo earlier changes.
 

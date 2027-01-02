@@ -1,0 +1,7 @@
+HappyCheats 0.3.84 — Update All
+
+Close the affected games, then choose Library → Update → Update All. HappyCheats downloads, verifies and installs each update in order, including unfinished updates. New trainers still require Add trainer.
+
+The progress area shows the current game and its position in the list. If a game is running or setup fails, HappyCheats records the reason and continues with the next game. Check the update log, fix the issue and choose Update All again to retry only the remaining updates.
+
+Offline tests covered both languages, mixed results, retries, repeated clicks and cancellation. No games were launched during testing.

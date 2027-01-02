@@ -26,6 +26,7 @@ internal static class CheatUpdateUiChecks
         Check(update.IsEnabled && Grid.GetColumn(update)==3 && update.ActualHeight>=44,"Library update button is missing, disabled or not beside Sort");
         CheckWarnings(main, update, Check, artifacts);
         CheckFiltering(main, Check);
+        CheckUpdateAll(main, Check, artifacts);
         CheckBadge(main, update, Check, artifacts);
         CheckNewTrainers(main, Check);
         main.SetLanguage("en",false);
@@ -105,6 +106,15 @@ internal static class CheatUpdateUiChecks
             File.Delete(Path.Combine(gameRoot,"simulate-install-error"));
             repair=window.InstallAsync(window.Rows.Single()); Pump(()=>repair.IsCompleted);
             Check(window.Error.Length==0 && window.Rows.Count==0,"Update retry did not finish installation or clear the row");
+            window.FocusGame(null);
+            File.WriteAllText(Path.Combine(gameRoot,"simulate-install-error"),"");
+            repair=window.InstallAsync(row); Pump(()=>repair.IsCompleted);
+            File.Delete(Path.Combine(gameRoot,"simulate-install-error"));
+            File.Delete(installedFile);
+            var batch=window.UpdateAllAsync(); Pump(()=>batch.IsCompleted);
+            Check(window.Error.Length==0 && window.Rows.Count==0 && File.ReadAllText(installedFile)=="synthetic payload",
+                "Update All did not finish setup through the game's installer");
+            window.FocusGame("future-game");
             var recheck=window.CheckAsync(); Pump(()=>recheck.IsCompleted);
             Check((window.Status.Contains("No new trainers") || window.Status.Contains("暂无新修改器")) && window.Rows.Count == 0, "current game wrongly claimed a newer trainer");
             var module=fixture.Store.Load([],new Dictionary<string,string>(),version,e=>throw new Exception(e)).Single();
@@ -276,6 +286,8 @@ internal static class CheatUpdateUiChecks
             check(window.Rows.Single().PendingSetup && !window.Rows.Single().IsUpdate, "unfinished downloaded update could not be retried");
             game.LoadedCheatVersion = "1.0.0"; window.FocusGame(null);
             check(window.Rows.Count == 0, "completed downloaded update stayed listed");
+            task = window.UpdateAllAsync(); Pump(() => task.IsCompleted);
+            check(window.Error.Length == 0 && window.Status.Length > 0 && !window.IsWorking, "empty Update All did not finish cleanly");
             foreach (var language in new[] { "en", "zh" })
             {
                 main.SetLanguage(language, false);
@@ -284,6 +296,97 @@ internal static class CheatUpdateUiChecks
             }
         }
         finally { window.Close(); SynchronizationContext.SetSynchronizationContext(context); }
+    }
+
+    private static void CheckUpdateAll(MainWindow main, Action<bool, string> check, string? artifacts)
+    {
+        using var fixture = new CheatFixture();
+        using var http = new HttpClient(new Handler(fixture, Task.CompletedTask));
+        using var lifetime = new CancellationTokenSource();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = new List<string>();
+        var checks = 0;
+        CheatRelease Entry(string id, string name) => fixture.Release with
+        {
+            Id = id, Name = name, PackageUrl = fixture.Release.PackageUrl.Replace("future-game", id)
+        };
+        var second = Entry("voyage", "Voyage");
+        var proof = CheatSigning.Sign(new CheatCatalog { Revision = 1, Games = [second, Entry("new-game", "New Game"), fixture.Release] },
+            fixture.Key.ExportPkcs8PrivateKeyPem());
+        var catalog = CheatSigning.Verify(proof, fixture.Configuration.PublicKeyPem, fixture.Configuration.Channel);
+        File.WriteAllText(Path.Combine(fixture.Root, "FutureGame.exe"), "fixture");
+        GameItem Existing(CheatRelease release)
+        {
+            var module = new WorkflowGame(fixture.Root, release.Id, release.Name);
+            return new GameItem(module) { Installation = module.DiscoverAsync().Result, LoadedCheatVersion = "0.9.0" };
+        }
+        var games = new[] { Existing(fixture.Release), Existing(second) };
+        var bundled = games.ToDictionary(game => game.Id, _ => "0.9.0");
+        var cancel = false;
+        var window = new CheatUpdateWindow(fixture.Configuration, fixture.Store, bundled, () => games, null, false,
+            async (release, download, progress) =>
+            {
+                calls.Add(release.Id);
+                progress("Checking game files");
+                await gate.Task;
+                var game = games.Single(g => g.Id == release.Id);
+                if (cancel) lifetime.Cancel();
+                else if (release.Id == fixture.Release.Id)
+                {
+                    await download();
+                    game.DownloadedCheatVersion = release.Version;
+                    if (calls.Count == 1) throw new IOException("Synthetic setup failed");
+                }
+                game.LoadedCheatVersion = release.Version;
+                return $"{release.Name} installed";
+            }, lifetime.Token, http, () => { checks++; return Task.FromResult(new CheatUpdateCheck(catalog, proof, [])); })
+            { ShowActivated = false, ShowInTaskbar = false, Owner = main, WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = -32000 };
+        var context = SynchronizationContext.Current;
+        var language = Localization.Language;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(main.Dispatcher));
+            window.Show();
+            var button = (Button)window.FindName("UpdateAllButton");
+            window.FocusGame(second.Id); window.UpdateLayout();
+            check(button.Visibility == Visibility.Collapsed, "focused view exposed Update All");
+            window.FocusGame(null);
+            foreach (var lang in new[] { "zh", "en" })
+            {
+                main.SetLanguage(lang, false); window.RefreshLanguage();
+                var scan = window.CheckAsync(); Pump(() => scan.IsCompleted); window.UpdateLayout();
+                check(window.Rows.Count == 3, "batch fixture missing trainers: " + window.Error);
+                check(button.IsVisible && button.IsEnabled && button.ActualHeight >= 44 && Equals(button.Content, lang == "en" ? "Update All" : "全部更新"),
+                    "Update All is missing, too small or not localized");
+                if (artifacts != null) Capture(window, artifacts, $"update-all-{lang}.png");
+            }
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            check(window.IsWorking && button.IsEnabled && window.Status.Contains("1/2") && window.Status.Contains(fixture.Release.Name),
+                "Update All did not show current trainer and progress");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            check(window.Error.Length > 0 && calls.SequenceEqual([fixture.Release.Id]), "overlapping updates or silent busy click");
+            gate.SetResult(); Pump(() => !window.IsWorking);
+            check(calls.SequenceEqual([fixture.Release.Id, second.Id]) && window.Error.Contains("Synthetic setup failed")
+                && window.ActivityLog.Contains("Synthetic setup failed") && window.Status.Contains("1/2")
+                && window.ActivityLog.Contains(window.Status), "partial failure lost its error, summary or subsequent update");
+            check(window.Rows.Count == 2 && window.Rows.Single(r => r.Id == fixture.Release.Id) is { PendingSetup: true, IsUpdate: false },
+                "failed setup was not left retryable");
+            var task = window.UpdateAllAsync(); Pump(() => task.IsCompleted);
+            check(calls.Count == 3 && calls.Last() == fixture.Release.Id && window.Error.Length == 0 && window.Rows.Single().NewTrainer,
+                "Update All did not retry only the unfinished setup: " + window.Error);
+            task = window.UpdateAllAsync(); Pump(() => task.IsCompleted);
+            check(calls.Count == 3 && checks == 2 && window.Rows.Single().NewTrainer, "Update All added an unrequested trainer or rechecked the catalog");
+
+            foreach (var game in games) game.LoadedCheatVersion = "0.9.0";
+            window.FocusGame(null); cancel = true;
+            task = window.UpdateAllAsync(); Pump(() => task.IsCompleted);
+            check(calls.Count == 4 && lifetime.IsCancellationRequested && !window.IsWorking, "shutdown did not stop the batch between trainers");
+        }
+        finally
+        {
+            lifetime.Cancel(); gate.TrySetResult(); window.Close(); main.SetLanguage(language, false);
+            SynchronizationContext.SetSynchronizationContext(context);
+        }
     }
 
     private static CheatCatalog VerifiedCatalog(CheatFixture fixture) =>
@@ -532,10 +635,10 @@ internal static class CheatUpdateUiChecks
             return await base.ReadAsync(buffer[..(int)Math.Min(buffer.Length, Math.Max(1,Length/2))],token);
         }
     }
-    private sealed class WorkflowGame(string directory):IGameModule
+    private sealed class WorkflowGame(string directory, string id = "future-game", string name = "Future Game"):IGameModule
     {
         public IReadOnlyList<string> GameExecutables => ["FutureGame.exe"];
-        public GameDefinition Definition=>new("future-game","Future Game","","","FG","",[]);
+        public GameDefinition Definition=>new(id,name,"","","FG","",[]);
         public Task<GameInstallation> DiscoverAsync(string? path=null)=>Task.FromResult(new GameInstallation(directory,"synthetic",true,false,false,true,"Synthetic fixture"));
         public Task InstallAsync(GameInstallation installation,IProgress<string>? progress=null)=>Task.CompletedTask;
         public Task RemoveAsync(GameInstallation installation,IProgress<string>? progress=null)=>Task.CompletedTask;

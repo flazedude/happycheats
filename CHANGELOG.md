@@ -2,6 +2,14 @@
 
 **[Download the latest release / 下载最新版本](https://github.com/flazedude/happycheats/releases/latest)** · [Home](README.md) · [中文首页](README.zh-CN.md)
 
+## Latest client · 0.3.84
+
+**Library → Update → Update All** installs updates for existing trainers one at a time. If one fails, the others continue. Check the log and retry the remaining updates. New trainers still require **Add trainer**.
+
+选择**游戏库 → 更新 → 全部更新**即可逐个更新已有修改器。某款更新失败时，其他更新会继续。请查看日志并重试剩余的更新。新修改器仍需单独点击**添加修改器**。
+
+[English](docs/releases/0.3.84.en.txt) · [中文](docs/releases/0.3.84.zh.txt)
+
 ## Trainer updates · 2027-01-02 · 修改器更新
 
 Close the affected game and choose **Library → Update**. Each trainer keeps its earlier Steam builds. The client stays at 0.3.83.
@@ -14,7 +22,7 @@ Close the affected game and choose **Library → Update**. Each trainer keeps it
 | Laundry Store Simulator / 洗衣店模拟器 1.0.2 | 27607359 | [English](docs/cheats/laundry/1.0.2.en.txt) · [中文](docs/cheats/laundry/1.0.2.zh.txt) |
 | Survival Log / 生存日志 1.0.4 | 27783103 | [English](docs/cheats/survival-log/1.0.4.en.txt) · [中文](docs/cheats/survival-log/1.0.4.zh.txt) |
 
-## Latest client · 0.3.83
+## 0.3.83
 
 The client reduces background installation checks and skips unchanged controls across all 23 games. Seven trainers reduce work during play. This bundle also includes Black Myth: Wukong 1.0.1.
 

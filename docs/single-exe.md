@@ -1,5 +1,7 @@
 # Single-EXE distribution
 
+Release **0.3.84** adds **Update All** to the Cheat updates window. Both complete downloads include all 23 trainers. See the [release notes](releases/0.3.84.en.txt).
+
 Release **0.3.83** reduces repeated installation checks and UI updates for all 23 trainers. Both downloads include seven updated trainers and Black Myth: Wukong 1.0.1. See the [release notes](releases/0.3.83.en.txt).
 
 Release **0.3.82** refreshes **Library → Installed** when you install or move games in Steam, even before trainer setup. Both complete downloads bundle 23 trainers, including [Elden Ring 1.0.6](cheats/elden-ring/1.0.6.en.txt). See the [release notes](releases/0.3.82.en.txt).
@@ -36,7 +38,7 @@ Release **0.3.66** adds red per-game sidebar warnings and a focused trainer upda
 
 Release **0.3.65** introduces [independent cheat updates](individual-cheat-updates.md). Install this complete client upgrade once. Thereafter, compatible per-game fixes and newly added games download through **Update** beside Library Sort without replacing this EXE or changing its client version. Client Updates remains separate. Validation is offline/synthetic; see [release notes](releases/0.3.65.en.txt).
 
-Give users **`dist/HappyCheats-0.3.82-win-x64-single-exe.zip`**. Extract **`HappyCheats.exe`** from the ZIP, then run it. The ZIP contains only that executable, and its SHA-256 checksum is provided separately. The raw **`dist/HappyCheats.exe`** is also available for direct distribution.
+Give users **`dist/HappyCheats-0.3.84-win-x64-single-exe.zip`**. Extract **`HappyCheats.exe`** from the ZIP, then run it. The ZIP contains only that executable, and its SHA-256 checksum is provided separately. The raw **`dist/HappyCheats.exe`** is also available for direct distribution.
 
 This self-contained Windows x64 file bundles the client, all 23 trainer payloads, updater, runtime files and documentation. Stardew's payload includes the official SMAPI 4.5.2 installer, corresponding source and redistribution notices. It can be copied to another folder or PC by itself. The launcher does not require a separate .NET installation, installation wizard or administrator permission.
 
@@ -109,7 +111,7 @@ The original EXE is not rewritten by a server update. Copying it to a new PC, or
 Build all release artifacts with the Windows .NET 8 SDK and the existing game-specific build prerequisites:
 
 ```powershell
-.\scripts\Build.ps1 -Version 0.3.82 -Zip -SingleExe
+.\scripts\Build.ps1 -Version 0.3.84 -Zip -SingleExe
 ```
 
 To package the existing release folder without rebuilding its trainers:
@@ -118,7 +120,7 @@ To package the existing release folder without rebuilding its trainers:
 .\scripts\Build-SingleExe.ps1 -PackageDirectory .\dist\HappyCheats -Zip
 ```
 
-The default input is `dist/HappyCheats/` and the executable output is `dist/HappyCheats.exe`. Adding `-Zip` also writes `dist/HappyCheats-<version>-win-x64-single-exe.zip` and its separate SHA-256 checksum. The version is derived from the client in the input package, so wrapping an older package retains its version. Keep the complete self-contained input folder when building. Wrapping an individual executable would leave out required payloads and runtimes. The current client, wrapper and updater release version is **0.3.82**. See [the bundled versions](../modules/cheat-versions.json) for the 23 independent trainer packages.
+The default input is `dist/HappyCheats/` and the executable output is `dist/HappyCheats.exe`. Adding `-Zip` also writes `dist/HappyCheats-<version>-win-x64-single-exe.zip` and its separate SHA-256 checksum. The version is derived from the client in the input package, so wrapping an older package retains its version. Keep the complete self-contained input folder when building. Wrapping an individual executable would leave out required payloads and runtimes. The current client, wrapper and updater release version is **0.3.84**. See [the bundled versions](../modules/cheat-versions.json) for the 23 independent trainer packages.
 
 The client and standalone wrapper use the metallic-blue gamepad and wrench icon, with 16–256-pixel sizes for normal and high-DPI displays. SMAPI's installer and notices are embedded along with the rest of the Stardew payload; users do not need a second download or a neighboring SMAPI folder.
 

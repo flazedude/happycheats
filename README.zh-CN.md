@@ -4,9 +4,9 @@ Windows 游戏修改器合集，内置 23 款游戏的修改器，支持中英�
 
 **[下载 HappyCheats.exe](https://github.com/flazedude/happycheats/releases/latest/download/HappyCheats.exe)** · [最新发行版](https://github.com/flazedude/happycheats/releases/latest) · [更新日志](CHANGELOG.md) · [English](README.md)
 
-## 最新版本 · 0.3.83
+## 最新版本 · 0.3.84
 
-全部 23 款修改器在游戏期间都会降低安装检查频率。其中 7 款还减少了重复搜索、读取或临时内存分配。完整版内置《黑神话：悟空》1.0.1。[完整更新说明](docs/releases/0.3.83.zh.txt)
+关闭相关游戏后，选择**游戏库 → 更新 → 全部更新**，即可逐个更新已有的修改器。某款更新失败时，其他更新会继续。查看日志并解决问题后，即可重试剩余的更新。新修改器仍需单独点击**添加修改器**。[完整更新说明](docs/releases/0.3.84.zh.txt)
 
 **客户端和修改器更新均优先从 JACK-NAS 下载。** HappyCheats 会同时检查各个官方更新源，选择通过验证的最新版本。如果 NAS 离线或尚未同步所需的更新包，客户端会依次尝试 JACK-PC、GPD-PC 和 GitHub。[更新源说明](docs/lan-updates.md)
 
@@ -70,7 +70,7 @@ Windows 游戏修改器合集，内置 23 款游戏的修改器，支持中英�
 | [Nomad Drive](docs/nomad-drive.md) | [生存日志](docs/survival-log.md) | [Builder Simulator](docs/builder-simulator.md) |
 | [Dearbnb](docs/dearbnb.md) | [RAILGRADE](docs/railgrade.md#中文说明) | |
 
-完整客户端还内置了[甜蜜冰淇淋 1.0.5](docs/cheats/livin-cream/1.0.5.zh.txt)（支持 Steam 版本 27453098 和 26664226）及[生存日志 1.0.3](docs/cheats/survival-log/1.0.3.zh.txt)（支持 27500070 和 26615062）。
+完整客户端还内置了[甜蜜冰淇淋 1.0.6](docs/cheats/livin-cream/1.0.6.zh.txt)（支持 Steam 版本 27453098 和 26664226）及[生存日志 1.0.4](docs/cheats/survival-log/1.0.4.zh.txt)（支持 27783103、27500070 和 26615062）。
 
 请使用各游戏说明中支持的单人 / 离线模式。资源和进度改动可能被游戏保存；关闭功能不会撤销之前的改动。
 

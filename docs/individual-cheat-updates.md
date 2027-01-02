@@ -6,6 +6,10 @@ HappyCheats **0.3.65** introduces independently versioned game packages. This is
 
 ## Using the client
 
+From **0.3.84**, close the affected games and choose **Library → Update → Update All / 全部更新**. The button beside **Check for updates** processes the listed updates and unfinished installations for existing trainers in order. New trainers still require **Add trainer**. The single-game warning view keeps its individual action.
+
+Progress shows the current game and its position in the list. If a game is running or an installation fails, the remaining updates continue. Check **Update log / 更新日志** for the reason, fix the issue and choose **Update All** again or retry one game. Completed updates leave the list.
+
 From **0.3.81**, look for the red number on **Update / 更新** beside **Z–A**. It counts new trainers missing from the Library, even if their games have yet to be detected, plus newer trainer versions for installed games. HappyCheats checks the signed catalog at startup, every 30 minutes and when you open **Update** or select **Check for updates**.
 
 Opening the list leaves the count intact. Each verified addition or update reduces the count, and the number disappears at zero. If a downloaded trainer still needs setup, **Finish update / 完成更新** remains available without adding to the count.

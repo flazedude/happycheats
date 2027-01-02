@@ -32,7 +32,7 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
     private readonly Stopwatch _elapsed = new();
     private readonly DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly Queue<string> _log = new();
-    private string _stage = "";
+    private string _stage = "", _batchPrefix = "";
     private long _received, _total;
     private int _operation;
     private bool _checking, _determinate;
@@ -50,10 +50,14 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
     public string WindowTitle => Localization.Choose("Cheat updates", "修改器更新")
         + (_gameId == null ? "" : " · " + _names.GetValueOrDefault(_gameId, _gameId));
     public string FocusReason => _focusReason;
-    public string Introduction => Localization.Choose("Add new trainers from the signed catalog, or update trainers for installed games. Close the affected game first. HappyCheats downloads, verifies and installs the trainer, then adds it to Library.",
-        "从签名目录添加新修改器，或更新已安装游戏的修改器。请先关闭相关游戏。HappyCheats 会下载、验证并安装修改器，再将其加入游戏库。");
+    public string Introduction => _gameId == null
+        ? Localization.Choose("Close the affected games first. Update All installs updates for trainers in your Library. Use Add trainer for new games.",
+            "请先关闭相关游戏。“全部更新”会逐个更新游戏库中已有的修改器。如需添加新修改器，请点击“添加修改器”。")
+        : Localization.Choose("Close the game first. HappyCheats downloads, verifies and installs the trainer.", "请先关闭游戏。HappyCheats 会下载、验证并安装修改器。");
     public string CheckLabel => _gameId == null ? Localization.Choose("Check for updates", "检查更新")
         : Localization.Choose("Check this game", "检查此游戏更新");
+    public string UpdateAllLabel => Localization.Choose("Update All", "全部更新");
+    public Visibility UpdateAllVisibility => _gameId == null ? Visibility.Visible : Visibility.Collapsed;
     public string Status => _status;
     public string Error => _error;
 
@@ -105,13 +109,13 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
     {
         _checking = true;
         RequireConfigured();
-        SetStage(Localization.Choose("Checking signed cheat catalogs on both LAN hosts and GitHub…", "正在检查两台局域网主机及 GitHub 上的签名修改器目录……"));
+        SetStage(Localization.Choose("Checking signed trainer catalogs on the LAN and GitHub…", "正在检查局域网和 GitHub 上的签名修改器目录……"));
         _check = _checkForUpdates != null ? await _checkForUpdates() : await _client!.CheckAsync(_store!.Root, _lifetime);
         Populate();
         var count = Rows.Count;
         _status = count == 0 ? Localization.Choose("No new trainers or trainer updates available. For trainer setup or repair, use Install / update on the game's Library page.",
                 "暂无新修改器或修改器更新。如需安装或修复，请在该游戏的游戏库页面点击“安装 / 更新”。")
-            : Localization.Choose($"{count} trainers available to add, update or finish installing. Choose a game below.", $"有 {count} 款修改器可添加、更新或继续安装。请在下方选择游戏。");
+            : Localization.Choose($"{count} trainers available to add, update or finish installing.", $"有 {count} 款修改器可添加、更新或继续安装。");
         AppendLog(_status);
     });
 
@@ -120,6 +124,48 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
         if (_isolated) throw new IOException(Localization.Choose("Cheat downloads are unavailable in this isolated preview. Open the published client to update.", "隔离预览不提供修改器下载，请打开发布客户端进行更新。"));
         if (_client == null || _store == null) throw new IOException(Localization.Choose("Cheat updates require the official trusted update configuration. Use the complete official client or restore its update settings.", "修改器更新需要官方受信任的更新配置。请使用完整官方客户端或恢复其更新设置。"));
     }
+
+    internal Task UpdateAllAsync() => OperateAsync(async () =>
+    {
+        RequireConfigured();
+        if (_gameId != null || _check == null)
+            throw new IOException(Localization.Choose("Open Update from Library and check for updates first.", "请先从游戏库打开“更新”并检查更新。"));
+
+        // Each installation rebuilds Rows. Snapshot the displayed updates and leave additions opt-in.
+        var updates = Rows.Where(row => !row.NewTrainer && row.InstalledVersion != null && (row.IsUpdate || row.PendingSetup)).ToArray();
+        if (updates.Length == 0)
+        {
+            SetStage(Localization.Choose("No updates are available for trainers in your Library.", "游戏库中已有的修改器暂无可用更新。"));
+            return;
+        }
+
+        int failed = 0;
+        string? firstError = null;
+        for (var i = 0; i < updates.Length; i++)
+        {
+            _lifetime.ThrowIfCancellationRequested();
+            var row = updates[i];
+            ++_operation; // Ignore queued progress from the previous game.
+            _received = _total = 0;
+            _error = "";
+            SetStage($"{i + 1}/{updates.Length} · {row.Name}");
+            _batchPrefix = _status + " · ";
+            try { await InstallCoreAsync(row); }
+            catch (Exception error) when (!_lifetime.IsCancellationRequested)
+            {
+                Report(error, row.Name);
+                firstError ??= _error;
+                failed++;
+            }
+            finally { _batchPrefix = ""; }
+        }
+        _lifetime.ThrowIfCancellationRequested();
+        _error = firstError ?? "";
+        SetStage(failed == 0
+            ? Localization.Choose($"All trainer updates completed ({updates.Length}/{updates.Length}).", $"修改器已全部更新（{updates.Length}/{updates.Length}）。")
+            : Localization.Choose($"Updated {updates.Length - failed}/{updates.Length}. Check the log for failures, then retry the remaining updates.",
+                $"已更新 {updates.Length - failed}/{updates.Length}。请查看更新日志，解决问题后重试剩余更新。"));
+    });
 
     internal Task InstallAsync(CheatUpdateRow row) => OperateAsync(async () =>
     {
@@ -131,7 +177,14 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
             Populate();
             row = Rows.SingleOrDefault(x => x.Id == row.Id) ?? throw new IOException(Localization.Choose("No trainer update is available for this installed game. Check again or use its Library setup action.", "此已安装游戏暂无修改器更新，请重新检查或使用游戏库中的安装操作。"));
         }
+        await InstallCoreAsync(row);
+    });
+
+    private async Task InstallCoreAsync(CheatUpdateRow row)
+    {
         var existing = _games().SingleOrDefault(game => game.Id == row.Id);
+        if (existing == null && !row.NewTrainer)
+            throw new IOException(Localization.Choose("This trainer is no longer in your Library. Check for updates again.", "此修改器已不在游戏库中，请重新检查更新。"));
         if (existing != null && !existing.GameIsInstalled && !row.PendingSetup)
             throw new IOException(Localization.Choose("Game installation not found. Use Find in Steam or Browse folder in Library, then check for updates again.", "未找到游戏安装目录。请在游戏库中点击“在 Steam 中查找”或“浏览目录”，然后重新检查更新。"));
         if (row.Release == null) throw new IOException(Localization.Choose("No trainer package is published for this game yet. Use Install / update in its Library page.", "此游戏尚未发布独立修改器包，请在游戏页面点击“安装 / 更新”。"));
@@ -161,7 +214,7 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
             AppendLog(_status);
         }
         finally { Populate(); PackageInstalled?.Invoke(); }
-    });
+    }
 
     private async Task OperateAsync(Func<Task> action)
     {
@@ -171,8 +224,8 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
             return;
         }
         _busy = true; _checking = false; _error = ""; _determinate = false; _received = _total = 0; _downloadBucket = -1;
-        var operation = ++_operation;
-        void Activity(CheatUpdateActivity activity) => DispatchActivity(activity, operation);
+        ++_operation;
+        void Activity(CheatUpdateActivity activity) => DispatchActivity(activity, _operation);
         if (_client != null) _client.ActivityChanged += Activity;
         _elapsed.Restart(); _progressTimer.Start(); Refresh();
         try { await action(); }
@@ -193,7 +246,7 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
     private void SetStage(string text, bool downloading = false)
     {
         _determinate = downloading;
-        _status = text;
+        _status = _batchPrefix + text;
         if (_stage != text) { _stage = text; AppendLog(text); }
         Refresh();
     }
@@ -242,7 +295,12 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
         SetStage(text, activity.Stage == CheatUpdateStage.Downloading);
     }
 
-    private void Report(Exception error) { _error = error.Message; AppendLog(Localization.Choose("Error: ", "错误：") + error.Message); ClientErrorLog.Write("cheat-updates", error.Message); Refresh(); }
+    private void Report(Exception error, string? game = null)
+    {
+        _error = game == null ? error.Message : $"{game} · {error.Message}";
+        AppendLog(Localization.Choose("Error: ", "错误：") + _error);
+        ClientErrorLog.Write("cheat-updates", _error);
+    }
     private void CopyLogClicked(object sender, RoutedEventArgs e)
     {
         try { Clipboard.SetText(ActivityLog); }
@@ -253,6 +311,7 @@ public partial class CheatUpdateWindow : Window, INotifyPropertyChanged
         if (sender is TextBox { SelectionLength: 0 } log) log.ScrollToEnd();
     }
     private async void CheckClicked(object sender, RoutedEventArgs e) => await CheckAsync();
+    private async void UpdateAllClicked(object sender, RoutedEventArgs e) => await UpdateAllAsync();
     private async void GameUpdateClicked(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: CheatUpdateRow row })
