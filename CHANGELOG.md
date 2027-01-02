@@ -11,7 +11,7 @@ Close the affected game and choose **Library → Update**. Each trainer keeps it
 | Trainer / 修改器 | New Steam build / 新增构建 | Notes / 说明 |
 | --- | --- | --- |
 | RAILGRADE 1.0.2 | 27809419 | [English](docs/cheats/railgrade/1.0.2.en.txt) · [中文](docs/cheats/railgrade/1.0.2.zh.txt) |
-| Laundry Store Simulator / 洗衣店模拟器 1.0.1 | 27607359 | [English](docs/cheats/laundry/1.0.1.en.txt) · [中文](docs/cheats/laundry/1.0.1.zh.txt) |
+| Laundry Store Simulator / 洗衣店模拟器 1.0.2 | 27607359 | [English](docs/cheats/laundry/1.0.2.en.txt) · [中文](docs/cheats/laundry/1.0.2.zh.txt) |
 | Survival Log / 生存日志 1.0.4 | 27783103 | [English](docs/cheats/survival-log/1.0.4.en.txt) · [中文](docs/cheats/survival-log/1.0.4.zh.txt) |
 
 ## Latest client · 0.3.83

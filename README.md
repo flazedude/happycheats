@@ -17,7 +17,7 @@ If setup reports an unsupported build, close the affected game and choose **Libr
 | Trainer | New Steam build | Also supported |
 | --- | --- | --- |
 | [RAILGRADE 1.0.2](docs/railgrade.md) | 27809419 | 27142092 |
-| [Laundry Store Simulator 1.0.1](modules/laundry/README.md) | 27607359 | 22778860 |
+| [Laundry Store Simulator 1.0.2](modules/laundry/README.md) | 27607359 | 22778860 |
 | [Survival Log 1.0.4](docs/survival-log.md) | 27783103 | 27500070, 26615062 |
 
 ## Dearbnb setup
