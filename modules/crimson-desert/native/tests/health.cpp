@@ -159,6 +159,34 @@ int main() {
     assert(VirtualFree(split,0,MEM_RELEASE));
     Pass("batched manager scan rechecks all live slots, handles owner changes and rejects ambiguity or unreadable batches");
 
+    slots.fill(0); slots[0]=server.owner;
+    manager.Put(0xB8,reinterpret_cast<uintptr_t>(slots.data()));
+    manager.Put(0xC0,std::uint32_t{1});
+    unsigned headers{};
+    assert(ResolvePlayer(classified,[&](PlayerList& list) {
+        if (++headers==2) {
+            slots[0]=0; slots[1]=replacement.owner;
+            manager.Put(0xC0,std::uint32_t{2});
+        }
+        return list.ReadCurrent();
+    }));
+    assert(headers==4 && crimson_logic::SameIdentity(classified,replacement));
+    headers=0;
+    assert(!ResolvePlayer(classified,[&](PlayerList& list) {
+        if (++headers%2==0) manager.Put(0xC0,std::uint32_t{2+headers});
+        return list.ReadCurrent();
+    }));
+    assert(headers==4); // Even a valid candidate cannot survive two changing headers.
+    headers=0;
+    assert(!ResolvePlayer(classified,[&](PlayerList& list) {
+        if (++headers==2) slots[1]=server.owner;
+        return list.ReadCurrent();
+    }));
+    assert(headers==2); // A changed selected slot under a stable header fails immediately.
+    manager.Put(0xC0,std::uint32_t{1});
+    slots[0]=server.owner; slots[1]=0;
+    Pass("a changed list header allows one complete fresh scan without reusing the first result");
+
     Begin();
     // Reproduce the old worker's clear -> fields -> owner publication gap.
     // The live body remains valid, but the real CommitHook skips its refill.
@@ -171,8 +199,9 @@ int main() {
     Pass("old unchanged-owner invalidation deterministically loses an actual health refill");
 
     Begin(); refreshInOriginal=true;
+    const auto stableContext=g_contextGeneration.load();
     for(unsigned i=0;i<32;++i) { Commit(server.stats); Full(server.stats); }
-    assert(refreshes==32 && g_health.load());
+    assert(refreshes==32 && g_health.load() && g_contextGeneration.load()==stableContext);
     Pass("unchanged production refresh publishes neither cache and preserves health refill during commits");
 
     Begin();
@@ -185,6 +214,55 @@ int main() {
     for(const std::uint16_t reference:{std::uint16_t{23},SpiritReference}) { Stat(spirit,reference); Commit(spirit); Full(spirit); }
     Commit(other); assert(Current(other)==0);
     Pass("NPC and disabled or unsupported resources pass through; enabled stamina and spirit still refill");
+
+    Begin(); g_commitReady=true; g_health=false; g_spirit=true;
+    const auto beforeEnable=calls;
+    Stat(server.stats,HealthReference,40); Stat(npc.stats,HealthReference,32);
+    Stat(clientPlayer.stats,HealthReference,28); Stat(spirit,SpiritReference,17);
+    // Live PE4090 mapped reference 25 to Stamina. Below base, its normalized
+    // value was already zero. An equipment row with this ordinal must still fail.
+    bind(25,1000026); Stat(stamina,25,279680);
+    assert(Write(stamina+0x18,std::uint64_t{320000}) && Write(stamina+0x20,std::uint64_t{0}) &&
+        Write(stamina+0x30,std::uint64_t{65000}));
+    assert(SetStatToggle("crimson_health",true) && g_health); Full(server.stats);
+    assert(Current(stamina)==279680 && Current(npc.stats)==32 && Current(clientPlayer.stats)==28);
+    assert(SetStatToggle("crimson_stamina",true) && g_stamina);
+    std::uint64_t normalized{};
+    assert(Current(stamina)==320000 && Read(stamina+0x20,normalized) && normalized==0);
+    RefillOnEnable(crimson_logic::SpiritKey);
+    assert(Current(spirit)==17 && calls==beforeEnable);
+    Commit(stamina,17); assert(Current(stamina)==320000);
+    bind(25,1000019); Stat(stamina,25,18);
+    RefillOnEnable(crimson_logic::StaminaKey); assert(Current(stamina)==18);
+    PinStat(server,stamina,crimson_logic::StaminaKey); assert(Current(stamina)==18);
+    Pass("enable fills only the requested server resource without a commit and follows the resolved PE4090 key");
+
+    Begin(); g_stamina=true;
+    Stat(server.stats,HealthReference,0); Stat(stamina,StaminaReference,0);
+    RefillOnEnable(crimson_logic::HealthKey); RefillOnEnable(crimson_logic::StaminaKey);
+    assert(Current(server.stats)==0 && Current(stamina)==0);
+    Stat(server.stats,HealthReference,Cap+10); RefillOnEnable(crimson_logic::HealthKey);
+    assert(Current(server.stats)==Cap+10 && Read(server.stats+0x20,normalized) && normalized==Cap+10-Base);
+    Commit(server.stats,Cap+12); assert(Current(server.stats)==Cap+12);
+    RefillOnEnable(crimson_logic::StaminaKey); Full(stamina);
+    Stat(stamina,StaminaReference,10); Stat(other,22,21);
+    RefillOnEnable(crimson_logic::StaminaKey); assert(Current(stamina)==10 && Current(other)==21);
+    Stat(other,99);
+    Pass("enable skips a downed player, preserves overfilled values, and refuses duplicate stat keys");
+
+    Begin(); g_health=false;
+    RefillOnEnable(crimson_logic::HealthKey); PinStat(server,server.stats,crimson_logic::HealthKey);
+    assert(Current(server.stats)==Base);
+    g_health=true; g_leaseDeadline=0;
+    RefillOnEnable(crimson_logic::HealthKey); PinStat(server,server.stats,crimson_logic::HealthKey);
+    assert(Current(server.stats)==Base);
+    Begin(); slots[0]=replacement.owner;
+    RefillOnEnable(crimson_logic::HealthKey); assert(Current(server.stats)==Base);
+    slots[0]=server.owner; slots[1]=replacement.owner; manager.Put(0xC0,std::uint32_t{2});
+    RefillOnEnable(crimson_logic::HealthKey); assert(Current(server.stats)==Base);
+    slots[1]=0; manager.Put(0xC0,std::uint32_t{1});
+    RefillOnEnable(crimson_logic::HealthKey); Full(server.stats);
+    Pass("a lost lease, Off, player replacement, or an ambiguous manager prevents an immediate refill");
 
     Begin(); g_stamina=true; g_spirit=true;
     for(const std::uint16_t reference:{0,24,25,26,99,100,128,0xFFFF}) {
@@ -251,10 +329,11 @@ int main() {
     Pass("client anchor, self-user and every client identity field reset controls without republishing the server");
 
     Begin(); ArmAll();
+    const auto beforeLoss=g_contextGeneration.load();
     publication=RefreshIdentityCache(true,true,server,false,Client{});
     assert(!publication.player && publication.client && !g_clientReady && !g_clientOwner && !g_clientSelfUser); Disabled();
     publication=RefreshIdentityCache(true,true,server,false,Client{});
-    assert(!publication.player && !publication.client);
+    assert(!publication.player && !publication.client && g_contextGeneration.load()==beforeLoss+1);
     Begin(); ArmAll();
     publication=RefreshIdentityCache(true,false,Player{},true,client);
     assert(publication.player && !publication.client && !g_owner && !g_playerReady); Disabled();
@@ -269,13 +348,17 @@ int main() {
 
     Begin(); g_leaseDeadline=0;
     Commit(server.stats); assert(Current(server.stats)==0);
-    g_leaseValid=false; ArmAll();
+    const auto beforeExpiry=g_contextGeneration.load();
+    ArmAll();
     publication=RefreshIdentityCache(false,true,server,true,client);
-    assert(!publication.player && !publication.client); Disabled();
+    assert(!publication.player && !publication.client && !g_leaseValid && g_contextGeneration.load()==beforeExpiry+1); Disabled();
+    RefreshIdentityCache(false,true,server,true,client);
+    assert(g_contextGeneration.load()==beforeExpiry+1);
     Commit(server.stats); assert(Current(server.stats)==0);
     Pass("expired or missing lease prevents refill and disables controls despite unchanged identities");
 
-    Begin(); DisableAll(); Commit(server.stats); assert(Current(server.stats)==0);
+    Begin(); const auto beforeOff=g_contextGeneration.load();
+    DisableAll(); Commit(server.stats); assert(Current(server.stats)==0 && g_contextGeneration.load()==beforeOff);
     Pass("explicit disable remains effective with a valid unchanged player");
     assert(VirtualFree(image,0,MEM_RELEASE));
     std::puts("PASS production health/cache fixture; no game accessed");

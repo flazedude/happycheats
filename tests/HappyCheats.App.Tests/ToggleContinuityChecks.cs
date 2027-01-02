@@ -63,6 +63,27 @@ internal static class ToggleContinuityChecks
                 Check(row.StateLabel == Localization.Choose("On · waiting to restore", "已开启 · 等待恢复"), "Pending intent was mislabeled as a confirmed effect");
             }
         }
+        // Crimson Desert can reset and reacquire its player between adjacent
+        // polls. Both snapshots can be ready on the same connected process.
+        var crimson = catalog.Single(x => x.Id == "crimson-desert").Features;
+        var requests = new ToggleContinuity();
+        var active = Status("crimson-session.4") with { Enabled = new Dictionary<string, bool> {
+            ["crimson_health"] = true, ["crimson_stamina"] = true, ["crimson_auto_teleport"] = true
+        } };
+        requests.Observe(crimson, active);
+        var reset = Status("crimson-session.6", unavailable: "crimson_auto_teleport");
+        requests.Observe(crimson, reset);
+        Check(requests.Next(crimson, reset)?.Id == "crimson_health", "Missed player reset lost health");
+        Check(requests.Next(crimson, reset)?.Id == "crimson_stamina", "Missed player reset lost stamina");
+        Check(requests.Next(crimson, reset) == null, "Restored auto teleport before the map was ready");
+        var mapReady = Status(reset.SessionId);
+        requests.Observe(crimson, mapReady);
+        Check(requests.Next(crimson, mapReady)?.Id == "crimson_auto_teleport", "Map readiness did not resume auto teleport");
+        Check(requests.Next(crimson, mapReady) == null, "Repeated manual teleport or retried a pending restore");
+        requests.Observe(crimson, active with { SessionId = reset.SessionId });
+        requests.Observe(crimson, mapReady);
+        Check(requests.Next(crimson, mapReady) == null && !requests.Requested("crimson_health") &&
+            !requests.Requested("crimson_stamina") && !requests.Requested("crimson_auto_teleport"), "Stable native Off was undone");
         Localization.Language = "en";
         var original = main.Selected?.Id;
         var context = SynchronizationContext.Current;

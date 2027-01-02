@@ -1,0 +1,9 @@
+Crimson Desert 1.0.7 — trainer 0.2.14
+
+On Steam build 27471360, F5 and Auto teleport now read the destination accepted by the game. For automatic travel, turn on F9, place a new marker and close the map within 10 seconds. Pins without height keep your current elevation. Landing and terrain clearance are unverified.
+
+Health and stamina now try to refill immediately when enabled. A brief loss of player tracking no longer looks like an intentional Off. After loading, HappyCheats restores requested toggles once the player and controls are available. Manual teleport is never replayed. To cancel pending restoration, use Off or Disable all in HappyCheats.
+
+Close Crimson Desert and choose Update beside Library Sort. After restarting the game, choose Connect trainer. Requires HappyCheats 0.3.69 or later. The client EXE is unchanged.
+
+Read-only checks in the running game confirmed the marker location and resource keys. Both new trainer builds passed offline tests. Live combat, travel and landing with this update remain untested. The older Steam build 26636972 keeps its previous marker lookup.

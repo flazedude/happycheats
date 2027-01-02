@@ -1,10 +1,18 @@
 # Crimson Desert (Steam)
 
-[Package 1.0.6](cheats/crimson-desert/1.0.6.en.txt) groups adjacent player list reads and verifies player identity again at the end of each lookup.
-
-Native trainer **0.2.13**, independent package **1.0.6**, supports Steam app **3321460**. It checks the executable SHA-256 and selects a dedicated DLL for [build 27471360 / 1.0.0.4090](crimson-desert-4090.md) or [build 26636972 / 1.0.0.3663](crimson-desert-3663.md). The builds use different status registry layouts with 48-byte and 24-byte entries respectively. Unknown executables and mismatched trainers are refused. Validation was offline. No game was launched or attached and no save changed.
+Native trainer **0.2.14**, [independent package 1.0.7](cheats/crimson-desert/1.0.7.en.txt), supports Steam app **3321460**. It checks the executable SHA-256 and selects a dedicated DLL for [build 27471360 / 1.0.0.4090](crimson-desert-4090.md) or [build 26636972 / 1.0.0.3663](crimson-desert-3663.md). Unknown executables and mismatched trainers are refused.
 
 Close Crimson Desert and use **Update** beside Library Sort. The current client downloads, verifies, loads and installs this trainer in one operation. The client version and standalone EXE stay unchanged.
+
+## Marker and resource fixes in 1.0.7
+
+On PE4090, F5 reads the accepted destination from the controlled server actor. F9 still listens for a new placement from the client map and waits for that exact destination on the server actor. The trainer checks both owners and cancels pending travel if either changes. PE3663 retains its earlier destination lookup, which has not been verified in a running game.
+
+Enabling health or stamina attempts an immediate refill for the living player, including when HappyCheats restores a toggle after loading. Subsequent matching stat updates still refill the resource. The trainer rechecks ownership and the resource key and leaves higher values alone. When a spawn or despawn changes the character list during a scan, the trainer can discard the result and scan once more. Conflicting or unreadable results still fail.
+
+The trainer reports player resets separately from the process connection. HappyCheats 0.3.69 and later can restore requested toggles even when the player disappears and returns between two status checks. Use **Off** or **Disable all** in HappyCheats to cancel pending restoration while gameplay is unavailable. F5 requests are never restored.
+
+The earlier trainer's status, marker and resource values were inspected read-only during gameplay on PE4090. The new code was tested in isolated fixtures. In-game travel, terrain clearance and combat remain unverified.
 
 ## DLC compatibility
 
@@ -69,7 +77,7 @@ Each placement gets one request. Repeated updates for that request do not create
 
 ## Use
 
-1. Close Crimson Desert. Select the game in HappyCheats and choose **Install / update**.
+1. Close Crimson Desert. Use **Update** beside Library Sort for a newer trainer, or **Install / update** on the game page for initial setup.
 2. Launch the game yourself and load gameplay. Select **Connect trainer** in HappyCheats. Passive Steam scans do not inject a DLL.
 3. Keep this game selected in HappyCheats while using the trainer. All toggles initially start off. F1 toggles health, F2 stamina, F3 one-hit damage, F4 spirit, F5 teleports once, F9 toggles auto teleport, and F10 disables all. In-game hotkeys require Crimson Desert to be the foreground process.
 4. If HappyCheats stops refreshing its session lease for five seconds, all controls switch off. Switch back to Crimson Desert in HappyCheats before enabling them again. Returning to a title screen or changing character invalidates old pointers and requires a fresh player resolution.

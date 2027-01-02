@@ -38,6 +38,10 @@ def source_guards(root, profile='4090'):
     inputs = {native / name: (native / name).read_bytes()
               for name in ('trainer.cpp', 'trainer_logic.h', 'build_guard.h', f'profile_{profile}.h')}
     texts = [uncomment(value.decode('utf-8-sig')) for value in inputs.values()]
+    # The receiver was independently verified only on PE4090. Do not use
+    # those checks to claim coverage of the legacy PE3663 destination field.
+    if profile == '3663':
+        texts[0] = re.sub(r'^#ifndef HC_CRIMSON_PE3663\s*\n[^#]*?^#endif\b', '', texts[0], flags=re.M)
     branch = r'#ifdef HC_CRIMSON_PE3663\s+#include "profile_3663\.h"\s+#else\s+#include "profile_4090\.h"\s+#endif'
     if not re.search(branch, texts[2]):
         raise ValueError('Unrecognized native profile selection')

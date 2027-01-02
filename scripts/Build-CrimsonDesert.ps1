@@ -41,7 +41,7 @@ foreach ($pe in @('4090','3663')) {
     New-Item -ItemType Directory -Force -Path $hcOutput | Out-Null
     Copy-Item -LiteralPath $hcDll -Destination $hcOutput -Force
     $hcNotice = @(
-        'HappyCheats Crimson Desert trainer 0.2.13',
+        'HappyCheats Crimson Desert trainer 0.2.14',
         'Original implementation for HappyCheats with interface research adapted from Trinity.',
         'Trinity source: https://github.com/gugi97/Trinity/tree/e5b3303854e7383cfeb3489e7830995772c52ea9',
         'Game executable and game assets are not redistributed.',
@@ -57,6 +57,6 @@ foreach ($pe in @('4090','3663')) {
     $hcFiles = @('bin64/HappyCheatsCrimsonDesert/HappyCheats.CrimsonDesert.dll','bin64/HappyCheatsCrimsonDesert/ThirdPartyNotices.txt') | ForEach-Object {
         @{ path = $_; sha256 = (Get-FileHash -LiteralPath (Join-Path $profilePayload $_) -Algorithm SHA256).Hash }
     }
-    @{ schemaVersion=1; game='crimson-desert'; version='0.2.13'; executableSha256=$exeHash; files=$hcFiles } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $profilePayload 'package.json') -Encoding utf8NoBOM
+    @{ schemaVersion=1; game='crimson-desert'; version='0.2.14'; executableSha256=$exeHash; files=$hcFiles } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $profilePayload 'package.json') -Encoding utf8NoBOM
     Write-Host "Built Crimson Desert trainer: $hcDll"
 }

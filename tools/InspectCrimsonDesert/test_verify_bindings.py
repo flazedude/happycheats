@@ -32,13 +32,16 @@ class BindingVerifierTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         expected, bindings, inputs = source_guards(root)
         self.assertEqual(set(expected), {'machine', 'timestamp', 'image_size', 'sha256'})
-        self.assertEqual(len(bindings), 27)
+        self.assertEqual(len(bindings), 30)
+        self.assertEqual({name: address for _, name, address, _ in bindings if name.startswith('kDestination')},
+                         {'kDestinationOwnerGuard': 0x30BA91B, 'kDestinationSetGuard': 0x30BA948, 'kDestinationZGuard': 0x30BA975})
         self.assertEqual(expected['sha256'], '0b51531ccd56e3699c6aee3101171ca3379a506ed5857308c35d35fb7859fe1e')
         self.assertEqual((expected['timestamp'], expected['image_size']), (1797490357, 331476992))
         prior, old_bindings, _ = source_guards(root, '3663')
         self.assertEqual(prior['sha256'], '8be67178d9b9a149c361a731051665e0ba4d441e250ae1dfe645bd6e524345c8')
         self.assertEqual((prior['timestamp'], prior['image_size']), (1794494872, 340692992))
-        self.assertEqual(len(old_bindings), len(bindings))
+        self.assertEqual(len(old_bindings), 27)
+        self.assertFalse(any(name.startswith('kDestination') for _, name, _, _ in old_bindings))
         with self.assertRaises(ValueError):
             source_guards(root, 'unknown')
         slots = {name: (rva, target) for _, name, rva, target in bindings if isinstance(target, int)}

@@ -38,3 +38,15 @@ The trainer reads only already cached records. It checks that the registry, tabl
 The [offline verifier](../tools/InspectCrimsonDesert/README.md) matched all 31 PE4090 guards on the installed executable and rejected that same file with the PE3663 profile. PE3663 coverage in this update used prior evidence and synthetic fixtures. Both native variants built. Tests exercised both record layouts, mismatched profiles, changes during lookup, startup rejection, hook relocation, health and teleport behavior in fixtures. Managed tests checked profile selection, ownership, switching builds and refusal to connect a mismatched trainer.
 
 No game was launched or attached and no save was changed. Runtime hooks, combat, travel, landing, DLC behavior and physical controllers remain unverified.
+
+## Follow-up on 2 January 2027 for package 1.0.7
+
+An already-running PE4090 session with the previous trainer showed all five hooks ready. The map sender recorded new placements, but the old destination lookup remained empty and the canceled request had zero position writes. With automatic travel off, a user-placed marker was present at **server actor → navigation +0x258**. The client navigation object had zeros at both +0x1E8 and +0x258. The client movement object and proxy stayed stable during this check.
+
+The receiver at RVA `0x30BA8E0` reads the owner from the request context, checks its type and follows +0x68 → +0x168 to navigation. The set branch at `0x30BA948` copies X/Y to +0x258 and Z to +0x260. The clear branch uses the same fields. Runtime and disk checks cover the navigation chain, set branch and final Z store. The client sender and server destination are checked against their respective owners before use. The executable passed all 34 disk checks. The older executable profile rejected this file as expected.
+
+The old trainer also reported brief player and lease losses during an otherwise unchanged process session. These resets could be missed by the client. The new heartbeat includes a numeric `context_generation` that changes on automatic resets. The process token remains the lease identity. A new On or action command must match both identities. A same-process Off or Disable all can cancel a request across a player change.
+
+In this session, regeneration slot 12 referenced row 25, which resolved to stamina key 1000026. The stamina value was below its base while the normalized field was zero. Both refill paths use the row key. Neither grants permission based on the row number. Fixtures cover this layout, a different row 25 that resolves to equipment, a missed reset, delayed marker acceptance and stale command rejection.
+
+These observations used read-only access to the existing session. The new DLL was tested in fixtures only. No game command, teleport or save edit was performed for validation.

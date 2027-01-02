@@ -33,6 +33,21 @@ inline constexpr std::uintptr_t kLocoRva=0x3B814B0;
 inline constexpr std::uintptr_t kOuterMoveRva=0x3B8AB60;
 inline constexpr std::uintptr_t kMarkerSenderRva=0xD484B0;
 inline constexpr std::uintptr_t kMarkerUiReturnRva=0x102860C;
+// The UI sends through the client. The destination receiver writes the
+// controlled server actor's navigation object (XYZ at +258, +25C, +260).
+inline constexpr bool kServerDestination=true;
+inline constexpr std::uintptr_t kDestinationOffset=0x258;
+inline constexpr std::uintptr_t kDestinationOwnerRva=0x30BA91B;
+inline constexpr std::array<unsigned char,15> kDestinationOwnerGuard{{
+    0x48,0x8B,0x47,0x68,0x48,0x8B,0x98,0x68,0x01,0x00,0x00,0x48,0x8B,0x43,0x08
+}};
+inline constexpr std::uintptr_t kDestinationSetRva=0x30BA948;
+inline constexpr std::array<unsigned char,23> kDestinationSetGuard{{
+    0x80,0x7D,0x00,0x01,0x75,0x11,0xC5,0xFB,0x10,0x06,0xC5,0xFB,0x11,0x83,0x58,0x02,
+    0x00,0x00,0x8B,0x46,0x08,0xEB,0x16
+}};
+inline constexpr std::uintptr_t kDestinationZRva=0x30BA975;
+inline constexpr std::array<unsigned char,6> kDestinationZGuard{{0x89,0x83,0x60,0x02,0x00,0x00}};
 inline constexpr std::uintptr_t kOriginRva=0x7096030;
 inline constexpr std::uintptr_t kSyncProxyRva=0x3E81DA0;
 inline constexpr std::uintptr_t kStatusLookupRva=0x3F1520;

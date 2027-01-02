@@ -64,7 +64,7 @@ void Outer(uintptr_t component,float dt) {
     case Action::NearMotion: entry.x+=0.3f; entry.y+=0.4f; assert(Write(proxyAddress+0x90,entry)); break;
     case Action::FarMotion: entry.x+=2; assert(Write(proxyAddress+0x90,entry)); break;
     case Action::Clear: {
-        assert(Write(navAddress+0x1E8,Position{}));
+        assert(Write(navAddress+kDestinationOffset,Position{}));
         std::lock_guard<std::mutex> lock(g_warpMutex);
         ++g_markerRevision; CancelWarpLocked("fixture marker cleared"); break;
     }
@@ -73,7 +73,7 @@ void Outer(uintptr_t component,float dt) {
     case Action::SwapClient: g_clientOwner=0; break;
     case Action::SwapSelfUser: assert(Write(g_clientService.load()+0x58,uintptr_t{})); break;
     case Action::Replace: {
-        const Position replacement{400,0,500}; assert(Write(navAddress+0x1E8,replacement));
+        const Position replacement{400,0,500}; assert(Write(navAddress+kDestinationOffset,replacement));
         std::string message; assert(ManualTeleport(message)); break;
     }
     case Action::Rebase: {
@@ -98,7 +98,7 @@ void Begin(const Player& server,const Client& client) {
     assert(Write(client.anchor.service+0x58,client.anchor.selfUser));
     syncCalls=0; outerCalls=0; locoCalls=0; writes.clear();
     recurse=false; immediateCorrection=false; action=Action::None;
-    assert(Write(g_game+kOriginRva,Position{}) && Write(proxyAddress+0x90,start) && Write(navAddress+0x1E8,marker));
+    assert(Write(g_game+kOriginRva,Position{}) && Write(proxyAddress+0x90,start) && Write(navAddress+kDestinationOffset,marker));
     std::string result;
     assert(ManualTeleport(result) && result.find("queued")!=std::string::npos);
     assert(syncCalls==0 && g_warpWrites==0 && g_warpObservation==WarpObservation::Queued);
@@ -127,7 +127,7 @@ int main() {
     assert(Write(g_game+crimson_logic::StatusRegistryRva,statusRegistry.address()));
     Body serverBody,clientBody;
     const Player server=serverBody.Build(),player=clientBody.Build();
-    Block root,service,object,component,proxy,nav,npc;
+    Block root,service,object,component,proxy,nav,npc,receiver,otherReceiver;
     const Client client{{root.address(),service.address(),player.owner,clientBody.possessor.address()},player};
     assert(Write(g_game+crimson_logic::ClientRootRva,root.address()));
     root.Put(0x30,service.address()); service.Put(0x50,player.owner);
@@ -136,8 +136,93 @@ int main() {
     clientBody.actor.Put(0x40,object.address()); object.Put(0x140,component.address());
     component.Put(0x2D0,proxy.address()); proxy.Put(0x38,uintptr_t{1234});
     clientBody.actor.Put(0x168,nav.address()); nav.Put(8,player.owner);
-    componentAddress=component.address(); proxyAddress=proxy.address(); navAddress=nav.address();
+    static_assert(kServerDestination && kDestinationOffset==0x258);
+    serverBody.actor.Put(0x168,receiver.address()); receiver.Put(8,server.owner);
+    componentAddress=component.address(); proxyAddress=proxy.address(); navAddress=receiver.address();
     g_syncProxy=Sync; g_originalLoco=Loco; g_originalOuterMove=Outer;
+
+    // On PE4090 the client sender stays valid but neither of its fields is
+    // the accepted destination. Only the matching server nav can confirm it.
+    const Position unrelated{200,0,450};
+    nav.Put(0x1E8,unrelated); nav.Put(0x258,unrelated); receiver.Put(0x1E8,unrelated);
+    Begin(server,client);
+    assert(crimson_logic::SamePosition(g_warpRequested,destination));
+    assert(g_warpContext.sender==client.player.owner && g_warpContext.nav==nav.address());
+    assert(g_warpContext.destinationNav==receiver.address());
+    receiver.Put(0x258,Position{});
+    std::string response;
+    assert(!FeatureAvailable("crimson_teleport") && !ManualTeleport(response));
+    assert(SetAutoTeleport(true,response));
+    WarpContext captured{};
+    assert(WarpSnapshot(captured));
+    const auto now=GetTickCount64();
+    crimson_logic::MarkerWarpRequest request{};
+    assert(g_markerPolicy.Observe({++g_markerRevision,server,crimson_logic::MarkerEventKind::CustomSet,marker,now},
+        now,request)==crimson_logic::MarkerDecision::Queue);
+    assert(QueueWarpLocked(request,captured,Position{},now));
+    OuterMoveHook(componentAddress,0.125f);
+    assert(syncCalls==0 && g_warpPending.load());
+    receiver.Put(0x258,marker);
+    RefreshWarpState(); SixUpdates(); OuterMoveHook(componentAddress,0.125f);
+    assert(syncCalls==6 && g_warpObservation==WarpObservation::ObservedNearMarker);
+    assert(crimson_logic::SamePosition(g_warpObserved,destination));
+    Begin(server,client);
+    otherReceiver.Put(8,server.owner); otherReceiver.Put(0x258,marker);
+    serverBody.actor.Put(0x168,otherReceiver.address());
+    OuterMoveHook(componentAddress,0.125f);
+    assert(!g_warpPending.load() && syncCalls==0);
+    serverBody.actor.Put(0x168,receiver.address());
+    receiver.Put(8,client.player.owner);
+    assert(!WarpSnapshot(captured) && !ManualTeleport(response));
+    receiver.Put(8,server.owner);
+    std::puts("PASS PE4090 client placement, delayed server acceptance, manual destination, stale and wrong receiver rejection");
+
+    // Exercise the real mailbox and heartbeat. Both resets fit between two
+    // reads, so the process token alone could not distinguish them from Off.
+    g_session="fixture-session";
+    g_bridge=std::filesystem::temp_directory_path()/("hc-crimson-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));
+    assert(std::filesystem::create_directory(g_bridge));
+    auto command=[](const char* id,const char* feature,std::uint64_t generation,Json enabled) {
+        Json message={{"schema_version",1},{"version","0.2.14"},{"session_id",g_session},{"feature",feature},
+            {"request_id",id},{"context_generation",generation},{"expires_unix_ms",UnixMilliseconds()+5000}};
+        if(!enabled.is_null()) message["enabled"]=enabled;
+        { std::ofstream output(g_bridge/"command.json"); output<<message; assert(output); }
+        Command();
+        assert(g_lastCommand==id);
+        return g_lastSuccess;
+    };
+    auto heartbeat=[]() {
+        Status();
+        Json result;
+        std::ifstream input(g_bridge/"status.json"); input>>result;
+        assert(result.at("session_id")==g_session);
+        return result;
+    };
+    DisableAll();
+    g_commitReady=true;
+    const auto prior=g_contextGeneration.load();
+    assert(command("on","crimson_auto_teleport",prior,true));
+    assert(heartbeat()["enabled"]["crimson_auto_teleport"]==true);
+    RefreshIdentityCache(true,false,Player{},true,client);
+    RefreshIdentityCache(true,true,server,true,client);
+    const auto reloaded=heartbeat();
+    const auto after=reloaded.at("context_generation").get<std::uint64_t>();
+    assert(after!=prior && reloaded["enabled"]["crimson_auto_teleport"]==false);
+    assert(!command("stale","crimson_teleport",prior,nullptr) && !g_warpPending);
+    assert(command("restore","crimson_auto_teleport",after,true));
+    assert(g_markerPolicy.Enabled() && !g_warpPending); // No replay of the existing marker.
+    assert(command("off","crimson_auto_teleport",prior,false) && !g_markerPolicy.Enabled());
+    assert(command("manual","crimson_teleport",after,nullptr) && g_warpPending);
+    const auto revision=g_markerRevision;
+    Command();
+    assert(g_markerRevision==revision); // Same request ID cannot queue twice.
+    assert(command("disable","disable_all",prior,nullptr) && !g_warpPending);
+    assert(command("stamina","crimson_stamina",after,true) && g_stamina);
+    assert(command("cancel","crimson_stamina",prior,false) && !g_stamina && g_contextGeneration==after);
+    assert(std::filesystem::remove(g_bridge/"command.json"));
+    assert(std::filesystem::remove(g_bridge/"status.json"));
+    assert(std::filesystem::remove(g_bridge));
+    std::puts("PASS real heartbeat and mailbox: missed reset, fresh restore, stale rejection, Off, Disable all, no teleport replay");
 
     // Exercise both statically remapped PE4090 classes in synthetic memory.
     // ChildOnly was observed in Kliff's historical PE3424 session.
@@ -146,14 +231,16 @@ int main() {
         Begin(server,client);
         assert(FeatureAvailable("crimson_speed") && FeatureAvailable("crimson_teleport") && FeatureAvailable("crimson_auto_teleport"));
         DisableAll();
-        assert(Write(nav.address()+0x1E8,Position{}));
+        assert(Write(receiver.address()+kDestinationOffset,Position{}));
         assert(!FeatureAvailable("crimson_teleport") && FeatureAvailable("crimson_auto_teleport"));
         assert(std::string(FeatureUnavailableReason("crimson_teleport"))=="Place a custom map marker first.");
         std::string result; assert(SetAutoTeleport(true,result)); // No movement tick needed to arm while the map pauses movement.
         clientBody.owner.Put(0x94,std::uint8_t{0});
         assert(!FeatureAvailable("crimson_speed") && !FeatureAvailable("crimson_auto_teleport"));
         assert(std::string(FeatureUnavailableReason("crimson_auto_teleport"))=="The controlled client player is not recognized.");
-        RefreshWarpState(); assert(!g_markerPolicy.Enabled());
+        const auto generation=g_contextGeneration.load();
+        RefreshWarpState(); assert(!g_markerPolicy.Enabled() && g_contextGeneration==generation+1);
+        RefreshWarpState(); assert(g_contextGeneration==generation+1);
         clientBody.owner.Put(0x94,std::uint8_t{1});
         Begin(server,client); SixUpdates(); OuterMoveHook(componentAddress,0.125f);
         assert(syncCalls==6 && g_warpObservation==WarpObservation::ObservedNearMarker);

@@ -44,6 +44,9 @@ std::atomic<bool> g_markerReady{}, g_warpPending{};
 std::atomic<bool> g_outerReady{};
 std::atomic<bool> g_clientBindingReady{},g_clientReady{};
 std::atomic<ULONGLONG> g_leaseDeadline{};
+// A reset can fall entirely between two client polls. Publish that boundary
+// separately from the process token used for the Connect lease and mailbox.
+std::atomic<std::uint64_t> g_contextGeneration{};
 std::atomic<uintptr_t> g_owner{};
 std::atomic<uintptr_t> g_actor{},g_marker{},g_root{},g_stats{};
 std::atomic<uintptr_t> g_clientRoot{},g_clientService{},g_clientOwner{},g_clientSelfUser{},g_clientActor{},g_clientMarker{},g_clientVitalRoot{},g_clientStats{};
@@ -263,7 +266,7 @@ using Position = crimson_logic::Position;
 struct WarpContext {
     Player player{};
     Client client{};
-    uintptr_t component{},proxy{},nav{},sender{};
+    uintptr_t component{},proxy{},nav{},sender{},destinationNav{};
     Position origin{},local{};
 };
 std::mutex g_warpMutex;
@@ -302,6 +305,7 @@ void AbortWarpNoThrow(bool clearInFlight=false) noexcept {
     g_warpPending.store(false,std::memory_order_release);
     try {
         std::lock_guard<std::mutex> lock(g_warpMutex);
+        if(g_markerPolicy.Enabled()) ++g_contextGeneration;
         ++g_warpGeneration; g_warpObservation=WarpObservation::Canceled;
         g_warpQueue.Cancel(); g_markerPolicy.Disable(g_markerRevision);
         if(clearInFlight) g_warpInFlight=false;
@@ -362,31 +366,37 @@ struct PlayerList {
     }
     bool operator==(const PlayerList&) const = default;
 };
-bool ResolvePlayer(Player& player) {
-    PlayerList list{};
-    if (!list.ReadCurrent()) return false;
-    // Copy only adjacent list slots in small batches. Never carry a candidate
-    // over to the next refresh, or treat a partially readable list as unique.
+template<class ReadHeader> bool ResolvePlayer(Player& player,ReadHeader readHeader) {
     std::array<uintptr_t,64> slots;
-    uintptr_t selectedSlot{};
-    Player selected{};
-    for (std::size_t start=0;start<list.count;start+=slots.size()) {
-        const auto entries=(std::min)(slots.size(),list.count-start);
-        const auto address=list.data+sizeof(uintptr_t)*start;
-        if (!ReadBytes(address,slots.data(),sizeof(uintptr_t)*entries)) return false;
-        for (std::size_t i=0;i<entries;++i) {
-            Player current{};
-            if (!ValidPointer(slots[i]) || !ValidatePlayer(slots[i],current)) continue;
-            if (selectedSlot && !crimson_logic::SameIdentity(selected,current)) return false;
-            selectedSlot=address+sizeof(uintptr_t)*i;
-            selected=current;
+    for (unsigned attempt=0;attempt<2;++attempt) {
+        PlayerList list{},fresh{};
+        if (!readHeader(list)) return false;
+        uintptr_t selectedSlot{};
+        Player selected{};
+        for (std::size_t start=0;start<list.count;start+=slots.size()) {
+            const auto entries=(std::min)(slots.size(),list.count-start);
+            const auto address=list.data+sizeof(uintptr_t)*start;
+            if (!ReadBytes(address,slots.data(),sizeof(uintptr_t)*entries)) return false;
+            for (std::size_t i=0;i<entries;++i) {
+                Player current{};
+                if (!ValidPointer(slots[i]) || !ValidatePlayer(slots[i],current)) continue;
+                if (selectedSlot && !crimson_logic::SameIdentity(selected,current)) return false;
+                selectedSlot=address+sizeof(uintptr_t)*i;
+                selected=current;
+            }
         }
+        // A spawn or despawn can resize the list mid-scan. Discard that entire
+        // pass and allow one fresh scan only for a changed, readable header.
+        if (!readHeader(fresh)) return false;
+        if (fresh!=list) continue;
+        uintptr_t owner{};
+        return selectedSlot && Pointer(selectedSlot,owner) && owner==selected.owner &&
+            ValidatePlayer(owner,player) && crimson_logic::SameIdentity(selected,player);
     }
-    // The manager can change while the worker is checking the remaining slots.
-    PlayerList fresh{};
-    uintptr_t owner{};
-    return selectedSlot && fresh.ReadCurrent() && fresh==list && Pointer(selectedSlot,owner) &&
-        owner==selected.owner && ValidatePlayer(owner,player) && crimson_logic::SameIdentity(selected,player);
+    return false;
+}
+bool ResolvePlayer(Player& player) {
+    return ResolvePlayer(player,[](PlayerList& list){return list.ReadCurrent();});
 }
 bool CurrentPlayer(Player& player) {
     if (!g_leaseValid.load(std::memory_order_acquire) || GetTickCount64() >= g_leaseDeadline.load()) return false;
@@ -431,6 +441,8 @@ IdentityPublication RefreshIdentityCache(bool lease,bool playerReady,const Playe
         cachedClient.player.actor || cachedClient.player.marker || cachedClient.player.root || cachedClient.player.stats;
     const bool playerChanged=publishPlayer || g_playerReady.load()!=playerReady;
     const bool clientChanged=publishClient || g_clientReady.load()!=clientReady;
+    const bool lostLease=g_leaseValid.exchange(lease) && !lease;
+    if(playerChanged || clientChanged || lostLease) ++g_contextGeneration;
     if(!lease || !playerReady || playerChanged || clientChanged) DisableAll();
     if(publishPlayer) {
         // Genuine transitions still invalidate the cache before any field changes.
@@ -464,15 +476,26 @@ bool MovementComponent(const Player& player, uintptr_t& component) {
     uintptr_t proxy{};
     return crimson_logic::ResolveMovementComponent(player.actor,Pointer,component,proxy);
 }
+bool ResolveDestinationNav(const Player& server,const Client& client,uintptr_t& nav) {
+    const auto& receiver=kServerDestination ? server : client.player;
+    uintptr_t owner{};
+    return Pointer(receiver.actor+0x168,nav) && Pointer(nav+8,owner) && owner==receiver.owner;
+}
+bool ReadDestination(const WarpContext& context,Position& position) {
+    uintptr_t nav{};
+    return ResolveDestinationNav(context.player,context.client,nav) && nav==context.destinationNav &&
+        Read(nav+kDestinationOffset,position) && crimson_logic::FinitePosition(position);
+}
 bool WarpSnapshot(WarpContext& context) {
     uintptr_t handle{};
     Position originAgain{};
     Player fresh{};
     Client freshClient{};
-    uintptr_t componentAgain{},proxyAgain{},navAgain{},senderAgain{};
+    uintptr_t componentAgain{},proxyAgain{},navAgain{},senderAgain{},destinationAgain{};
     return CurrentPlayer(context.player) && CurrentClientPlayer(context.client) && MovementComponent(context.client.player,context.component) &&
         Pointer(context.component+0x2D0,context.proxy) && Pointer(context.client.player.actor+0x168,context.nav) &&
         Pointer(context.nav+8,context.sender) && context.sender==context.client.player.owner &&
+        ResolveDestinationNav(context.player,context.client,context.destinationNav) &&
         Read(context.proxy+0x38,handle) && handle!=~uintptr_t{} &&
         Read(g_game+kOriginRva,context.origin) && Read(context.proxy+0x90,context.local) &&
         crimson_logic::FinitePosition(context.origin) && crimson_logic::FinitePosition(context.local) &&
@@ -482,12 +505,13 @@ bool WarpSnapshot(WarpContext& context) {
         MovementComponent(freshClient.player,componentAgain) && componentAgain==context.component &&
         Pointer(componentAgain+0x2D0,proxyAgain) && proxyAgain==context.proxy &&
         Pointer(freshClient.player.actor+0x168,navAgain) && navAgain==context.nav &&
-        Pointer(navAgain+8,senderAgain) && senderAgain==context.sender;
+        Pointer(navAgain+8,senderAgain) && senderAgain==context.sender &&
+        ResolveDestinationNav(fresh,freshClient,destinationAgain) && destinationAgain==context.destinationNav;
 }
 bool SameWarpContext(const WarpContext& a,const WarpContext& b) {
     return crimson_logic::SameIdentity(a.player,b.player) && a.component==b.component &&
         crimson_logic::SameClientIdentity(a.client,b.client) &&
-        a.proxy==b.proxy && a.nav==b.nav && a.sender==b.sender;
+        a.proxy==b.proxy && a.nav==b.nav && a.sender==b.sender && a.destinationNav==b.destinationNav;
 }
 bool QueueWarpLocked(crimson_logic::MarkerWarpRequest request,const WarpContext& context,
                      const Position& markerBaseline,std::uint64_t now) {
@@ -529,14 +553,18 @@ bool SetAutoTeleport(bool enabled,std::string& message) {
     message=g_warpMessage; return true;
 }
 void RefreshWarpState() {
+    std::uint64_t generation{};
     {
         std::lock_guard<std::mutex> lock(g_warpMutex);
         if(!g_markerPolicy.Enabled() && !g_warpQueue.Pending()) return;
+        generation=g_warpGeneration;
     }
     WarpContext context{};
     const bool valid=WarpSnapshot(context);
     std::lock_guard<std::mutex> lock(g_warpMutex);
+    if(generation!=g_warpGeneration) return; // Snapshot predates a newer placement or cancellation.
     if(!valid || !SameWarpContext(g_warpContext,context)) {
+        if(g_markerPolicy.Enabled()) ++g_contextGeneration;
         g_markerPolicy.InvalidateContext(g_markerRevision);
         CancelWarpLocked("Automatic marker teleport disarmed: world or movement context changed.");
     } else if(g_warpQueue.Pending()) {
@@ -547,7 +575,7 @@ void RefreshWarpState() {
             // The map may pause locomotion. Observe the asynchronous navigation
             // acknowledgement here so its deadline is independent of closing the map.
             Position accepted{};
-            if(!Read(context.nav+0x1E8,accepted) ||
+            if(!ReadDestination(context,accepted) ||
                 g_markerAck.Check(accepted,GetTickCount64())==crimson_logic::MarkerAckDecision::Cancel)
                 CancelWarpLocked("Marker teleport canceled: destination changed, cleared, or was not accepted in time.");
         }
@@ -557,7 +585,7 @@ bool ManualTeleport(std::string& message) {
     WarpContext context{};
     Position marker{};
     if(!g_markerReady.load() || !g_outerReady.load() || !WarpSnapshot(context) ||
-        !Read(context.nav+0x1E8,marker) || !crimson_logic::MarkerPosition(marker)) {
+        !ReadDestination(context,marker) || !crimson_logic::MarkerPosition(marker)) {
         message="Place a map marker with a supported player loaded before teleporting."; return false;
     }
     std::lock_guard<std::mutex> lock(g_warpMutex);
@@ -574,17 +602,44 @@ bool IsTrackedStat(const Player& player, uintptr_t entry, std::uint32_t& key) {
     std::uint16_t reference{};
     return Read(entry, reference) && StatusKey(reference,key) && crimson_logic::StatEnabled(key,true,true,true);
 }
-void PinStat(const Player& player, uintptr_t entry,std::uint32_t expectedKey) {
-    std::uint64_t base{}, cap{};
-    if (!Read(entry + 0x18, base) || !Read(entry + 0x30, cap)) return;
-    std::uint64_t full{}, normalized{};
-    if (!crimson_logic::Fill(base,cap,full,normalized)) return;
+void PinStat(const Player& player, uintptr_t entry,std::uint32_t expectedKey,bool onEnable=false) {
     Player fresh{};
     std::uint32_t freshKey{};
-    if (!ValidatePlayer(player.owner, fresh) || !crimson_logic::SameIdentity(player,fresh) ||
+    if (!CurrentPlayer(fresh) || !crimson_logic::SameIdentity(player,fresh) ||
         !IsTrackedStat(fresh,entry,freshKey) || freshKey!=expectedKey) return;
+    std::uint64_t base{},cap{},current{},full{},normalized{};
+    if (!Read(entry+0x18,base) || !Read(entry+0x30,cap) || !crimson_logic::Fill(base,cap,full,normalized) ||
+        !Read(entry+8,current) || current>=full) return;
+    if (onEnable) {
+        // A toggle must never revive an already downed player. The normal
+        // post-commit hook can still protect against the hit that reaches zero.
+        std::uint64_t health{},currentAgain{};
+        if (!g_commitReady.load() || !Read(fresh.stats+8,health) || !health || health>crimson_logic::MaxStat ||
+            !Read(entry+8,currentAgain) || currentAgain!=current) return;
+    }
+    if (!g_playerReady.load() || !g_leaseValid.load() || GetTickCount64()>=g_leaseDeadline.load() ||
+        !crimson_logic::StatEnabled(expectedKey,g_health.load(),g_stamina.load(),g_spirit.load())) return;
     // Both representations must agree; the next native commit reconstructs current from base + normalized.
     if (Write(entry + 0x20, normalized)) Write(entry + 8, full);
+}
+void RefillOnEnable(std::uint32_t key) {
+    if (key!=crimson_logic::HealthKey && key!=crimson_logic::StaminaKey) return;
+    Player player{};
+    std::uint32_t count{},freshCount{};
+    if (!CurrentPlayer(player) || !Read(player.root+0x60,count)) return;
+    // An idle resource may not receive another commit. Find one exact key
+    // within the same bounded server array accepted by the normal stat hook.
+    uintptr_t match{};
+    for (auto entry=player.stats;crimson_logic::StatAddress(player.stats,entry,count);entry+=0x90) {
+        std::uint32_t candidate{};
+        if (!IsTrackedStat(player,entry,candidate) || candidate!=key) continue;
+        if (match) return;
+        match=entry;
+    }
+    Player live{};
+    if (match && ResolvePlayer(live) && crimson_logic::SameIdentity(player,live) &&
+        Read(player.root+0x60,freshCount) && count==freshCount)
+        PinStat(player,match,key,true);
 }
 
 using CommitFn = std::int64_t(*)(void*, std::int64_t, std::int64_t, std::uint16_t);
@@ -611,7 +666,7 @@ __attribute__((noinline)) void MarkerSenderHook(uintptr_t sender,std::int32_t co
     bool custom{};
     try {
         const bool source=Read(reinterpret_cast<uintptr_t>(set),setting) && WarpSnapshot(before) &&
-            before.sender==sender && Read(before.nav+0x1E8,baseline) && crimson_logic::FinitePosition(baseline);
+            before.sender==sender && ReadDestination(before,baseline);
         custom=source && Read(reinterpret_cast<uintptr_t>(coordinates),target) &&
             crimson_logic::CustomMarkerSender(caller,g_game+kMarkerUiReturnRva,before.sender,sender,setting,target);
         if(custom || (source && setting==0)) {
@@ -651,6 +706,10 @@ WarpObservationTicket CaptureWarpObservation(uintptr_t component) noexcept {
     WarpObservationTicket ticket{};
     if(!g_warpPending.load(std::memory_order_acquire)) return ticket;
     try {
+        {
+            std::lock_guard<std::mutex> lock(g_warpMutex);
+            if(g_warpInFlight || !g_warpQueue.AwaitingObservation() || g_warpContext.component!=component) return ticket;
+        }
         WarpContext context{};
         if(!WarpSnapshot(context) || context.component!=component) return ticket;
         std::lock_guard<std::mutex> lock(g_warpMutex);
@@ -661,20 +720,27 @@ WarpObservationTicket CaptureWarpObservation(uintptr_t component) noexcept {
 }
 void WarpAfterOuterMove(uintptr_t component,const WarpObservationTicket& ticket) {
     if(!g_warpPending.load(std::memory_order_acquire) || !g_markerReady.load() || !g_outerReady.load()) return;
+    std::uint64_t generation{};
     WarpContext current{};
-    if(!WarpSnapshot(current) || current.component!=component) return;
     crimson_logic::MarkerWarpRequest request{};
     Position destination{};
-    std::uint64_t generation{};
     try {
+        {
+            std::lock_guard<std::mutex> lock(g_warpMutex);
+            if(g_warpInFlight || !g_warpQueue.Pending() || g_warpContext.component!=component) return;
+            generation=g_warpGeneration;
+        }
+        if(!WarpSnapshot(current) || current.component!=component) return;
         std::lock_guard<std::mutex> lock(g_warpMutex);
-        if(g_warpInFlight || !g_warpQueue.Pending()) return;
-        if(!SameWarpContext(g_warpContext,current) ||
-            !g_warpQueue.BeginTick(current.player,g_markerRevision,GetTickCount64(),request)) {
-            CancelWarpLocked("Marker teleport canceled: request expired or player context changed."); return;
+        if(generation!=g_warpGeneration || g_warpInFlight || !g_warpQueue.Pending()) return;
+        if(!SameWarpContext(g_warpContext,current)) {
+            CancelWarpLocked("Marker teleport canceled: controlled player or navigation context changed."); return;
+        }
+        if(!g_warpQueue.BeginTick(current.player,g_markerRevision,GetTickCount64(),request)) {
+            CancelWarpLocked("Marker teleport expired before movement observation completed; no deferred retry."); return;
         }
         Position accepted{};
-        if(!Read(current.nav+0x1E8,accepted)) {
+        if(!ReadDestination(current,accepted)) {
             CancelWarpLocked("Marker teleport canceled: navigation destination is unreadable."); return;
         }
         const auto ack=g_markerAck.Check(accepted,GetTickCount64());
@@ -711,7 +777,6 @@ void WarpAfterOuterMove(uintptr_t component,const WarpObservationTicket& ticket)
             CancelWarpLocked("Marker teleport canceled: position write failed; no deferred retry."); return;
         }
         ++g_warpWrites; // Count successful position stores even if later readback rejects them.
-        generation=g_warpGeneration;
         g_warpInFlight=true;
     } catch(...) { AbortWarpNoThrow(); return; }
     // This is the player's native locomotion thread. Never hold our mutex over
@@ -839,6 +904,11 @@ bool ValidateBaseBindings() {
         Matches(g_game+kRegenerationCountRva,kRegenerationCountGuard) && Matches(g_game+kRegenerationStrideRva,kRegenerationStrideGuard);
 }
 bool ValidateMarkerBindings() {
+#ifndef HC_CRIMSON_PE3663
+    if(!Matches(g_game+kDestinationOwnerRva,kDestinationOwnerGuard) ||
+       !Matches(g_game+kDestinationSetRva,kDestinationSetGuard) ||
+       !Matches(g_game+kDestinationZRva,kDestinationZGuard)) return false;
+#endif
     const std::array<unsigned char,14> sender{{0x48,0x89,0x5C,0x24,0x08,0x48,0x89,0x74,0x24,0x18,0x89,0x54,0x24,0x10}};
     const std::array<unsigned char,18> sync{{0x48,0x89,0x5C,0x24,0x08,0x57,0x48,0x83,0xEC,0x30,0x48,0x8B,0xF9,0x48,0x83,0x79,0x38,0xFF}};
     return Matches(g_game+kMarkerSenderRva,sender) && Matches(g_game+kSyncProxyRva,sync) &&
@@ -1009,12 +1079,24 @@ const char* FeatureUnavailableReason(const std::string& feature) {
         if(!WarpSnapshot(context)) return "The map teleport context is unavailable.";
         if(feature=="crimson_auto_teleport") return nullptr; // Arming must work BEFORE placing a marker.
         Position marker{};
-        if(!Read(context.nav+0x1E8,marker)) return "The map teleport context is unavailable.";
+        if(!ReadDestination(context,marker)) return "The map teleport context is unavailable.";
         return crimson_logic::MarkerPosition(marker) ? nullptr : "Place a custom map marker first.";
     }
     return "This control is unavailable for the current player or game binding.";
 }
 bool FeatureAvailable(const std::string& feature) { return FeatureUnavailableReason(feature)==nullptr; }
+bool SetStatToggle(const std::string& feature,bool enabled) {
+    if(feature=="crimson_health") {
+        g_health.store(enabled);
+        if(enabled) RefillOnEnable(crimson_logic::HealthKey);
+    } else if(feature=="crimson_stamina") {
+        g_stamina.store(enabled);
+        if(enabled) RefillOnEnable(crimson_logic::StaminaKey);
+    } else if(feature=="crimson_spirit") g_spirit.store(enabled);
+    else if(feature=="crimson_one_hit") g_oneHit.store(enabled);
+    else return false;
+    return true;
+}
 void Command() {
     std::string text;
     if (!ReadText(g_bridge / L"command.json", text, 16384)) return;
@@ -1028,7 +1110,7 @@ void Command() {
         g_lastCommand = id;
         g_lastSuccess = false;
         if (command.value("schema_version", 0) != 1) { g_lastMessage = "Unsupported command schema."; return; }
-        if (command.value("version",std::string())!="0.2.13") { g_lastMessage="Unsupported protocol version."; return; }
+        if (command.value("version",std::string())!="0.2.14") { g_lastMessage="Unsupported protocol version."; return; }
         const auto now=UnixMilliseconds();
         if (!command.contains("expires_unix_ms") || !command["expires_unix_ms"].is_number_unsigned()) {
             g_lastMessage="Command expiration is required."; return;
@@ -1039,14 +1121,19 @@ void Command() {
         if (feature == "disable_all") { DisableAll(); g_lastSuccess=true; g_lastMessage="All Crimson Desert controls disabled."; return; }
         // An authenticated, unexpired off command remains useful after player
         // availability or the live lease disappears.
-        if(feature=="crimson_auto_teleport" && command.contains("enabled") &&
-            command["enabled"].is_boolean() && !command["enabled"].get<bool>()) {
-            g_lastSuccess=SetAutoTeleport(false,g_lastMessage); return;
+        if(command.contains("enabled") && command["enabled"].is_boolean() && !command["enabled"].get<bool>()) {
+            if(feature=="crimson_auto_teleport") { g_lastSuccess=SetAutoTeleport(false,g_lastMessage); return; }
+            if(SetStatToggle(feature,false)) { g_lastSuccess=true; g_lastMessage="Disabled."; return; }
+        }
+        if(!command.contains("context_generation") || !command["context_generation"].is_number_unsigned() ||
+            command["context_generation"].get<std::uint64_t>()!=g_contextGeneration.load()) {
+            g_lastMessage="The Crimson Desert player changed. Wait for gameplay, then try again."; return;
         }
         if (!g_leaseValid.load() || GetTickCount64()>=g_leaseDeadline.load()) {
+            if(g_leaseValid.exchange(false)) ++g_contextGeneration;
             DisableAll(); g_lastMessage="HappyCheats connection lease expired."; return;
         }
-        if (!FeatureAvailable(feature)) { g_lastMessage="This control is unavailable for the current player or game binding."; return; }
+        if(const auto reason=FeatureUnavailableReason(feature)) { g_lastMessage=reason; return; }
         if(feature=="crimson_teleport") { g_lastSuccess=ManualTeleport(g_lastMessage); return; }
         if(feature=="crimson_auto_teleport") {
             if(!command.contains("enabled") || !command["enabled"].is_boolean()) {
@@ -1066,13 +1153,9 @@ void Command() {
         }
         if (!command.contains("enabled") || !command["enabled"].is_boolean()) { g_lastMessage="A boolean enabled value is required."; return; }
         const bool enabled = command["enabled"].get<bool>();
-        if (feature == "crimson_health") g_health.store(enabled);
-        else if (feature == "crimson_stamina") g_stamina.store(enabled);
-        else if (feature == "crimson_spirit") g_spirit.store(enabled);
-        else if (feature == "crimson_one_hit") g_oneHit.store(enabled);
-        else { g_lastMessage="Unknown control."; return; }
+        if(!SetStatToggle(feature,enabled)) { g_lastMessage="Unknown control."; return; }
         g_lastSuccess=true;
-        g_lastMessage = enabled ? "Enabled; awaiting the next matching player stat or damage event." : "Disabled.";
+        g_lastMessage = enabled ? "Enabled for the controlled player." : "Disabled.";
     } catch (...) { /* A torn or malformed command is never executed. */ }
 }
 void Hotkeys() {
@@ -1089,8 +1172,8 @@ void Hotkeys() {
         if (!active || !rising) continue;
         Player fresh{};
         if (!CurrentPlayer(fresh)) continue;
-        if(index==0 && g_commitReady.load()) g_health.store(!g_health.load());
-        if(index==1 && g_commitReady.load()) g_stamina.store(!g_stamina.load());
+        if(index==0 && g_commitReady.load()) SetStatToggle("crimson_health",!g_health.load());
+        if(index==1 && g_commitReady.load()) SetStatToggle("crimson_stamina",!g_stamina.load());
         if(index==2 && g_damageReady.load()) g_oneHit.store(!g_oneHit.load());
         if(index==3 && g_commitReady.load()) g_spirit.store(!g_spirit.load());
         if(index==4 && FeatureAvailable("crimson_teleport")) ManualTeleport(g_lastMessage);
@@ -1105,12 +1188,13 @@ void Hotkeys() {
 void Status() {
     bool autoEnabled{},warpPending{};
     std::string warpMessage;
-    std::uint64_t revision{};
+    std::uint64_t revision{},contextGeneration{};
     Json teleportObservation;
     {
         std::lock_guard<std::mutex> lock(g_warpMutex);
         autoEnabled=g_markerPolicy.Enabled(); warpPending=g_warpQueue.Pending();
         warpMessage=g_warpMessage; revision=g_markerRevision;
+        contextGeneration=g_contextGeneration.load();
         teleportObservation={{"state",ObservationName(g_warpObservation)},{"writes",g_warpWrites},
             {"write_limit",crimson_logic::MarkerWarpQueue::HoldUpdates},{"tolerance_world_units",crimson_logic::MarkerObservationTolerance},
             {"requested_world",g_hasWarpRequested ? Json::array({g_warpRequested.x,g_warpRequested.y,g_warpRequested.z}) : Json(nullptr)},
@@ -1125,9 +1209,9 @@ void Status() {
     std::string message = g_initMessage;
     if (message.empty()) message = g_playerReady.load() ? "Connected. Gameplay behavior has not yet been validated on this build."
         : "Load into the world with a supported controlled player. All controls are currently off.";
-    Json status = {{"schema_version",1},{"version","0.2.13"},{"process_id",GetCurrentProcessId()},
+    Json status = {{"schema_version",1},{"version","0.2.14"},{"process_id",GetCurrentProcessId()},
         {"pid",GetCurrentProcessId()},{"process_start_unix_ms",g_processStartUnixMs},
-        {"heartbeat_unix_ms",UnixMilliseconds()},
+        {"heartbeat_unix_ms",UnixMilliseconds()},{"context_generation",contextGeneration},
         {"session_id",g_session},{"ready",g_commitReady.load() || g_damageReady.load() || g_locoReady.load() || g_outerReady.load()},
         {"player_ready",g_playerReady.load()},{"lease_valid",g_leaseValid.load()},{"message",message},
         {"client_player_ready",g_clientReady.load()},
@@ -1184,7 +1268,6 @@ DWORD WINAPI Worker(void*) {
             if(refresh) {
                 nextRefresh=GetTickCount64()+250;
                 const bool lease=LeaseFresh();
-                g_leaseValid.store(lease,std::memory_order_release);
                 Player player{};
                 const bool playerReady=(g_commitReady.load() || g_damageReady.load() || g_locoReady.load() || g_outerReady.load()) && ResolvePlayer(player);
                 Client client{};
@@ -1195,7 +1278,10 @@ DWORD WINAPI Worker(void*) {
             Command();
             Hotkeys();
             if(refresh) Status();
-        } catch (...) { DisableAll(); g_playerReady.store(false); }
+        } catch (...) {
+            if(g_playerReady.exchange(false)) ++g_contextGeneration;
+            DisableAll();
+        }
         Sleep(50);
     }
 }

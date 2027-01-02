@@ -9,6 +9,11 @@
 #include <string>
 using namespace crimson_logic;
 int main() {
+#ifdef HC_CRIMSON_PE3663
+    static_assert(!crimson_bindings::kServerDestination && crimson_bindings::kDestinationOffset==0x1E8);
+#else
+    static_assert(crimson_bindings::kServerDestination && crimson_bindings::kDestinationOffset==0x258);
+#endif
     // This fixture was extracted from the actual PE inspection report, not
     // constructed from the production constants. It would fail with the old
     // 0x173AA000 image-size guard even though negative-host smoke tests passed.

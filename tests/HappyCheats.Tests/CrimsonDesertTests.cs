@@ -90,7 +90,7 @@ internal static class CrimsonDesertTests
         });
         Run("native heartbeat requires exact schema, version, PID and process start", () => {
             Check(Parse(State()).Status.Connected);
-            foreach (var key in new[] { "schema_version", "version", "process_id", "process_start_unix_ms", "heartbeat_unix_ms", "session_id" }) {
+            foreach (var key in new[] { "schema_version", "version", "process_id", "process_start_unix_ms", "heartbeat_unix_ms", "session_id", "context_generation" }) {
                 var missing = State(); missing.Remove(key); Check(!Parse(missing).Status.Connected);
             }
             foreach (var replacement in new (string Key, JsonNode Value)[] {
@@ -103,6 +103,7 @@ internal static class CrimsonDesertTests
                 ("version", JsonValue.Create("0.2.6")!),
                 ("version", JsonValue.Create("0.2.7")!),
                 ("version", JsonValue.Create("0.2.12")!),
+                ("version", JsonValue.Create("0.2.13")!),
                 ("process_id", JsonValue.Create(Pid + 1)!), ("process_start_unix_ms", JsonValue.Create(Milliseconds(Started) + 1)!),
                 ("session_id", JsonValue.Create("../../bad")!)
             }) {
@@ -143,6 +144,61 @@ internal static class CrimsonDesertTests
             Check(waitingForPlayer.Ready && waitingForPlayer.Values["diagnostic_crimson_initialization_failed"] == bool.FalseString);
             Check(!CrimsonDesertModule.AwaitingConnection(Pid, Started, true).Values.ContainsKey("diagnostic_crimson_initialization_failed"));
         });
+        Run("player or lease loss blocks restoration until the native controls are available", () => {
+            var state = State();
+            state["lease_valid"] = true; state["player_ready"] = true;
+            foreach (var flag in new[] { "lease_valid", "player_ready" }) {
+                state[flag] = false;
+                var loading = Parse(state).Status;
+                Check(loading.Connected && loading.Ready);
+                foreach (var id in CrimsonDesertModule.FeatureIds) Check(loading.Values["available_" + id] == bool.FalseString);
+                Reject(() => Command(loading, "crimson_stamina", true));
+                Check(!(bool)Command(loading, "crimson_stamina", false)["enabled"]);
+                state[flag] = true;
+                Check(Parse(state).Status.Values["available_crimson_stamina"] == bool.TrueString);
+            }
+        });
+        Run("a missed native reset changes the UI session while stable hotkey Off preserves it", () => {
+            var state = State();
+            state["enabled"]!["crimson_health"] = true;
+            var before = Parse(state).Status;
+            Check(before.SessionId == Session && (ulong)Command(before, "crimson_health", true)["context_generation"] == 0);
+            state["context_generation"] = 0;
+            state["enabled"]!["crimson_health"] = false;
+            Check(Parse(state).Status.SessionId == before.SessionId);
+            state["context_generation"] = ulong.MaxValue;
+            state["available"]!["crimson_teleport"] = true;
+            var after = Parse(state).Status;
+            Check(after.SessionId != before.SessionId && after.Connected && after.Ready);
+            Reject(() => CrimsonDesertModule.CreateCommand(after, before, "crimson_health", true, null, Request, Milliseconds(Now)));
+            Reject(() => CrimsonDesertModule.CreateCommand(after, before, "crimson_teleport", null, null, Request, Milliseconds(Now)));
+            var manual = Command(after, "crimson_teleport");
+            Check((string)manual["session_id"] == Session && (ulong)manual["context_generation"] == ulong.MaxValue);
+            foreach (var invalid in new JsonNode?[] { -1, 1.5, "1", true, null, 18446744073709551616m }) {
+                state["context_generation"] = invalid;
+                Check(!Parse(state).Status.Connected);
+            }
+            Check(!Parse(State(session: after.SessionId)).Status.Connected);
+        });
+        Run("Off and Disable all survive player changes within the same process session", () => {
+            var state = State(); state["context_generation"] = 1;
+            var before = Parse(state).Status;
+            state["context_generation"] = 2; state["player_ready"] = false;
+            var after = Parse(state).Status;
+            foreach (var id in new[] { "crimson_health", "crimson_stamina", "crimson_auto_teleport", "disable_all" }) {
+                bool? enabled = id == "disable_all" ? null : false;
+                var command = CrimsonDesertModule.CreateCommand(after, before, id, enabled, null, Request, Milliseconds(Now));
+                Check((string)command["session_id"] == Session);
+                Reject(() => CrimsonDesertModule.CreateCommand(after, before with { SessionId = "other-session.1" },
+                    id, enabled, null, Request, Milliseconds(Now)));
+            }
+            state["last_command"] = Request;
+            state["command_result"] = new JsonObject { ["request_id"] = Request, ["success"] = true };
+            var next = Parse(state);
+            Reject(() => CrimsonDesertModule.AcceptAcknowledgement(next, before.SessionId, Request));
+            Check(CrimsonDesertModule.AcceptAcknowledgement(next, before.SessionId, Request, cancellation: true));
+            Reject(() => CrimsonDesertModule.AcceptAcknowledgement(next, "other-session.1", Request, cancellation: true));
+        });
         Run("teleport diagnostics do not authorize a control", () => {
             var state = State();
             state["teleport_message"] = "Waiting for the new map marker to be accepted. Terrain height is not checked.";
@@ -152,7 +208,9 @@ internal static class CrimsonDesertTests
             Check(parsed.Values["crimson_teleport_status"].StartsWith("Waiting for the new map marker", StringComparison.Ordinal));
             Check(parsed.Values["reason_crimson_auto_teleport"] == "The controlled client player is not recognized.");
             Check(parsed.Values["available_crimson_auto_teleport"] == bool.FalseString);
-            Reject(() => Command(parsed, "crimson_auto_teleport", true));
+            Check(Reject(() => Command(parsed, "crimson_auto_teleport", true)).Message == "The controlled client player is not recognized.");
+            state["values"]!["reason_crimson_teleport"] = "Place a custom map marker first.";
+            Check(Reject(() => Command(Parse(state).Status, "crimson_teleport")).Message == "Place a custom map marker first.");
             state["teleport_message"] = new string('x', 513);
             Check(!Parse(state).Status.Values.ContainsKey("crimson_teleport_status"));
         });
@@ -188,7 +246,7 @@ internal static class CrimsonDesertTests
             var current = Parse(State()).Status;
             var command = Command(current, "crimson_health", true);
             Check((string)command["session_id"] == Session && (string)command["request_id"] == Request);
-            Check((string)command["version"] == "0.2.13" && (int)command["schema_version"] == 1);
+            Check((string)command["version"] == "0.2.14" && (int)command["schema_version"] == 1);
             Check((bool)command["enabled"] && (long)command["expires_unix_ms"] == Milliseconds(Now) + 5000);
             Reject(() => CrimsonDesertModule.CreateCommand(current, current with { SessionId = "another-session" }, "crimson_health", true, null, Request, Milliseconds(Now)));
             Reject(() => CrimsonDesertModule.CreateCommand(current, current, "crimson_health", true, null, "bad", Milliseconds(Now)));
@@ -442,6 +500,12 @@ internal static class CrimsonDesertTests
             Check(File.Exists(f.CommandPath));
             CrimsonDesertModule.RetireExpiredCommand(f.CommandPath, Milliseconds(Now) + 5001);
             Check(!File.Exists(f.CommandPath));
+            var previous = Command(Parse(State()).Status, "crimson_stamina", true);
+            previous["version"] = "0.2.13";
+            previous.Remove("context_generation");
+            WriteJson(f.CommandPath, previous);
+            CrimsonDesertModule.RetireExpiredCommand(f.CommandPath, Milliseconds(Now) + 5001);
+            Check(!File.Exists(f.CommandPath));
             WriteJson(f.CommandPath, new { request_id = Request, expires_unix_ms = 1 });
             CrimsonDesertModule.RetireExpiredCommand(f.CommandPath, Milliseconds(Now)); Check(File.Exists(f.CommandPath));
             File.WriteAllText(f.CommandPath, "{");
@@ -449,12 +513,22 @@ internal static class CrimsonDesertTests
             Check(File.ReadAllText(f.CommandPath) == "{");
         });
         Run("mailbox command requires a real matching acknowledgement and cleans itself", () => {
-            using var f = new Fixture(); f.Install(); var module = f.Module(); module.AttachTrainer = _ => f.WriteStatus();
+            using var f = new Fixture(); f.Install(); var module = f.Module(); module.AttachTrainer = _ => f.WriteStatus(generation: 4);
             module.SendAsync(f.Installation, module.ReadStatusAsync(f.Installation).GetAwaiter().GetResult(), "crimson_connect").GetAwaiter().GetResult();
+            Check(File.ReadAllText(f.LeasePath) == Session);
+            var previous = module.ReadStatusAsync(f.Installation).GetAwaiter().GetResult();
+            f.WriteStatus(generation: 5);
             var status = module.ReadStatusAsync(f.Installation).GetAwaiter().GetResult();
+            Check(previous.SessionId != status.SessionId && status.Values["available_crimson_connect"] == bool.FalseString);
+            Reject(() => module.SendAsync(f.Installation, previous, "crimson_health", true).GetAwaiter().GetResult());
+            Check(!File.Exists(f.CommandPath));
             var responder = Task.Run(async () => {
                 for (var attempt = 0; attempt < 100; attempt++) {
-                    if (File.Exists(f.CommandPath)) { var command = ReadJson(f.CommandPath); f.WriteStatus(request: Text(command, "request_id")); return; }
+                    if (File.Exists(f.CommandPath)) {
+                        var command = ReadJson(f.CommandPath);
+                        Check(Text(command, "session_id") == Session && command.GetProperty("context_generation").GetUInt64() == 5);
+                        f.WriteStatus(request: Text(command, "request_id"), generation: 5); return;
+                    }
                     await Task.Delay(20);
                 }
                 throw new Exception("No command was published.");
@@ -477,6 +551,7 @@ internal static class CrimsonDesertTests
     private static JsonObject State(DateTime? now = null, DateTime? started = null, string session = Session) => new() {
         ["schema_version"] = 1, ["version"] = CrimsonDesertModule.TrainerVersion, ["process_id"] = Pid, ["process_start_unix_ms"] = Milliseconds(started ?? Started),
         ["heartbeat_unix_ms"] = Milliseconds(now ?? Now), ["session_id"] = session, ["ready"] = true,
+        ["context_generation"] = 0, ["player_ready"] = true, ["lease_valid"] = true,
         ["message"] = "Fixture status", ["enabled"] = new JsonObject(), ["values"] = new JsonObject { ["crimson_speed"] = 1 },
         ["available"] = new JsonObject { ["crimson_health"] = true, ["crimson_stamina"] = true, ["crimson_one_hit"] = true, ["crimson_spirit"] = true },
         ["last_command"] = "", ["command_result"] = new JsonObject { ["request_id"] = "", ["success"] = false, ["message"] = "" }
@@ -519,9 +594,10 @@ internal static class CrimsonDesertTests
             ProcessProvider = _ => new[] { (Pid, ProcessStarted) },
             AttachTrainer = _ => throw new Exception("Unexpected native attachment during fixture test.")
         };
-        public void WriteStatus(string session = Session, string? request = null)
+        public void WriteStatus(string session = Session, string? request = null, ulong generation = 0)
         {
             var state = State(DateTime.UtcNow, ProcessStarted, session);
+            state["context_generation"] = generation;
             if (request != null) { state["last_command"] = request; state["command_result"] = new JsonObject { ["request_id"] = request, ["success"] = true, ["message"] = "Fixture acknowledgement" }; }
             WriteJson(StatusPath, state);
         }

@@ -33,6 +33,9 @@ inline constexpr std::uintptr_t kLocoRva=0x39F3390;
 inline constexpr std::uintptr_t kOuterMoveRva=0x39FC740;
 inline constexpr std::uintptr_t kMarkerSenderRva=0xCD2210;
 inline constexpr std::uintptr_t kMarkerUiReturnRva=0xFA2814;
+// Preserve this build's previous lookup. Only PE4090 has new receiver evidence.
+inline constexpr bool kServerDestination=false;
+inline constexpr std::uintptr_t kDestinationOffset=0x1E8;
 inline constexpr std::uintptr_t kOriginRva=0x7231330;
 inline constexpr std::uintptr_t kSyncProxyRva=0x3CEBB30;
 inline constexpr std::uintptr_t kStatusLookupRva=0x3DAA60;
