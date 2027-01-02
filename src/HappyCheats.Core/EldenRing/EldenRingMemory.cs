@@ -6,6 +6,14 @@ using Microsoft.Win32.SafeHandles;
 
 namespace HappyCheats.Core.EldenRing;
 
+// A verified offline process can outlive the local character. Never use this for
+// failed process, network, memory access, integrity or ownership checks.
+internal sealed class EldenRingCharacterChangedException : IOException
+{
+    internal EldenRingCharacterChangedException() : base(
+        "Elden Ring character changed. Wait for loading to finish and check the current state before trying again. / 角色已改变，请等待加载完成并确认当前状态后再试。") { }
+}
+
 public sealed record EldenRingState(bool Ready, string Context, int Health = 0, int MaxHealth = 0,
     int FP = 0, int MaxFP = 0, int Stamina = 0, int MaxStamina = 0,
     int? Runes = null, bool DamageProtected = false, bool UnlimitedConsumables = false, byte? ResourceFlags = null,
@@ -295,15 +303,14 @@ public sealed partial class EldenRingMemory : IDisposable
             }
             else if (enabled) originalFlags[featureId] = owned;
 
-            var result = Capture();
+            var result = enabled ? CheckedCapture(expected) : Capture();
             if (SameTarget(result))
             {
                 if ((ReadFlags(result) & mask) != desired)
                     throw new IOException("Elden Ring player flag change was not confirmed.");
                 if (!enabled) originalFlags.Remove(featureId);
             }
-            if (enabled && (!result.State.Ready || result.State.Context != expected.Context ||
-                !SameTarget(result) || !result.State.FlagActive(featureId)))
+            if (enabled && (!SameTarget(result) || !result.State.FlagActive(featureId)))
                 throw new IOException("Elden Ring player flag activation was not confirmed.");
             return result.State;
         }
@@ -332,7 +339,7 @@ public sealed partial class EldenRingMemory : IDisposable
     {
         var capture = Capture();
         if (!expected.Ready || !capture.State.Ready || expected.Context != capture.State.Context)
-            throw new IOException("Elden Ring character changed before the trainer operation. Refresh before trying again.");
+            throw new EldenRingCharacterChangedException();
         return capture;
     }
     private void RefillOne(EldenRingState expected, long data, int offset, Func<EldenRingState, int> current, Func<EldenRingState, int> maximum)

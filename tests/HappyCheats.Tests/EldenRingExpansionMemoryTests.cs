@@ -11,6 +11,7 @@ internal static partial class EldenRingExpansionMemoryTests
         RunEditorTests();
         RunExtraRefillTests();
         RunFlagTests();
+        RunTransitionTests();
         RunPositionTests();
         Run("rune edits change only the verified current rune count", () =>
         {

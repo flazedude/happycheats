@@ -1,6 +1,6 @@
 # Elden Ring
 
-HappyCheats **Elden Ring 1.0.6** provides **36 controls** for offline single-player on Steam (App ID 1245620). The experimental runtime and profile **0.3.0** target worldwide App **1.17.2**, Windows file **2.7.2.0**. Nightreign is a different game.
+HappyCheats **Elden Ring 1.0.7** provides **36 controls** for offline single-player on Steam (App ID 1245620). The experimental runtime and profile **0.3.0** target worldwide App **1.17.2**, Windows file **2.7.2.0**. Nightreign is a different game.
 
 **Back up your save before editing your character.** The game may autosave changes to runes, level, attributes and location. Level and each base attribute are separate fields. Changing one leaves the others alone and can make a character inconsistent. Keep modified characters offline. There is no guarantee against penalties if you later go online.
 
@@ -53,6 +53,8 @@ Stand still on solid ground, on foot. Both points must be in the same area and c
 
 ## How the controls behave
 
+If the character disappears or changes during a refill or protection check, the trainer stops that operation and keeps the existing offline connection. This can happen during travel, including a trip to Roundtable Hold. Keep the Elden Ring page open and wait for your character to finish loading. If an edit or one-time action was interrupted, check the result before trying again.
+
 Requested toggles survive loads, location changes, replacement and disconnects in the current client process. **On · waiting to restore** means the effect is pending. The shared client restores through the ordinary command path only once connected, ready and available. Off and Disable all cancel pending requests. Restoration failures are reported and logged, with Off then On available for a new attempt. No one-time action is replayed. Restarting HappyCheats starts with no requests.
 
 Flag cleanup restores the original bits only when the owning character and, for resource flags, the owning resource module can still be verified. A temporary absence can defer cleanup until the same player returns. A verified replacement discards old ownership. Cleanup always resolves a fresh target. Unconfirmed cleanup on exit or page change is logged locally.
@@ -69,9 +71,13 @@ The installed executable matched the [recorded build](../tools/InspectEldenRing/
 
 On 1 January 2027 a read-only diagnostic build reproduced the connection failure in an already running offline game. The game reported `CS::WorldChrManImp` and `CS::CSSessionManagerImp`. With the corrected checks, Connect succeeded and three consecutive status reads reported the character ready. No trainer control was activated and no save was accessed. Gameplay effects, physical controllers, exclusive fullscreen and landing safety remain unverified.
 
+On 2 January 2027, offline tests reproduced a character disappearing between a status check and a refill, replacement during a refill, and loading during flag confirmation. Travel to Roundtable Hold has not been tested in-game with the fix.
+
 ## 中文说明
 
-独立修改器 **1.0.6**（运行时和配置 **0.3.0**）提供 **36 项功能**，仅支持 Steam《艾尔登法环》全球版 1.17.2（程序版本 2.7.2.0）的离线单人模式，不支持《黑夜君临》。关闭游戏，在 HappyCheats 0.3.69 或更高版本的游戏库中选择「更新」并更新本游戏。无需更换客户端或独立 EXE。
+独立修改器 **1.0.7**（运行时和配置 **0.3.0**）提供 **36 项功能**，仅支持 Steam《艾尔登法环》全球版 1.17.2（程序版本 2.7.2.0）的离线单人模式，不支持《黑夜君临》。关闭游戏，在 HappyCheats 0.3.69 或更高版本的游戏库中选择「更新」并更新本游戏。无需更换客户端或独立 EXE。
+
+前往圆桌厅堂等区域时，如果补充资源或确认防护效果的过程中角色暂时消失或被替换，修改器会停止当前操作并保留已有的离线连接。请保持游戏页面打开，等待角色加载完成。若数值编辑或单次操作中断，请先确认结果再决定是否重试。本次修复已通过离线模拟测试，尚未在游戏中实测往返圆桌厅堂。
 
 如果旧版修改器提示找不到游戏，请关闭游戏，在「游戏库 → 全部游戏 → 艾尔登法环」中点击「在 Steam 中查找」，然后更新。Windows 拒绝访问游戏进程时仍会显示已找到的安装目录和 Steam 版本号。确认游戏已关闭后才能更新。
 

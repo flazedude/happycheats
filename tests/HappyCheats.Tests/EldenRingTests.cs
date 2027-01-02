@@ -441,9 +441,11 @@ internal static class EldenRingTests
         {
             var runtime = new FakeRuntime();
             using var session = new EldenRingSession(runtime);
-            session.Command(session.Poll(), "er_health", true);
+            var before = session.Command(session.Poll(), "er_health", true);
             runtime.AfterRefill = state => state with { Ready = false, Health = 0 };
-            Fails(() => session.Poll());
+            var waiting = session.Poll();
+            Assert(waiting.Connected && !waiting.Ready && waiting.SessionId != before.SessionId);
+            AssertOff(waiting);
             runtime.AfterRefill = null;
             var status = session.Poll();
             Assert(!status.Ready);

@@ -1,0 +1,9 @@
+Elden Ring 1.0.7 • Stay connected during area changes
+
+Fixes a disconnect reported when travelling to Roundtable Hold. If a character disappears or changes during a refill or protection check, the trainer stops that operation and keeps the existing offline connection. Keep the Elden Ring page open. Requested toggles resume once the character is ready and the controls are available.
+
+Off and Disable all cancel pending requests. One-time actions and edits never repeat automatically. Check the result of an interrupted action before trying again. A new game process still requires Connect trainer.
+
+Close Elden Ring, then choose Library → Update → Elden Ring. Requires HappyCheats 0.3.69 or newer. The client and standalone EXE are unchanged.
+
+Offline tests simulated loading during refills, flag confirmation and rune editing. The fix has not been tested during live travel to Roundtable Hold. No game was launched and no save was accessed.

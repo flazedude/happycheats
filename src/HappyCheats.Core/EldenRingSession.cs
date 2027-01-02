@@ -52,6 +52,17 @@ internal sealed class EldenRingSession : IDisposable
     {
         var state = Observe();
         if (!state.Ready || active.Count == 0) return Status(state);
+        try { return RefreshEffects(state); }
+        catch (EldenRingCharacterChangedException)
+        {
+            // Apply already invalidated the session. Keep the process and deferred flag
+            // cleanup, but never present the pre-load snapshot or retry a partial operation.
+            return Status(new(false, ""));
+        }
+    }
+
+    private TrainerStatus RefreshEffects(EldenRingState state)
+    {
         var values = state.ExtraValues;
         // A missing gauge can be temporary (e.g. a gear change). Ask the shared client to
         // keep that request pending without interrupting unrelated effects or bookmarks.
@@ -105,7 +116,7 @@ internal sealed class EldenRingSession : IDisposable
     private void RequireCurrent(TrainerStatus requested, EldenRingState state)
     {
         if (!state.Ready || requested.SessionId != session || !requested.Connected || !requested.Ready)
-            throw new InvalidOperationException("Elden Ring character changed. Refresh before trying again. / 角色已改变，请刷新后重试。");
+            throw new EldenRingCharacterChangedException();
     }
 
     internal TrainerStatus SetRunes(TrainerStatus requested, int value) => SetValue(requested, "er_runes", value);
@@ -143,7 +154,7 @@ internal sealed class EldenRingSession : IDisposable
         {
             var result = operation();
             if (!result.Ready || result.Context != expected.Context)
-                throw new InvalidOperationException("Elden Ring character changed during the operation. Check the current value before trying again.");
+                throw new EldenRingCharacterChangedException();
             return result;
         }
         catch (EldenRingPositionUnavailableException) { throw; }

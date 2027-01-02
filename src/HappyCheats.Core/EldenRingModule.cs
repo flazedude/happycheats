@@ -206,6 +206,7 @@ public sealed class EldenRingModule(string baseDirectory) : IGameModule, IFeatur
                     connection.Command(status, featureId, enabled);
                 }
                 catch (EldenRingPositionUnavailableException) { throw; }
+                catch (EldenRingCharacterChangedException) { throw; }
                 catch (Exception error) { StopAfterFailure(error); throw; }
             }
         });
@@ -225,6 +226,7 @@ public sealed class EldenRingModule(string baseDirectory) : IGameModule, IFeatur
                     RequireUnprotectedEnvironment();
                     connection.SetValue(status, featureId, number);
                 }
+                catch (EldenRingCharacterChangedException) { throw; }
                 catch (Exception error) { StopAfterFailure(error); throw; }
             }
         });
@@ -250,7 +252,7 @@ public sealed class EldenRingModule(string baseDirectory) : IGameModule, IFeatur
     }
     public void Dispose() => Stop();
 
-    private sealed class MemoryAdapter(EldenRingMemory memory) : EldenRingSession.IRuntime
+    internal sealed class MemoryAdapter(EldenRingMemory memory) : EldenRingSession.IRuntime
     {
         public EldenRingState Read() => memory.Read();
         public EldenRingState Refill(EldenRingState expected, bool health, bool fp, bool stamina) => memory.Refill(expected, health, fp, stamina);
